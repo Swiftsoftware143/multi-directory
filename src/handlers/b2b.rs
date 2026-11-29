@@ -339,10 +339,8 @@ pub async fn b2b_register(
     // One predicate decides whether this signup may fan out at all (t_f57a3ef3) — the same
     // `probe_harness::classify_claim` the claim path uses, never a second list. A reserved
     // fixture domain (or a harness marker) is fleet machinery, not a customer.
-    let signup_origin = crate::probe_harness::classify_claim(
-        crate::probe_harness::from_headers(&headers).as_deref(),
-        &visitor.email,
-    );
+    let probe = crate::probe_harness::from_headers(&headers);
+    let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &visitor.email);
     // Fire tag sync in background
     if signup_origin.is_customer() {
         let ts_db = s.db.clone();
@@ -350,6 +348,7 @@ pub async fn b2b_register(
         let ts_name = visitor.name.clone();
         let ts_phone = visitor.phone.clone();
         let ts_business_type = bt_lower.clone();
+        let ts_probe = probe.clone();
         tokio::spawn(async move {
             let cap = format!(
                 "{}{}",
@@ -377,6 +376,7 @@ pub async fn b2b_register(
                 // and silently mis-targeted any other account.
                 None,
                 None,
+                ts_probe,
             );
         });
     } else {

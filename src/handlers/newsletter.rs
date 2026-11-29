@@ -740,10 +740,8 @@ pub async fn add_subscriber(
     // `probe_harness::classify_claim` the claim path uses, never a second list. A reserved
     // fixture domain (or a harness marker) is fleet machinery, not a customer: neither the
     // CoreSwift contact nor the tag-sync list add may run.
-    let signup_origin = crate::probe_harness::classify_claim(
-        crate::probe_harness::from_headers(&headers).as_deref(),
-        &req.email,
-    );
+    let probe = crate::probe_harness::from_headers(&headers);
+    let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &req.email);
     // Push to CoreSwift CRM with city tag (fire-and-forget, log on failure)
     if signup_origin.is_customer() {
         let db = s.db.clone();
@@ -769,6 +767,7 @@ pub async fn add_subscriber(
         let ts_name = sub.name.clone();
         let ts_dir_id = dir.0;
         let ts_dir_slug = slug.clone();
+        let ts_probe = probe.clone();
         tokio::spawn(async move {
             // Map directory slug to ZaarHub newsletter tag (e.g., palm-coast → pc-zh-newsletter)
             let newsletter_tag = match ts_dir_slug.as_str() {
@@ -807,6 +806,7 @@ pub async fn add_subscriber(
                 Some("newsletter_signup".to_string()),
                 resolved_tenant, // tenant_id (resolved)
                 None,            // coreswift_list_id
+                ts_probe,
             );
         });
     } else {
@@ -862,10 +862,8 @@ pub async fn add_global_subscriber(
     // One predicate decides whether this signup may fan out at all (t_f57a3ef3) — the same
     // `probe_harness::classify_claim` the claim path uses. Reserved fixture domain or harness
     // marker => fleet machinery: neither the CoreSwift contact nor the tag-sync list add runs.
-    let signup_origin = crate::probe_harness::classify_claim(
-        crate::probe_harness::from_headers(&headers).as_deref(),
-        &req.email,
-    );
+    let probe = crate::probe_harness::from_headers(&headers);
+    let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &req.email);
     // Push to CoreSwift CRM with "Global" tag (fire-and-forget, log on failure)
     if signup_origin.is_customer() {
         let db = s.db.clone();
@@ -898,6 +896,7 @@ pub async fn add_global_subscriber(
         let ts_email = sub.email.clone();
         let ts_name = sub.name.clone();
         let ts_dir_id = dir_id;
+        let ts_probe = probe.clone();
         tokio::spawn(async move {
             let tags = vec!["Subscriber".to_string(), "Global-Newsletter".to_string()];
 
@@ -919,6 +918,7 @@ pub async fn add_global_subscriber(
                 Some("global_newsletter_signup".to_string()),
                 resolved_tenant,
                 None, // coreswift_list_id
+                ts_probe,
             );
         });
     } else {

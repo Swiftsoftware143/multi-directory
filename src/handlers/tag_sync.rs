@@ -9,7 +9,7 @@
 //!
 //! Calls are fire-and-forget with 5s timeouts. Errors are logged, not returned.
 
-use axum::{extract::State, Json};
+use axum::{extract::State, http::HeaderMap, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -39,6 +39,12 @@ pub struct TagSyncEvent {
     pub source: Option<String>,
     pub tenant_id: Option<String>, // CoreSwift tenant UUID (resolved by caller if known)
     pub coreswift_list_id: Option<String>, // Pre-resolved list UUID
+    /// Fleet probe-residue marker (convention (c)): the `X-Swift-Harness` header value when an
+    /// automated harness drove this capture. Header-only — set by `sync_tag_across_platforms`
+    /// (from the request header) and `fire_tag_sync` (from the caller), never deserialized from a
+    /// request body, so a client cannot mint a "clean" marker for itself.
+    #[serde(skip)]
+    pub probe_harness: Option<String>,
 }
 
 /// Core sync logic — called by both the HTTP handler and fire_tag_sync.
@@ -115,16 +121,21 @@ async fn perform_tag_sync(db: &sqlx::PgPool, event: TagSyncEvent) {
         "triggered_by": source.clone(),
     });
     let email = event.email.clone();
+    let probe_harness = event.probe_harness.clone();
 
     tokio::spawn(async move {
         let url = format!("{}/api/v1/webhooks/cross-app/tag-sync", coreswift_url());
-        match SYNC_CLIENT
+        let mut req = SYNC_CLIENT
             .post(&url)
             .header("x-internal-key", internal_key())
-            .json(&cs_payload)
-            .send()
-            .await
-        {
+            .json(&cs_payload);
+        // Fleet probe-residue convention (c): forward the harness marker onto the CoreSwift push
+        // so a harness-driven capture that auto-creates a CoreSwift tenant is stamped as fleet
+        // machinery (kanban t_6bdfe248). Absent marker => nothing sent, byte-identical to before.
+        if let Some(marker) = probe_harness.as_deref() {
+            req = req.header(crate::probe_harness::PROBE_HARNESS_HEADER, marker);
+        }
+        match req.send().await {
             Ok(resp) => {
                 let status = resp.status();
                 let body = resp.text().await.unwrap_or_default();
@@ -165,8 +176,12 @@ async fn perform_tag_sync(db: &sqlx::PgPool, event: TagSyncEvent) {
 /// Called internally when a user signs up or changes role.
 pub async fn sync_tag_across_platforms(
     State(s): State<AppState>,
-    Json(body): Json<TagSyncEvent>,
+    headers: HeaderMap,
+    Json(mut body): Json<TagSyncEvent>,
 ) -> ApiResult<Json<Value>> {
+    // Fleet probe-residue convention (c): the harness marker travels on the request HEADER, never
+    // the body — the same `from_headers` read every signup door uses.
+    body.probe_harness = crate::probe_harness::from_headers(&headers);
     // Spawn the sync work so the HTTP response returns immediately
     let db = s.db.clone();
     tokio::spawn(async move {
@@ -226,6 +241,7 @@ pub fn fire_tag_sync(
     source: Option<String>,
     tenant_id: Option<String>,
     coreswift_list_id: Option<String>,
+    probe_harness: Option<String>,
 ) {
     let event = TagSyncEvent {
         event: "contact_tagged".to_string(),
@@ -240,6 +256,7 @@ pub fn fire_tag_sync(
         source,
         tenant_id,
         coreswift_list_id,
+        probe_harness,
     };
 
     let db = db.clone();

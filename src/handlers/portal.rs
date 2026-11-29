@@ -512,10 +512,8 @@ pub async fn visitor_register(
     // One predicate decides whether this signup may fan out at all (t_f57a3ef3) — the same
     // `probe_harness::classify_claim` the claim path uses, never a second list. A reserved
     // fixture domain (or a harness marker) is fleet machinery, not a customer.
-    let signup_origin = crate::probe_harness::classify_claim(
-        crate::probe_harness::from_headers(&headers).as_deref(),
-        &visitor.email,
-    );
+    let probe = crate::probe_harness::from_headers(&headers);
+    let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &visitor.email);
     // Fire cross-platform tag sync for visitor signup (fire-and-forget)
     if signup_origin.is_customer() {
         let ts_db = s.db.clone();
@@ -523,6 +521,7 @@ pub async fn visitor_register(
         let ts_name = visitor.name.clone();
         let ts_phone = visitor.phone.clone();
         let ts_dir_id = visitor.directory_id;
+        let ts_probe = probe.clone();
         tokio::spawn(async move {
             let (dir_slug, city) = if let Some(did) = ts_dir_id {
                 let slug: Option<String> =
@@ -559,6 +558,7 @@ pub async fn visitor_register(
                 Some("visitor_signup".to_string()),
                 None,
                 None,
+                ts_probe,
             );
         });
     } else {

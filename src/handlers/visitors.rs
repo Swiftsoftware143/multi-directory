@@ -1370,6 +1370,7 @@ pub async fn claim_business(
     let ts_name = req.owner_name.clone();
     let ts_phone = req.owner_phone.clone();
     let ts_origin = claim_origin.clone();
+    let ts_probe = probe.clone();
     tokio::spawn(async move {
         if !ts_origin.is_customer() {
             tracing::info!(
@@ -1419,6 +1420,7 @@ pub async fn claim_business(
                 Some("business_signup".to_string()),
                 None,
                 None,
+                ts_probe,
             );
         } else {
             tracing::warn!("[claim] Could not resolve directory info for business {ts_biz_id}, skipping tag sync");
