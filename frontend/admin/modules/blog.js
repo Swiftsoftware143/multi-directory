@@ -64,7 +64,7 @@ async function loadSearchDirs() {
   if (sel.options.length) return;
   try {
     const data = await apiFetch('GET', '/directories');
-    const list = Array.isArray(data) ? data : (data.directories || data.items || []);
+    const list = Array.isArray(data) ? data : (data.directories || data.items || data.data || []);
     sel.innerHTML = list.map(d => `<option value="${d.id}">${d.name || d.slug}</option>`).join('');
   } catch (e) {}
 }
@@ -136,7 +136,7 @@ async function loadFactDirs() {
   if (sel.options.length) return;
   try {
     const data = await apiFetch('GET', '/directories');
-    const list = Array.isArray(data) ? data : (data.directories || data.items || []);
+    const list = Array.isArray(data) ? data : (data.directories || data.items || data.data || []);
     sel.innerHTML = list.map(d => `<option value="${d.id}">${d.name || d.slug}</option>`).join('');
   } catch (e) {}
 }
@@ -187,7 +187,7 @@ async function loadDirs() {
   if (sel.options.length) return;
   try {
     const data = await apiFetch('GET', '/directories');
-    const list = Array.isArray(data) ? data : (data.directories || data.items || []);
+    const list = Array.isArray(data) ? data : (data.directories || data.items || data.data || []);
     sel.innerHTML = list.map(d => `<option value="${d.id}">${d.name || d.slug}</option>`).join('');
   } catch (e) { /* the panel opens without a directory list */ }
 }

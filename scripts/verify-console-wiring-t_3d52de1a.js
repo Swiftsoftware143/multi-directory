@@ -54,7 +54,7 @@ const sha = b => crypto.createHash('sha256').update(b).digest('hex');
 function normalizeServed(buf) {
   let s = buf.toString('utf8');
   s = s.replace(/\n?<script type="module" src="https:\/\/static\.cloudflareinsights\.com[^"]*"[^>]*><\/script>/g, '');
-  s = s.replace(/<script>\s*\(function\(\)\{\s*if\(typeof _vt !== "undefined"\) return;[\s\S]*?<\/script>/g, '');
+  s = s.replace(/\n?<script>\s*\(function\(\)\{\s*if\(typeof _vt !== "undefined"\) return;[\s\S]*?<\/script>/g, '');
   s = s.replace(/<link rel="canonical"[^>]*>/g, '');
   s = s.replace(/<meta property="og:url"[^>]*>/g, '');
   s = s.replace(/<meta name="twitter:url"[^>]*>/g, '');

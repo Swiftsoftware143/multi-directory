@@ -13,13 +13,13 @@ any module.
 | measurement | pre-split `717e5c2` | post-split HEAD | after t_3d52de1a |
 |---|---|---|---|
 | routes | 730 | 730 | 730 |
-| with a console caller | 665 | 665 | **679** |
-| **no console caller** | **49** | **49** | **35** |
+| with a console caller | 665 | 665 | **680** |
+| **no console caller** | **49** | **49** | **34** |
 | routes lost / gained | — | none / none | none / none |
 
 The split neither lost nor invented a caller. The follow-up pass wired 14 real gaps and left the
 22 NOT-A-ROUTE and 6 MACHINE-EXEMPT points alone; the 7 operator-API-console points stay reachable
-through the raw endpoint screen (`operator.js`).
+through the raw endpoint screen (`operator.js`). (Census re-run at `3a49d20`: 680 wired / 34 unwired.)
 
 ## The 14 wired in t_3d52de1a (each has a served control and a real call site)
 
@@ -45,7 +45,26 @@ folded modules called `apiPost`/`apiPut`/`apiPatch`/`apiDelete`. Every one of th
 threw `ReferenceError` at click time even though the census counted the call site. The full family is
 now defined once in `core.js` (t_3d52de1a).
 
-## Verdicts for the remaining 35
+Two backend defects the live proof found on the way (both fixed at `3a49d20`):
+
+* **`GET /services?business_id=` answered 500 for every caller.** `service_catalog::list_services`
+  bound `business_id`/`directory_id` as TEXT against `uuid` columns, so Postgres refused the
+  comparison (`operator does not exist: uuid = text`). Bound as `Uuid`; the panel also read `.data`
+  while the API answers `{ services }`, so it now accepts both.
+* **`POST /research/topics` from the content-research page answered 422 every time.** The page posted
+  no `directory_id`, which the API requires (`content_topics.directory_id` is NOT NULL), so the
+  page's own "+ Add" could never create a topic. The page now has a directory picker, refuses with
+  "Pick a directory first" when none is chosen, and sends `directory_id`.
+
+Deployment note for anyone re-running this proof: `zaarhub.com` sits behind Cloudflare and the app's
+JS is served with `cache-control: max-age=14400`, so after a deploy the public host can still answer
+the OLD module (`cf-cache-status: HIT`) while loopback `127.0.0.1:8089` already serves HEAD. Purge the
+zone cache (`POST /zones/<id>/purge_cache {"purge_everything":true}`) before proving served bytes, or
+the proof measures the edge's cache rather than the deploy. The proof also normalises the app's own
+canonical/tracking injection and Cloudflare's insights beacon before hashing HTML — those are by
+design, not staleness.
+
+## Verdicts for the remaining 34
 
 **NOT-A-ROUTE (22)** — public feeds, sitemaps, public pages and static file service. No operator UI
 is supposed to exist; they are produced for crawlers, readers or the browser, not for an operator.
