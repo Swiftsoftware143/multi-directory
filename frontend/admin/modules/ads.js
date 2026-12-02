@@ -270,6 +270,8 @@ window.__revEditCreative = function (id) {
 });
 
 MDAdmin.queue(function () {
+// Edit / delete a creative — PUT /creatives/:id and DELETE /creatives/:id. The two halves of the
+// creative record: rename/retarget it, or retire it. Both refresh the sponsor's list on success.
 window.__revDeleteCreative = function (id) {
       if (!confirm('Delete this creative?')) return;
       apiFetch('DELETE', '/creatives/' + id).then(function () {
