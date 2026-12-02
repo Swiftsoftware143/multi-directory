@@ -44,6 +44,23 @@ const check = (name, ok, detail) => {
 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+/*
+ * Served HTML is NOT byte-identical to the repo file by design: the app injects a canonical
+ * head triple (seo_canonical::seo_headers) and a tracking script before </body>
+ * (tracking_script::inject_tracking_script), and Cloudflare appends its own insights beacon on
+ * HTTP/1.1 responses. Strip exactly those three injections before hashing, so a real stale deploy
+ * still fails but a correct deploy is not flagged for the app's own SEO/tracking middleware.
+ */
+function normalizeServed(buf) {
+  let s = buf.toString('utf8');
+  s = s.replace(/\n?<script type="module" src="https:\/\/static\.cloudflareinsights\.com[^"]*"[^>]*><\/script>/g, '');
+  s = s.replace(/<script>\s*\(function\(\)\{\s*if\(typeof _vt !== "undefined"\) return;[\s\S]*?<\/script>/g, '');
+  s = s.replace(/<link rel="canonical"[^>]*>/g, '');
+  s = s.replace(/<meta property="og:url"[^>]*>/g, '');
+  s = s.replace(/<meta name="twitter:url"[^>]*>/g, '');
+  return Buffer.from(s);
+}
+const isHtml = p => /\.html?$|\/admin\/?$/.test(p);
 
 function mintToken() {
   const line = fs.readFileSync(ENV_FILE, 'utf8').split('\n').find(l => l.startsWith('JWT_SECRET='));
@@ -105,8 +122,9 @@ async function launch() {
   for (const p of ['/admin', '/admin/', '/admin/login']) {
     const r = await req('GET', BASE + p);
     const body = r.body.toString();
-    check(`${p} answers 200 with the split shell`, r.status === 200 && sha(r.body) === shellHash,
-      `status ${r.status} · sha ${sha(r.body).slice(0, 12)} vs repo ${shellHash.slice(0, 12)}`);
+    const got = sha(normalizeServed(r.body));
+    check(`${p} answers 200 with the split shell`, r.status === 200 && got === shellHash,
+      `status ${r.status} · sha ${got.slice(0, 12)} vs repo ${shellHash.slice(0, 12)}`);
     check(`${p} is NOT the legacy Clearinghouse console`, !/Clearinghouse Admin/.test(body));
   }
   const lr = await req('GET', BASE + '/admin/login');
@@ -138,14 +156,17 @@ async function launch() {
     const repoPath = path.join(ROOT, 'frontend/admin', f);
     const repo = fs.readFileSync(repoPath);
     const served = await req('GET', BASE + '/admin-panel/' + f);
-    check(`served /admin-panel/${f} == repo file`, served.status === 200 && sha(served.body) === sha(repo),
-      `${served.status} sha ${sha(served.body).slice(0, 12)} vs ${sha(repo).slice(0, 12)}`);
+    const got = sha(isHtml(f) ? normalizeServed(served.body) : served.body);
+    check(`served /admin-panel/${f} == repo file`, served.status === 200 && got === sha(repo),
+      `${served.status} sha ${got.slice(0, 12)} vs ${sha(repo).slice(0, 12)}`);
   }
   // the two served pages edited for the buyer order + research topic controls
   for (const f of ['b2b-marketplace.html', 'content-research.html']) {
     const repo = fs.readFileSync(path.join(ROOT, 'frontend', f));
     const served = await req('GET', BASE + '/' + f);
-    check(`served /${f} == repo file`, served.status === 200 && sha(served.body) === sha(repo), 'status ' + served.status);
+    const got = sha(normalizeServed(served.body));
+    check(`served /${f} == repo file`, served.status === 200 && got === sha(repo),
+      `${served.status} sha ${got.slice(0, 12)} vs ${sha(repo).slice(0, 12)}`);
   }
 
   // ───────────────────────────── 3. BROWSER CONTROL PROOF ─────────────────────────────
@@ -186,8 +207,13 @@ async function launch() {
   check('Sponsored Listings card exists', await has('#sponsored-listings-section'));
   check('Internal-links remove card exists', await has('#remove-link-card'));
   check('Community posts tab exists', await has('#tab-community'));
-  check('business rows carry the Ads and Services buttons',
-    await page.evaluate(() => !!document.querySelector('[data-ads-open]') && !!document.querySelector('[data-svc-open]')));
+  // The business rows (and therefore their per-row Ads/Services buttons) are only rendered once
+  // the list is loaded — press the section's own Load control, then assert the buttons exist.
+  await page.evaluate(() => { const b = document.getElementById('bz-load'); if (b) b.click(); });
+  const bizReady = await page.waitForFunction(
+    () => !!document.querySelector('[data-ads-open]') && !!document.querySelector('[data-svc-open]'),
+    { timeout: 30000 }).then(() => true).catch(() => false);
+  check('business rows carry the Ads and Services buttons', bizReady);
 
   async function waitForResp(matchPath, method, action, timeout = 20000) {
     const before = seen.length;
@@ -266,12 +292,19 @@ async function launch() {
     check('test fact created (evident probe row)', created.status === 200 || created.status === 201, 'status ' + created.status);
   }
   if (factId) {
-    // open the facts tab and load this directory
-    await page.evaluate((d) => {
+    // Open the facts tab (its switchTab handler calls loadFacts, which fills the directory
+    // select asynchronously), WAIT for the select to be populated, then choose this directory.
+    await page.evaluate(() => {
       const b = Array.from(document.querySelectorAll('.tab-btn')).find(x => /Business facts/i.test(x.textContent));
       if (b) b.click();
+    });
+    await page.waitForFunction(() => {
       const sel = document.getElementById('f-dir');
-      if (sel) { sel.value = d; sel.dispatchEvent(new Event('change')); }
+      return !!sel && sel.options.length > 0;
+    }, { timeout: 20000 }).catch(() => {});
+    await page.evaluate((d) => {
+      const sel = document.getElementById('f-dir');
+      if (sel && sel.value !== d) { sel.value = d; sel.dispatchEvent(new Event('change')); }
     }, dirId);
     await sleep(1200);
     const rowReady = await page.waitForFunction((id) => {
@@ -317,11 +350,38 @@ async function launch() {
 
   // ───────────────────────────── 4b. RESEARCH TOPIC round-trip ─────────────────────────────
   console.log('\n4b. Research topic: create → rename through the page → delete through the page');
-  const tCreated = await req('POST', BASE + '/api/v1/research/topics', { token, body: { name: PROBE + ' topic' } });
-  const topicId = (tCreated.json && tCreated.json.id) || null;
-  check('test topic created (evident probe row)', !!topicId, 'status ' + tCreated.status);
+  let topicId = null;
+  await page.goto(BASE + '/research', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  // The page now carries its own directory picker; the API refuses a topic without directory_id,
+  // so the Add control must send it. Create THROUGH the page (that is what had no working caller).
+  const dirsReady = await page.waitForFunction(() => {
+    const sel = document.getElementById('topic-dir');
+    return !!sel && sel.options.length > 0 && !!sel.value;
+  }, { timeout: 20000 }).then(() => true).catch(() => false);
+  check('the research page offers a directory picker', dirsReady);
+  let createHit = null;
+  if (dirsReady) {
+    const beforeCreate = seen.length;
+    await page.evaluate(({ name, dir }) => {
+      const sel = document.getElementById('topic-dir');
+      if (sel) sel.value = dir;
+      document.getElementById('topic-name').value = name;
+      const btn = Array.from(document.querySelectorAll('button')).find(b => /\+ Add/.test(b.textContent));
+      if (btn) btn.click();
+    }, { name: PROBE + ' topic', dir: dirId });
+    for (let i = 0; i < 80 && !createHit; i++) {
+      createHit = seen.slice(beforeCreate).find(r => /\/research\/topics$/.test(r.url) && r.method === 'POST') || null;
+      await sleep(150);
+    }
+    check('Add issues POST /research/topics', !!createHit && (createHit.status === 200 || createHit.status === 201),
+      createHit && `${createHit.status} ${createHit.url}`);
+  }
+  const tl0 = await req('GET', BASE + '/api/v1/research/topics', { token });
+  const made = ((tl0.json && (tl0.json.topics || tl0.json)) || []).find(t => (t.name || '').startsWith(PROBE + ' topic'));
+  topicId = made && made.id || null;
+  check('test topic created through the page (evident probe row)', !!topicId, topicId || 'not found');
   if (topicId) {
-    await page.goto(BASE + '/research', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await sleep(1500);
     const rowReady = await page.waitForFunction((id) => {
       return !!Array.from(document.querySelectorAll('.topic-item')).find(el => (el.innerHTML || '').includes(id));

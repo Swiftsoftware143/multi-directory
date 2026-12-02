@@ -129,6 +129,11 @@
         <h2>📚 Research Topics</h2>
         <p class="sub">Topics scope your research to specific areas</p>
         <div class="form-row">
+          <select id="topic-dir" style="flex:1" title="Which directory's research this topic belongs to">
+            <option value="">Loading directories…</option>
+          </select>
+        </div>
+        <div class="form-row">
           <input type="text" id="topic-name" placeholder="Topic name..." style="flex:1">
           <button class="btn-primary btn-sm" onclick="createTopic()">+ Add</button>
         </div>
@@ -267,14 +272,30 @@ async function loadTopics() {
 
 async function createTopic() {
   const name = document.getElementById('topic-name').value.trim();
+  const dir = document.getElementById('topic-dir').value;
   if (!name) return toast('Enter a topic name', 'error');
+  // t_3d52de1a — the API requires directory_id (content_topics.title/directory_id are NOT NULL);
+  // without it every Add here answered 422 and no topic could be created from this page at all.
+  if (!dir) return toast('Pick a directory first', 'error');
   try {
-    const topic = await api('POST', '/research/topics', { name, search_phrase: name });
+    const topic = await apiFetch('POST', '/research/topics', { name, search_phrase: name, directory_id: dir });
     document.getElementById('topic-name').value = '';
     toast('Topic created', 'success');
     loadTopics();
     selectTopic(topic.id);
   } catch(e) { toast(e.message, 'error'); }
+}
+
+async function loadTopicDirs() {
+  try {
+    const data = await api('GET', '/directories');
+    const list = Array.isArray(data) ? data : (data.directories || data.items || []);
+    const sel = document.getElementById('topic-dir');
+    if (!sel) return;
+    sel.innerHTML = list.length
+      ? list.map(d => `<option value="${d.id}">${esc(d.name || d.slug || d.id)}</option>`).join('')
+      : '<option value="">No directories</option>';
+  } catch(e) { /* the page still loads; Add says "Pick a directory first" */ }
 }
 
 // t_3d52de1a — PUT/DELETE /research/topics/:id had no caller anywhere: a topic could only be
@@ -453,6 +474,7 @@ async function deleteInt(provider) {
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 loadTopics();
+loadTopicDirs();
 loadIntegrations();
 </script>
 </body>

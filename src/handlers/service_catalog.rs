@@ -81,9 +81,9 @@ pub async fn list_services(
     Query(query): Query<ServicesQuery>,
 ) -> ApiResult<impl IntoResponse> {
     // `sqlx::QueryBuilder` owns the `$N` numbering, so the statement and its WHERE clause are
-    // never assembled as text (gate rule 5d). Bind order is unchanged: business_id,
-    // directory_id, category — each exactly as the old builder bound it (the ids bind as TEXT,
-    // as they did before).
+    // never assembled as text (gate rule 5d). The ids bind as UUID: `business_services.business_id`
+    // and `.directory_id` are uuid columns, so binding them as TEXT made Postgres refuse the
+    // comparison (`operator does not exist: uuid = text`) and every filtered list answered 500.
     let mut qb = sqlx::QueryBuilder::<sqlx::Postgres>::new(
         "SELECT id, business_id, directory_id, name, description, price, currency, \
          duration_minutes, category, is_active, sort_order, created_at, updated_at \
@@ -93,12 +93,12 @@ pub async fn list_services(
 
     if let Some(biz_id) = query.business_id {
         qb.push(if first { " WHERE " } else { " AND " });
-        qb.push("business_id = ").push_bind(biz_id.to_string());
+        qb.push("business_id = ").push_bind(biz_id);
         first = false;
     }
     if let Some(dir_id) = query.directory_id {
         qb.push(if first { " WHERE " } else { " AND " });
-        qb.push("directory_id = ").push_bind(dir_id.to_string());
+        qb.push("directory_id = ").push_bind(dir_id);
         first = false;
     }
     if let Some(ref cat) = query.category {

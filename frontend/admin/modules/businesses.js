@@ -705,7 +705,8 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
         ' <button class="btn btn-ghost btn-sm" type="button" data-bz-panel-close>Close</button></h4>' +
         '<p class="feature-subtitle">Loading…</p>';
       apiGet('/services?business_id=' + encodeURIComponent(id) + '&active_only=false').then(function (list) {
-        var rows = Array.isArray(list) ? list : ((list && list.data) || []);
+        // The API answers { success, services }; older callers read `.data`, so accept both.
+        var rows = Array.isArray(list) ? list : ((list && (list.services || list.data)) || []);
         var h = '<h4 style="margin:0 0 6px">🧾 Services — ' + esc(name || '') +
           ' <button class="btn btn-ghost btn-sm" type="button" data-bz-panel-close>Close</button></h4>';
         if (!rows.length) {
