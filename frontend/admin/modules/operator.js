@@ -1,84 +1,449 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="robots" content="noindex,follow">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Multi-Directory — Operator Console</title>
-<style>
-  :root{--bg:#0f1720;--panel:#16202b;--panel2:#1d2937;--border:#2a3948;--text:#e6edf3;
-        --muted:#8aa0b8;--accent:#38bdf8;--ok:#22c55e;--bad:#ef4444}
-  *{box-sizing:border-box}
-  body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-       background:var(--bg);color:var(--text)}
-  header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--panel);
-         border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5;flex-wrap:wrap}
-  header h1{font-size:16px;margin:0;font-weight:600}
-  header .sp{flex:1}
-  header a,header button{color:var(--accent);text-decoration:none;background:none;border:0;
-       font-size:13px;cursor:pointer}
-  main{display:flex;min-height:calc(100vh - 54px)}
-  nav{width:230px;flex:0 0 230px;border-right:1px solid var(--border);padding:12px 0;background:var(--panel)}
-  nav a{display:block;padding:8px 16px;color:var(--text);text-decoration:none;font-size:13px;cursor:pointer}
-  nav a:hover{background:var(--panel2)}
-  nav a.on{background:var(--panel2);border-left:3px solid var(--accent);padding-left:13px}
-  section{flex:1;padding:18px 22px;min-width:0}
-  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-  .card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px}
-  .card h3{margin:0 0 4px;font-size:14px}
-  .card .ep{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--muted);margin-bottom:10px;
-            word-break:break-all}
-  label{display:block;font-size:11.5px;color:var(--muted);margin:8px 0 3px}
-  input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);
-       border-radius:5px;padding:6px 8px;font-size:13px;font-family:inherit}
-  textarea{font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:64px}
-  button.run{margin-top:10px;background:var(--accent);color:#04202c;border:0;border-radius:5px;
-       padding:7px 14px;font-weight:600;cursor:pointer;font-size:13px}
-  button.run[disabled]{opacity:.5;cursor:wait}
-  .out{margin-top:10px;font-size:12.5px}
-  .out pre{background:#0b1219;border:1px solid var(--border);border-radius:5px;padding:8px;overflow:auto;
-       max-height:280px;margin:0;font-size:11.5px}
-  table{border-collapse:collapse;width:100%;font-size:12px}
-  th,td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
-  th{background:var(--panel2);color:var(--muted);font-weight:600}
-  .status{font-size:11.5px;margin-left:8px}
-  .ok{color:var(--ok)} .bad{color:var(--bad)}
-  .hint{font-size:11.5px;color:var(--muted)}
-  #gate{max-width:420px;margin:60px auto;background:var(--panel);border:1px solid var(--border);
-        border-radius:8px;padding:20px}
-  .hidden{display:none!important}
-</style>
-</head>
-<body>
+/* Module: operator — split out of frontend/admin-panel.html (kanban t_c3fc54f9).
+   Screens and their behaviour moved verbatim; the shell only routes and hosts. */
+MDAdmin.inject("operator", "      <!-- \ud83d\udcc4 Legal Pages \u2014 GET|POST /zaarhub/admin/legal, GET|DELETE /zaarhub/admin/legal/:slug.\n           These routes had a live backend and no caller (fleet feature-reachability audit). The\n           public /legal/:slug pages render from zaarhub_legal_pages, so the operator must be able\n           to edit them here, not in SQL. Content may use the platform merge fields; an unknown\n           field is refused on save. -->\n      <div class=\"feature-card\" id=\"legal-pages-section\">\n        <h3>\ud83d\udcc4 Legal Pages\n          <span class=\"pk-badge\" id=\"lp-badge\" style=\"float:right\">loading\u2026</span>\n        </h3>\n        <p class=\"feature-subtitle\">The platform's own legal pages, served at <code>/legal/:slug</code>. The slug is the URL path; pages marked <b>in footer</b> appear on every public page. Edit an existing page or add a new one \u2014 saving by an existing slug updates it.</p>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px;margin-bottom:10px\">\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:0 1 170px\">Slug (URL path)\n            <input class=\"pk-input\" id=\"lp-slug\" placeholder=\"e.g. about\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 260px\">Title\n            <input class=\"pk-input\" id=\"lp-title\" placeholder=\"Page title\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;width:90px\">Order\n            <input class=\"pk-input\" id=\"lp-order\" type=\"number\" value=\"0\"></label>\n        </div>\n        <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;margin-bottom:8px\">Body\n          <textarea class=\"pk-input\" id=\"lp-content\" rows=\"5\" placeholder=\"Legal page body\u2026\"></textarea></label>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px;margin-bottom:10px\">\n          <label style=\"font-size:.78rem;display:flex;align-items:center;gap:6px\"><input type=\"checkbox\" id=\"lp-published\" checked> published</label>\n          <label style=\"font-size:.78rem;display:flex;align-items:center;gap:6px\"><input type=\"checkbox\" id=\"lp-footer\"> show in footer</label>\n          <button class=\"btn btn-accent btn-sm\" type=\"button\" onclick=\"window.__lpSave()\">\ud83d\udcbe Save page</button>\n          <button class=\"btn btn-ghost btn-sm\" type=\"button\" onclick=\"window.__lpNew()\">New</button>\n          <span class=\"feature-status\" id=\"lp-status\"></span>\n        </div>\n        <div id=\"lp-list\"></div>\n      </div>\n\n      <!-- \u2699\ufe0f Site Config \u2014 GET|PATCH /zaarhub/admin/config. The single-row zaarhub_site_config table\n           had a backend and no caller. One card to edit the network's name, colours, social and\n           contact identity without SQL. -->\n      <div class=\"feature-card\" id=\"site-config-section\">\n        <h3>\u2699\ufe0f Site Config</h3>\n        <p class=\"feature-subtitle\">The network's name, tagline, colours and contact identity (the one row in <code>zaarhub_site_config</code>). Save applies immediately.</p>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px;margin-bottom:8px\">\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 220px\">Site name\n            <input class=\"pk-input\" id=\"sc-site-name\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 260px\">Tagline\n            <input class=\"pk-input\" id=\"sc-tagline\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:0 1 130px\">Primary colour\n            <input class=\"pk-input\" id=\"sc-primary\" placeholder=\"#f27f2f\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:0 1 130px\">Secondary colour\n            <input class=\"pk-input\" id=\"sc-secondary\" placeholder=\"#16a34a\"></label>\n        </div>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px;margin-bottom:8px\">\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 260px\">Logo URL\n            <input class=\"pk-input\" id=\"sc-logo\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 260px\">Favicon URL\n            <input class=\"pk-input\" id=\"sc-favicon\"></label>\n        </div>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px;margin-bottom:8px\">\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 200px\">Google Analytics ID\n            <input class=\"pk-input\" id=\"sc-ga\" placeholder=\"G-XXXXXXX\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 200px\">Facebook App ID\n            <input class=\"pk-input\" id=\"sc-fb\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 200px\">Twitter handle\n            <input class=\"pk-input\" id=\"sc-twitter\"></label>\n        </div>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px;margin-bottom:8px\">\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 240px\">Contact email\n            <input class=\"pk-input\" id=\"sc-email\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 200px\">Contact phone\n            <input class=\"pk-input\" id=\"sc-phone\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 120px\">Copyright year\n            <input class=\"pk-input\" id=\"sc-copy\"></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;flex:1 1 240px\">Headquarters\n            <input class=\"pk-input\" id=\"sc-hq\"></label>\n        </div>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px\">\n          <button class=\"btn btn-accent btn-sm\" type=\"button\" onclick=\"window.__scSave()\">\ud83d\udcbe Save config</button>\n          <span class=\"feature-status\" id=\"sc-status\"></span>\n        </div>\n      </div>\n\n      <!-- kanban t_498836c3 \u2014 Operator support sessions (leg 3 of the tenancy rule).\n           The platform operator has a sanctioned way to switch INTO a tenant (a directory buyer's\n           own account) instead of being handed that tenant's password. Operator-only: the card is\n           revealed by script for role super_admin and hidden for everyone else. -->\n      <div class=\"feature-card\" id=\"support-sessions-section\" style=\"display:none\">\n        <h3>\ud83d\udd11 Support Sessions</h3>\n        <p class=\"feature-subtitle\">Sign in <b>as</b> a customer to see exactly what they see and reproduce a support report \u2014 without ever being handed their password. The session is a <b>1-hour</b> token scoped to that one account: it carries <b>their</b> role, never yours, and every switch is logged with both identities.</p>\n        <div class=\"pk-controls\" style=\"margin-bottom:10px\">\n          <button class=\"btn btn-ghost btn-sm\" type=\"button\" onclick=\"window.__mdSupportLoad()\">\u21bb Refresh</button>\n          <span class=\"feature-status\" id=\"ss-status\"></span>\n        </div>\n        <!-- kanban t_b21028e0 \u2014 your own companies are NOT customers: they live apart from the\n             customer list, and each one that has no account of its own says so instead of showing\n             a button that does nothing. kanban t_9479f495 \u2014 the SAME rule now holds on the account\n             side: a company that has been given its own account is marked as yours server-side, so\n             it never appears below unless you tick this box, and then it is badged as yours. -->\n        <div class=\"section-label\">Your companies</div>\n        <div id=\"portfolio-list\"></div>\n        <div class=\"section-label\">Customers</div>\n        <div class=\"pk-controls\" style=\"margin-bottom:10px\">\n          <label style=\"font-size:.85rem;display:flex;align-items:center;gap:6px;cursor:pointer\">\n            <input type=\"checkbox\" id=\"ss-include-portfolio\" onchange=\"window.__mdSupportLoad()\"> Include your own companies&rsquo; accounts (badged)\n          </label>\n        </div>\n        <div id=\"ss-list\"></div>\n      </div>", 'main');
+MDAdmin.inject("operator", "<style>\n.sib-operator{--bg:#0f1720;--panel:#16202b;--panel2:#1d2937;--border:#2a3948;--text:#e6edf3;\n        --muted:#8aa0b8;--accent:#38bdf8;--ok:#22c55e;--bad:#ef4444}.sib-operator *{box-sizing:border-box}.sib-operator{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,sans-serif;\n       background:var(--bg);color:var(--text)}.sib-operator header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--panel);\n         border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5;flex-wrap:wrap}.sib-operator header h1{font-size:16px;margin:0;font-weight:600}.sib-operator header .sp{flex:1}.sib-operator header a,.sib-operator header button{color:var(--accent);text-decoration:none;background:none;border:0;\n       font-size:13px;cursor:pointer}.sib-operator main{display:flex;min-height:calc(100vh - 54px)}.sib-operator nav{width:230px;flex:0 0 230px;border-right:1px solid var(--border);padding:12px 0;background:var(--panel)}.sib-operator nav a{display:block;padding:8px 16px;color:var(--text);text-decoration:none;font-size:13px;cursor:pointer}.sib-operator nav a:hover{background:var(--panel2)}.sib-operator nav a.on{background:var(--panel2);border-left:3px solid var(--accent);padding-left:13px}.sib-operator section{flex:1;padding:18px 22px;min-width:0}.sib-operator .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.sib-operator .card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px}.sib-operator .card h3{margin:0 0 4px;font-size:14px}.sib-operator .card .ep{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--muted);margin-bottom:10px;\n            word-break:break-all}.sib-operator label{display:block;font-size:11.5px;color:var(--muted);margin:8px 0 3px}.sib-operator input,.sib-operator select,.sib-operator textarea{width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);\n       border-radius:5px;padding:6px 8px;font-size:13px;font-family:inherit}.sib-operator textarea{font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:64px}.sib-operator button.run{margin-top:10px;background:var(--accent);color:#04202c;border:0;border-radius:5px;\n       padding:7px 14px;font-weight:600;cursor:pointer;font-size:13px}.sib-operator button.run[disabled]{opacity:.5;cursor:wait}.sib-operator .out{margin-top:10px;font-size:12.5px}.sib-operator .out pre{background:#0b1219;border:1px solid var(--border);border-radius:5px;padding:8px;overflow:auto;\n       max-height:280px;margin:0;font-size:11.5px}.sib-operator table{border-collapse:collapse;width:100%;font-size:12px}.sib-operator th,.sib-operator td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}.sib-operator th{background:var(--panel2);color:var(--muted);font-weight:600}.sib-operator .status{font-size:11.5px;margin-left:8px}.sib-operator .ok{color:var(--ok)}.sib-operator .bad{color:var(--bad)}.sib-operator .hint{font-size:11.5px;color:var(--muted)}.sib-operator #gate{max-width:420px;margin:60px auto;background:var(--panel);border:1px solid var(--border);\n        border-radius:8px;padding:20px}.sib-operator .hidden{display:none!important}\n\n</style>\n<div class=\"sib-screen sib-operator\" style=\"max-width:1200px;margin:24px auto;padding:0 24px\">\n\n\n<div id=\"gate\">\n  <h3 style=\"margin-top:0\">Operator Console \u2014 sign in</h3>\n  <p class=\"hint\">The console reuses the admin panel session. Enter an operator admin login, or sign in at\n     <a href=\"/admin-panel\" style=\"color:var(--accent)\">/admin-panel</a> first.</p>\n  <label for=\"g-email\">Email</label><input id=\"g-email\" autocomplete=\"username\">\n  <label for=\"g-pass\">Password</label><input id=\"g-pass\" type=\"password\" autocomplete=\"current-password\">\n  <button class=\"run\" id=\"g-btn\">Sign in</button>\n  <div id=\"g-err\" class=\"status bad\"></div>\n</div>\n\n<div id=\"app\" class=\"hidden\">\n<header>\n  <h1>\ud83e\uddf0 Multi-Directory \u2014 Operator Console</h1>\n  <span class=\"hint\" id=\"who\"></span>\n  <span class=\"sp\"></span>\n  <label for=\"dir-sel\" style=\"margin:0\">Directory</label>\n  <select id=\"dir-sel\" style=\"width:260px\"></select>\n  <a href=\"/admin-panel\">\u2190 Admin panel</a>\n  <button id=\"signout\">Sign out</button>\n</header>\n<main>\n  <nav id=\"nav\"></nav>\n  <section id=\"pane\"></section>\n</main>\n</div>\n\n\n\n\n\n</div>", 'tail');
 
-<div id="gate">
-  <h3 style="margin-top:0">Operator Console — sign in</h3>
-  <p class="hint">The console reuses the admin panel session. Enter an operator admin login, or sign in at
-     <a href="/admin-panel" style="color:var(--accent)">/admin-panel</a> first.</p>
-  <label for="g-email">Email</label><input id="g-email" autocomplete="username">
-  <label for="g-pass">Password</label><input id="g-pass" type="password" autocomplete="current-password">
-  <button class="run" id="g-btn">Sign in</button>
-  <div id="g-err" class="status bad"></div>
-</div>
 
-<div id="app" class="hidden">
-<header>
-  <h1>🧰 Multi-Directory — Operator Console</h1>
-  <span class="hint" id="who"></span>
-  <span class="sp"></span>
-  <label for="dir-sel" style="margin:0">Directory</label>
-  <select id="dir-sel" style="width:260px"></select>
-  <a href="/admin-panel">← Admin panel</a>
-  <button id="signout">Sign out</button>
-</header>
-<main>
-  <nav id="nav"></nav>
-  <section id="pane"></section>
-</main>
-</div>
 
-<script>
+  (function () {
+    var API = '/api/v1';
+    var OP_TOKEN = 'md_operator_token';
+    var OP_USER = 'md_operator_user';
+    var SUPPORT_KEY = 'md_support_tenant';
+
+    function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+    function tok() { return ls('md_admin_token'); }
+    function meUser() { try { return JSON.parse(ls('md_admin_user') || 'null'); } catch (e) { return null; } }
+    function esc(s) { var d = document.createElement('div'); d.textContent = (s == null ? '' : String(s)); return d.innerHTML; }
+
+    function status(msg, bad) {
+      var el = document.getElementById('ss-status');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.color = bad === false ? 'var(--ok,#3ddc97)' : (bad ? 'var(--warn,#ffb454)' : '');
+    }
+
+    function fetchJson(method, path, body) {
+      var headers = { 'Content-Type': 'application/json' };
+      var t = tok();
+      if (t) headers['Authorization'] = 'Bearer ' + t;
+      var opts = { method: method, headers: headers };
+      if (body) opts.body = JSON.stringify(body);
+      return fetch(API + path, opts).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (!res.ok) {
+            var m = (typeof data.message === 'string' && data.message) ||
+                    (typeof data.error === 'string' && data.error) ||
+                    ('Request failed (' + res.status + ')');
+            throw new Error(m);
+          }
+          return data;
+        });
+      });
+    }
+
+    // ── The banner: shown whenever a support session is active, whoever is signed in. This is
+    //    the only way back to the operator account, so it is rendered before anything else.
+    function renderBanner() {
+      var existing = document.getElementById('md-support-banner');
+      if (existing) existing.parentNode.removeChild(existing);
+      var who = ls(SUPPORT_KEY);
+      if (!who) return;
+      var bar = document.createElement('div');
+      bar.id = 'md-support-banner';
+      bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#7c2d12;color:#fff;' +
+        'font:600 13px/1.4 system-ui,sans-serif;padding:9px 16px;display:flex;gap:12px;align-items:center;' +
+        'justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.35)';
+      bar.innerHTML = '<span>🔑 Support session — you are signed in as <b>' + esc(who) + '</b>, not as the operator.</span>';
+      var back = document.createElement('button');
+      back.type = 'button';
+      back.textContent = '← Return to operator';
+      back.style.cssText = 'background:#fff;color:#7c2d12;border:0;border-radius:6px;padding:5px 12px;cursor:pointer;font-weight:700';
+      back.onclick = returnToOperator;
+      bar.appendChild(back);
+      document.body.appendChild(bar);
+      document.body.style.paddingTop = '42px';
+    }
+
+    // Ends the support session on the SERVER (kanban t_a9c33fea): the tenant token is stamped dead
+    // in `impersonation_sessions`, and the response carries the operator's own fresh session — which
+    // is what lets this device get home even when no saved operator token exists here (another tab,
+    // another machine, or a cleared storage). The locally saved operator token stays as the fallback
+    // for an older backend that has no stop route.
+    function returnToOperator() {
+      var support = tok();
+      if (!support) { status('No session to end — sign in again.', true); return; }
+      status('Ending the support session…');
+      fetchJson('POST', '/admin/stop-impersonation', {}).then(function (r) {
+        if (!r || !r.token) throw new Error('The server did not return your operator session.');
+        lsSet('md_admin_token', r.token);
+        lsSet('md_admin_user', JSON.stringify(r.operator || {}));
+        lsDel(OP_TOKEN); lsDel(OP_USER); lsDel(SUPPORT_KEY);
+        location.reload();
+      }).catch(function (e) {
+        var t = ls(OP_TOKEN);
+        if (!t) { status(e.message || 'Could not end the support session — sign in again.', true); return; }
+        lsSet('md_admin_token', t);
+        lsSet('md_admin_user', ls(OP_USER) || 'null');
+        lsDel(OP_TOKEN); lsDel(OP_USER); lsDel(SUPPORT_KEY);
+        location.reload();
+      });
+    }
+
+    // A row is opened by ITS OWN handle: a portfolio company (kind 'directory') is opened by
+    // directory id and the server resolves it to that company's OWN account — never the owner's
+    // shared one — while an account row is opened by its tenant id. Sending a directory id as a
+    // tenant id is the "button that does nothing" the requirement forbids.
+    function switchTo(target, accountName, btn, kind) {
+      if (btn) { btn.disabled = true; btn.textContent = 'Switching…'; }
+      status('Minting a support session for ' + accountName + '…');
+      var body = (kind === 'directory') ? { directory_id: target } : { tenant_id: target };
+      fetchJson('POST', '/admin/impersonate', body).then(function (r) {
+        if (!r || !r.token) throw new Error('The server did not return a session token.');
+        // Save the operator's own session FIRST, then take the tenant's.
+        var prev = tok();
+        if (prev) { lsSet(OP_TOKEN, prev); lsSet(OP_USER, ls('md_admin_user') || 'null'); }
+        lsSet('md_admin_token', r.token);
+        lsSet('md_admin_user', JSON.stringify(r.user || {}));
+        lsSet(SUPPORT_KEY, (r.tenant && r.tenant.name) || accountName);
+        location.reload();
+      }).catch(function (e) {
+        status(e.message || 'Could not start the support session.', true);
+        if (btn) { btn.disabled = false; btn.textContent = 'Sign in as'; }
+      });
+    }
+
+    function num(v) { return (v === undefined || v === null) ? '—' : esc(v); }
+
+    // The action cell: the operator's own account is not a switch target (they are already in it);
+    // a company with no account behind it says so instead of showing a button that would 400
+    // (acceptance 4) — and, for one of the owner's OWN companies, offers the ONE door that gives it
+    // an account (kanban t_9479f495). That door marks the account `is_portfolio`, so the company
+    // never reappears in the Customers list.
+    function actionCell(t) {
+      if (t.is_platform) return '<span class="feature-subtitle">—</span>';
+      if (!t.has_account) {
+        if (t.kind === 'directory') {
+          return '<span class="feature-subtitle">No account</span> ' +
+                 '<button class="btn btn-sm btn-primary" type="button" data-pa-id="' + esc(t.id) +
+                 '" data-pa-name="' + esc(t.name) + '">Give it an account</button>';
+        }
+        return '<span class="feature-subtitle">No account</span>';
+      }
+      return '<button class="btn btn-sm btn-primary" type="button" data-ss-target="' + esc(t.id) +
+             '" data-ss-kind="' + esc(t.kind || 'tenant') + '" data-ss-name="' + esc(t.name) +
+             '">Sign in as</button>';
+    }
+
+    function tableHtml(rows, showCounts, nameCol) {
+      var h = '<div class="table-wrap"><table><tr><th>' + (nameCol || 'Account') + '</th><th>Slug</th>';
+      if (showCounts) h += '<th>Accounts</th><th>Directories owned</th>';
+      h += '<th></th></tr>';
+      rows.forEach(function (t) {
+        var badge = t.is_platform ? ' <span class="badge">your account</span>'
+                 : ((t.is_portfolio || t.kind === 'directory') ? ' <span class="badge">your company</span>' : '');
+        var inactive = (t.is_active === false) ? ' <span class="badge" style="background:rgba(239,68,68,.18);color:#f87171">inactive</span>' : '';
+        h += '<tr><td>' + esc(t.name) + badge + inactive + '</td><td>' + esc(t.slug) + '</td>';
+        if (showCounts) h += '<td>' + num(t.users) + '</td><td>' + num(t.directories) + '</td>';
+        h += '<td>' + actionCell(t) + '</td></tr>';
+      });
+      h += '</table></div>';
+      return h;
+    }
+
+    function wireButtons(list) {
+      Array.prototype.forEach.call(list.querySelectorAll('button[data-ss-target]'), function (b) {
+        b.onclick = function () { switchTo(b.getAttribute('data-ss-target'), b.getAttribute('data-ss-name'), b, b.getAttribute('data-ss-kind')); };
+      });
+      Array.prototype.forEach.call(list.querySelectorAll('button[data-pa-id]'), function (b) {
+        b.onclick = function () { openAccountModal(b.getAttribute('data-pa-id'), b.getAttribute('data-pa-name')); };
+      });
+    }
+
+    function renderPortfolio(portfolio) {
+      var list = document.getElementById('portfolio-list');
+      if (!list) return;
+      if (!portfolio.length) { list.innerHTML = '<p class="feature-subtitle">No companies yet.</p>'; return; }
+      list.innerHTML = tableHtml(portfolio, false, 'Company');
+      wireButtons(list);
+    }
+
+    function renderCustomers(tenants) {
+      var list = document.getElementById('ss-list');
+      if (!list) return;
+      // The SERVER decides what a customer is (kanban t_9479f495). With the toggle off, portfolio
+      // accounts never leave the endpoint at all; with it on they arrive already marked
+      // `is_portfolio` and are BADGED, never counted as customers. Nothing is merged here any more:
+      // a client-side merge is exactly how the owner's own company would end up back in the
+      // Customers list the moment it had an account.
+      var rows = tenants.slice();
+      if (!rows.length) { list.innerHTML = '<p class="feature-subtitle">No customers yet.</p>'; return; }
+      list.innerHTML = tableHtml(rows, true, 'Account');
+      wireButtons(list);
+    }
+
+    // ── Give one of the owner's own companies its own account (kanban t_9479f495) ──
+    // The only door to POST /admin/portfolio/:id/account. The account it mints is marked
+    // `is_portfolio` server-side, so pressing this can never put the owner's company back into the
+    // Customers list; pressing it twice mints nothing (the server answers created:false).
+    function openAccountModal(id, name) {
+      var old = document.getElementById('md-pa-overlay');
+      if (old) old.remove();
+      var overlay = document.createElement('div');
+      overlay.id = 'md-pa-overlay';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+      overlay.innerHTML =
+        '<div style="width:100%;max-width:540px;background:var(--bg-card,#0f172a);border:1px solid var(--border,#1e293b);border-radius:14px;padding:22px;color:var(--text,#e2e8f0);max-height:90vh;overflow:auto">' +
+          '<h3 style="margin:0 0 4px;font-size:1.15rem">Give &ldquo;' + esc(name) + '&rdquo; its own account</h3>' +
+          '<p style="margin:0 0 14px;font-size:.85rem;color:var(--text-secondary,#94a3b8)">Creates an account for this ONE company, with its own admin login. It is <b>your</b> company, so the account is marked as yours and stays out of the Customers list. Pressing this again after it exists changes nothing.</p>' +
+          '<input id="md-pa-name" class="pk-input" placeholder="Admin name" style="width:100%;margin-bottom:8px">' +
+          '<input id="md-pa-email" class="pk-input" type="email" placeholder="Login email for this company" style="width:100%;margin-bottom:8px">' +
+          '<input id="md-pa-pass" class="pk-input" type="password" placeholder="Password (at least 8 characters)" style="width:100%;margin-bottom:8px">' +
+          '<input id="md-pa-tenant" class="pk-input" placeholder="Account name (optional — defaults to the company name)" style="width:100%;margin-bottom:12px">' +
+          '<div id="md-pa-msg" style="font-size:.82rem;margin-bottom:10px;color:var(--text-secondary,#94a3b8)"></div>' +
+          '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+            '<button type="button" class="btn btn-ghost" id="md-pa-cancel">Cancel</button>' +
+            '<button type="button" class="btn btn-primary" id="md-pa-submit">Create account</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(overlay);
+      document.getElementById('md-pa-cancel').onclick = function () { overlay.remove(); };
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
+      document.getElementById('md-pa-submit').onclick = function () { submitAccount(id, overlay); };
+    }
+
+    function submitAccount(id, overlay) {
+      var name = (document.getElementById('md-pa-name').value || '').trim();
+      var email = (document.getElementById('md-pa-email').value || '').trim();
+      var pass = document.getElementById('md-pa-pass').value || '';
+      var tenant = (document.getElementById('md-pa-tenant').value || '').trim();
+      var msg = document.getElementById('md-pa-msg');
+      var btn = document.getElementById('md-pa-submit');
+      if (!name || !email || !pass) {
+        msg.style.color = '#fca5a5';
+        msg.textContent = 'Name, login email and password are all required.';
+        return;
+      }
+      if (pass.length < 8) {
+        msg.style.color = '#fca5a5';
+        msg.textContent = 'Password must be at least 8 characters.';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Creating…';
+      msg.style.color = 'var(--text-secondary,#94a3b8)';
+      msg.textContent = 'Creating this company’s own account…';
+      var body = { owner_name: name, owner_email: email, owner_password: pass };
+      if (tenant) body.tenant_name = tenant;
+      fetchJson('POST', '/admin/portfolio/' + encodeURIComponent(id) + '/account', body)
+        .then(function (r) {
+          overlay.remove();
+          status((r && r.created === false)
+            ? 'That company already had its own account — nothing was minted.'
+            : 'Account created for “' + name + '”. It stays out of the Customers list.', false);
+          load();
+        })
+        .catch(function (err) {
+          btn.disabled = false;
+          btn.textContent = 'Create account';
+          msg.style.color = '#fca5a5';
+          msg.textContent = err.message || 'Could not create the account.';
+        });
+    }
+    window.__mdPortfolioAccount = openAccountModal;
+
+    function includePortfolioChecked() {
+      var cb = document.getElementById('ss-include-portfolio');
+      return !!(cb && cb.checked);
+    }
+
+    function load() {
+      if (ls(SUPPORT_KEY)) return; // a support session is active: only the banner applies
+      var withPortfolio = includePortfolioChecked();
+      status(withPortfolio ? 'Loading customers and your own accounts…' : 'Loading accounts…');
+      fetchJson('GET', '/admin/tenants' + (withPortfolio ? '?include_portfolio=1' : '')).then(function (d) {
+        var tenants = (d && d.tenants) || [];
+        var portfolio = (d && d.portfolio) || [];
+        renderPortfolio(portfolio);
+        renderCustomers(tenants);
+        var mine = 0;
+        tenants.forEach(function (t) { if (t.is_portfolio) mine++; });
+        var customers = tenants.length - mine;
+        status(customers + ' customer' + (customers === 1 ? '' : 's') +
+               (mine ? ' · ' + mine + ' of your own (badged)' : '') + '.', false);
+      }).catch(function (e) {
+        status(e.message || 'Could not load accounts.', true);
+      });
+    }
+
+    var inited = false;
+    function init() {
+      if (inited) return;
+      var card = document.getElementById('support-sessions-section');
+      var u = meUser();
+      // Nothing to do until the dashboard has rendered and a session exists.
+      if (!card || !u) return;
+      inited = true;
+      renderBanner();
+      // The card is for the platform operator only, and only when not already inside a session.
+      if (u.role === 'super_admin' && !ls(SUPPORT_KEY)) {
+        card.style.display = '';
+        load();
+      }
+    }
+
+    window.__mdSupportLoad = load;
+    window.__mdSupportReturn = returnToOperator;
+    document.addEventListener('DOMContentLoaded', init);
+    if (document.readyState !== 'loading') setTimeout(init, 300);
+    // The panel swaps pages (login -> dashboard) without a reload; re-check when that happens.
+    document.addEventListener('click', function () { setTimeout(init, 150); }, true);
+
+    // ===== Legal Pages + Site Config (fleet feature-reachability audit t_afaddbda) =====
+    // /zaarhub/admin/legal (GET|POST), /zaarhub/admin/legal/:slug (GET|DELETE) and
+    // /zaarhub/admin/config (GET|PATCH) all had a live backend and no caller. The public
+    // /legal/:slug pages render from zaarhub_legal_pages, so an operator must edit them here.
+    //
+    // This IIFE has its own `fetchJson` helper but NOT the main panel's `apiGet`/`apiPost`/
+    // `apiFetch`/`showToast` (those live inside the dashboard IIFE), so calling them here
+    // threw "ReferenceError: apiGet is not defined" and left these controls dead. Alias them
+    // onto the local `fetchJson` + the shared #toast element.
+    function apiGet(path) { return fetchJson('GET', path); }
+    function apiPost(path, body) { return fetchJson('POST', path, body); }
+    function apiFetch(method, path, body) { return fetchJson(method, path, body); }
+    var lpToastTimer;
+    function showToast(msg) {
+      var t = document.getElementById('toast');
+      var m = document.getElementById('toast-msg');
+      if (!t || !m) return;
+      m.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(lpToastTimer);
+      lpToastTimer = setTimeout(function () { t.classList.remove('show'); }, 3000);
+    }
+    function lpStatus(msg, ok) {
+      var el = document.getElementById('lp-status');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.color = ok ? '#22c55e' : 'var(--text-muted, #8aa0b8)';
+    }
+    function lpEsc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+    function lpLoad() {
+      var list = document.getElementById('lp-list');
+      var badge = document.getElementById('lp-badge');
+      if (!list) return;
+      apiGet('/zaarhub/admin/legal').then(function (data) {
+        var pages = (data && data.pages) || [];
+        if (badge) badge.textContent = pages.length + ' page(s)';
+        if (!pages.length) {
+          list.innerHTML = '<div class="empty-state"><p>No legal pages yet.</p></div>';
+          lpStatus('0 pages', true);
+          return;
+        }
+        list.innerHTML = pages.map(function (p) {
+          return '<div class="pk-row">' +
+            '<div class="pk-head">' +
+              '<div class="pk-title">' + lpEsc(p.title) +
+                (p.is_published ? '' : ' <span class="pk-badge pk-missing">draft</span>') +
+                (p.show_in_footer ? ' <span class="pk-badge pk-ok">footer</span>' : '') + '</div>' +
+              '<div class="pk-desc">/legal/' + lpEsc(p.slug) + ' · order ' + (p.display_order || 0) + '</div>' +
+            '</div>' +
+            '<div class="pk-controls">' +
+              '<button class="btn btn-ghost btn-sm" onclick="window.__lpEdit(\'' + lpEsc(p.slug) + '\')">Edit</button>' +
+              '<button class="btn btn-ghost btn-sm" onclick="window.__lpDelete(\'' + lpEsc(p.slug) + '\')">Delete</button>' +
+            '</div></div>';
+        }).join('');
+        lpStatus(pages.length + ' page(s)', true);
+      }).catch(function (e) { lpStatus('Could not load pages: ' + e.message, false); });
+    }
+    window.__lpNew = function () {
+      document.getElementById('lp-slug').value = '';
+      document.getElementById('lp-title').value = '';
+      document.getElementById('lp-content').value = '';
+      document.getElementById('lp-order').value = '0';
+      document.getElementById('lp-published').checked = true;
+      document.getElementById('lp-footer').checked = false;
+      lpStatus('', true);
+    };
+    window.__lpSave = function () {
+      var slug = (document.getElementById('lp-slug').value || '').trim();
+      var title = document.getElementById('lp-title').value.trim();
+      if (!slug || !title) { lpStatus('Slug and title are required.', false); return; }
+      var body = {
+        slug: slug,
+        title: title,
+        content: document.getElementById('lp-content').value,
+        is_published: document.getElementById('lp-published').checked,
+        show_in_footer: document.getElementById('lp-footer').checked,
+        display_order: parseInt(document.getElementById('lp-order').value || '0', 10) || 0
+      };
+      apiPost('/zaarhub/admin/legal', body).then(function (r) {
+        showToast((r.created ? 'Created' : 'Updated') + ' legal page /' + slug);
+        lpLoad();
+      }).catch(function (e) { lpStatus('Save failed: ' + e.message, false); });
+    };
+    window.__lpEdit = function (slug) {
+      apiGet('/zaarhub/admin/legal/' + encodeURIComponent(slug)).then(function (p) {
+        document.getElementById('lp-slug').value = p.slug || '';
+        document.getElementById('lp-title').value = p.title || '';
+        document.getElementById('lp-content').value = p.content || '';
+        document.getElementById('lp-order').value = p.display_order || 0;
+        document.getElementById('lp-published').checked = !!p.is_published;
+        document.getElementById('lp-footer').checked = !!p.show_in_footer;
+        lpStatus('Editing /' + slug, true);
+      }).catch(function (e) { lpStatus('Could not open page: ' + e.message, false); });
+    };
+    window.__lpDelete = function (slug) {
+      if (!confirm('Delete legal page /' + slug + '?')) return;
+      apiFetch('DELETE', '/zaarhub/admin/legal/' + encodeURIComponent(slug)).then(function () {
+        showToast('Deleted /' + slug);
+        lpLoad();
+      }).catch(function (e) { lpStatus('Delete failed: ' + e.message, false); });
+    };
+
+    function scStatus(msg, ok) {
+      var el = document.getElementById('sc-status');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.color = ok ? '#22c55e' : 'var(--text-muted, #8aa0b8)';
+    }
+    var SC_FIELDS = { 'sc-site-name': 'site_name', 'sc-tagline': 'site_tagline', 'sc-primary': 'primary_color',
+      'sc-secondary': 'secondary_color', 'sc-logo': 'logo_url', 'sc-favicon': 'favicon_url',
+      'sc-ga': 'google_analytics_id', 'sc-fb': 'facebook_app_id', 'sc-twitter': 'twitter_handle',
+      'sc-email': 'contact_email', 'sc-phone': 'contact_phone', 'sc-copy': 'copyright_year', 'sc-hq': 'headquarters' };
+    function scLoad() {
+      apiGet('/zaarhub/admin/config').then(function (c) {
+        Object.keys(SC_FIELDS).forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el) el.value = (c && c[SC_FIELDS[id]]) || '';
+        });
+        scStatus('loaded', true);
+      }).catch(function (e) { scStatus('Could not load config: ' + e.message, false); });
+    }
+    window.__scSave = function () {
+      var body = {};
+      Object.keys(SC_FIELDS).forEach(function (id) {
+        var el = document.getElementById(id);
+        body[SC_FIELDS[id]] = el ? el.value : '';
+      });
+      apiFetch('PATCH', '/zaarhub/admin/config', body).then(function () {
+        showToast('Site config saved');
+        scLoad();
+      }).catch(function (e) { scStatus('Save failed: ' + e.message, false); });
+    };
+
+    document.addEventListener('DOMContentLoaded', function () { lpLoad(); scLoad(); });
+  })();
+
+/* folded from admin-ops.html */
+(function(){
+
 /* ============================================================================
    Multi-Directory Operator Console  (kanban t_5356f3fb)
 
@@ -799,8 +1164,7 @@
 
   if (token) { showApp(); }
 })();
-</script>
-<script src="/admin-context-bar.js"></script>
-<script>if (window.MDContextBar) MDContextBar.init({});</script>
-</body>
-</html>
+
+window.MDMod = window.MDMod || {}; window.MDMod["operator"] = {};
+
+})();

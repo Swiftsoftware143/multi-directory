@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <script>
+  /* Theme boot: set data-theme BEFORE any paint so there is no flash.
+     Stored choice wins, else follow the operating system. */
+  (function () {
+    var t = 'dark';
+    try {
+      t = localStorage.getItem('md-admin-theme') || '';
+      if (!t) t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    } catch (e) { t = 'dark'; }
+    document.documentElement.setAttribute('data-theme', t);
+    var m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', t === 'light' ? '#f6f7fb' : '#12121a');
+  })();
+  </script>
+  <script>window.__copy = function (txt, btn) { function done() { if (btn) { var o = btn.textContent; btn.textContent = 'Copied ✓'; setTimeout(function () { btn.textContent = o; }, 1500); } } if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, done); } else { try { var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); } catch (e) {} } };</script>
+  <meta charset="UTF-8">
+  <meta name="robots" content="noindex,follow">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-Directory Admin — SwiftSoftware</title>
+  <meta name="theme-color" content="#12121a">
+  <meta name="description" content="Central admin panel for Multi-Directory network management">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* === RESET & BASE === */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; -webkit-font-smoothing: antialiased; }
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* === VARIABLES === */
+    :root {
+      color-scheme: dark;
+      --bg-page: #12121a;
+      --bg-card: #1F1F1F;
+      --bg-input: #16161d;
+      --border: rgba(255,255,255,0.08);
+      --border-hover: rgba(255,255,255,0.20);
+      --text-primary: #eef4f8;
+      --text-secondary: #9fb0bd;
+      --text-tertiary: #6b7d8a;
+      --text-muted: #8aa0b8;
+      --text: #e8eef5;
+      --bg-subtle: #0b1220;
+      --accent: #8bd3ff;
+      --accent-hover: #66c2ff;
+      --danger: #f87171;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --radius: 8px;
+      --radius-sm: 6px;
+    }
+
+    /* === DAY MODE (light) — same variable names, light values === */
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg-page: #f6f7fb;
+      --bg-card: #ffffff;
+      --bg-input: #ffffff;
+      --border: rgba(15, 23, 42, 0.12);
+      --border-hover: rgba(15, 23, 42, 0.22);
+      --text-primary: #16181d;
+      --text-secondary: #475569;
+      --text-tertiary: #64748b;
+      --text-muted: #64748b;
+      --text: #16181d;
+      --bg-subtle: #eef0f6;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+    }
+
+    /* === LAYOUT === */
+    .hidden { display: none !important; }
+
+    /* === HEADER === */
+    .header {
+      background: var(--bg-page);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    .header-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 1rem;
+    }
+    .header-brand svg { color: var(--accent); }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .header-user {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border-color: var(--border);
+    }
+    .btn-ghost:hover {
+      color: var(--text-primary);
+      border-color: var(--border-hover);
+    }
+    .btn-accent {
+      background: var(--accent);
+      color: #061019;
+      border-color: var(--accent);
+    }
+    .btn-accent:hover { background: var(--accent-hover); }
+    .btn-sm { padding: 4px 10px; font-size: 0.75rem; height: 28px; }
+
+    /* === LOGIN PAGE === */
+    .login-page {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+      background: var(--bg-page);
+    }
+    .login-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.36);
+    }
+    .login-card h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .login-card .subtitle {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 8px 12px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      font-family: inherit;
+      transition: border-color 0.15s;
+      height: 38px;
+    }
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(139,211,255,0.12);
+    }
+    .form-group input::placeholder { color: var(--text-tertiary); }
+
+    .form-error {
+      background: rgba(248,113,113,0.12);
+      border: 1px solid rgba(248,113,113,0.28);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 0.8125rem;
+      color: var(--danger);
+      margin-bottom: 12px;
+    }
+    .btn-full { width: 100%; justify-content: center; height: 38px; }
+    .btn-full:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(0,0,0,0.2);
+      border-top-color: currentColor;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* === DASHBOARD PAGE === */
+    .dashboard {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .dashboard-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .dashboard-header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    .dashboard-header .subtitle {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+    .stat-card .stat-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+    .stat-card .stat-label {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 2px;
+    }
+
+    .directory-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 12px;
+    }
+    .dir-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+    }
+    .dir-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-1px);
+    }
+    .dir-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .dir-card-name {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 0.625rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      height: 20px;
+    }
+    .badge-active { background: rgba(74,222,136,0.12); color: var(--success); }
+    .badge-inactive { background: rgba(248,113,113,0.12); color: var(--danger); }
+    .badge-pending { background: rgba(251,191,36,0.12); color: var(--warning); }
+
+    .dir-card-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+    .dir-card-meta span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dir-card-meta svg { width: 14px; height: 14px; opacity: 0.6; }
+
+    .dir-card-slug {
+      font-size: 0.6875rem;
+      color: var(--text-tertiary);
+      margin-top: 6px;
+    }
+
+    .loading-state {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 48px;
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      gap: 8px;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 64px 24px;
+      color: var(--text-secondary);
+    }
+    .empty-state h3 { font-size: 1rem; color: var(--text-primary); margin-top: 16px; }
+    .empty-state p { font-size: 0.8125rem; margin-top: 4px; }
+
+    .section-label {
+      font-size: 0.6875rem;
+      font-weight: 700;
+      color: var(--text-tertiary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      font-size: 0.8125rem;
+      color: var(--text-primary);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      transform: translateY(120px);
+      opacity: 0;
+      transition: all 0.25s ease;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.error { border-color: rgba(248,113,113,0.3); }
+    .toast.success { border-color: rgba(74,222,136,0.3); }
+
+    /* B2B Feature Toggles */
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 24px;
+    }
+    .feature-card h3 {
+      font-size: 0.9375rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .feature-card .feature-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 12px;
+    }
+    .feature-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .feature-label {
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .feature-label small {
+      display: block;
+      font-size: 0.6875rem;
+      font-weight: 400;
+      color: var(--text-tertiary);
+      margin-top: 2px;
+    }
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255,255,255,0.1);
+      border-radius: 22px;
+      transition: background 0.2s;
+    }
+    .toggle-slider:before {
+      content: '';
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .toggle-switch input:checked + .toggle-slider {
+      background: var(--accent);
+    }
+    .toggle-switch input:checked + .toggle-slider:before {
+      transform: translateX(18px);
+    }
+    .feature-save-row {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .feature-save-row .btn-save { min-width: 100px; }
+    .feature-status {
+      font-size: 0.75rem;
+      color: var(--success);
+      display: none;
+    }
+    .feature-status.show { display: inline-block; }
+
+    /* Responsive */
+    @media (max-width: 640px) {
+      .login-card { padding: 24px; }
+      .dashboard { padding: 16px; }
+      .directory-grid { grid-template-columns: 1fr; }
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+  <script src="/admin-context-bar.js"></script>
+  <!-- B97 — block out network-owned controls when a city of a network is the selected scope. -->
+  <script src="/admin-network-scope.js"></script>
+  <style>
+    .md-guide{border:1px dashed var(--border,rgba(255,255,255,.18));border-radius:10px;padding:8px 12px;margin:0 0 10px;background:rgba(139,211,255,.04)}
+    .md-guide-t{all:unset;cursor:pointer;font-size:.8rem;font-weight:600;color:var(--text-secondary,#9fb0bd);display:block;width:100%}
+    .md-guide-t:hover{color:var(--accent,#8bd3ff)}
+    .md-guide-c{float:right;font-weight:400;opacity:.7}
+    .md-guide-b{font-size:.8rem;color:var(--text-secondary,#9fb0bd);margin-top:8px;line-height:1.5}
+    .md-guide-b ol{margin:6px 0 6px 18px}
+    .md-guide-b a{color:var(--accent,#8bd3ff)}
+  </style>
+</head>
+<body>
+  <!-- ===== LOGIN PAGE ===== -->
+  <div id="login-page" class="login-page">
+    <div class="login-card">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#8bd3ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:12px;">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>
+        <path d="M2 12h20"/>
+      </svg>
+      <h1>Multi-Directory Admin</h1>
+      <p class="subtitle">Central management panel for all directory networks</p>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" placeholder="admin@example.com" required autocomplete="email">
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-accent btn-full" id="login-submit">
+          <span id="login-spinner" class="spinner hidden" style="border-color:rgba(6,16,25,0.2);border-top-color:#061019;"></span>
+          <span id="login-text">Sign In</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== DASHBOARD PAGE ===== -->
+  <div id="dashboard-page" class="hidden">
+    <header class="header">
+      <div class="header-inner">
+        <a href="#" class="header-brand" onclick="event.preventDefault()">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>
+            <path d="M2 12h20"/>
+          </svg>
+          Multi-Directory Admin
+        </a>
+        <div class="header-actions">
+          <span class="header-user" id="header-user">admin&#64;example.com</span>
+          <button class="btn btn-ghost btn-sm" id="theme-toggle" title="Switch theme">☀️ Day mode</button>
+          <button class="btn btn-ghost btn-sm" id="signout-btn">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="dashboard">
+      <!-- ===== ONE ADMIN NAV (Round 6 / U5) =====
+           Every admin capability is reachable from here — nothing lives in an
+           unlinked page. In-page anchors scroll within this panel; the right-hand
+           group opens the other admin surfaces that live on their own routes. -->
+      <style>
+        .adm-nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:18px;background:var(--bg-card)}
+        .adm-nav a{font-size:.8rem;font-weight:600;text-decoration:none;color:var(--text-secondary);padding:6px 10px;border-radius:8px;border:1px solid transparent}
+        .adm-nav a:hover{color:var(--accent);border-color:var(--border);background:rgba(255,255,255,.04)}
+        .adm-nav a.nav-out::after{content:" ↗"}
+        .adm-nav .nav-sep{color:var(--text-tertiary);font-size:.75rem;margin:0 2px}
+      </style>
+      <nav class="adm-nav" id="admin-nav">
+        <a href="#sec-directories">📁 Directories</a>
+        <a href="#support-sessions-section">🔑 Support Sessions</a>
+        <a href="#businesses-section">🏢 Businesses</a>
+        <a href="#b2b-admin-section">🏬 Suppliers / B2B</a>
+        <a href="#prospecting-section">🧭 Supplier Prospecting</a>
+        <a href="#network-management-section">🗂 Network Management</a>
+        <a href="#networks-section">🌐 Networks (create &amp; brand)</a>
+        <a href="#directory-details-section">🧾 Directory Details</a>
+        <a href="#local-notices-section">📌 Local Notices</a>
+        <a href="#provider-keys-section">🔌 Integration Center</a>
+        <a href="#industries-section">🏭 Industries</a>
+        <a href="#domains-section">🌐 Domains &amp; Subdomains</a>
+        <a href="#payment-gateways-section">💳 Payment Gateways</a>
+        <a href="#email-settings-section">✉️ Email / SMTP</a>
+        <a href="#subscribers-section">📧 Subscribers</a>
+        <a href="#audience-section">👥 Audience Lists</a>
+        <a href="#demand-analytics-section">📈 Demand Analytics</a>
+        <a href="#calls-section">📞 Calls</a>
+        <a href="#directory-events-section">⚙️ Directory Events</a>
+        <a href="#entity-export-section">📦 Complete Export</a>
+        <a href="#entity-sync-section">🔗 CoreSwift Sync</a>
+        <a href="#coreswift-connection-section">🔌 CoreSwift Connection</a>
+        <a href="#clearinghouse-section">🏦 Clearinghouse</a>
+        <a href="#loyalty-programme-section">⭐ Loyalty Programmes</a>
+        <a href="#transfers-section">🔄 Transfers</a>
+        <a href="#polls-section">🗳️ Polls</a>
+        <a href="#data-enrichment-section">🧭 Data Enrichment</a>
+        <a href="#data-company-section">🧪 Data Company</a>
+        <a href="#ad-zones-section">📢 Ad Zones</a>
+        <a href="#plan-tiers-section">💠 Plan Tiers</a>
+        <a href="#subscriptions-section">🧾 Plan Subscriptions</a>
+        <a href="#loyalty-messaging-section">⭐ ZaarCash Messaging</a>
+        <a href="#referral-section">🎁 Referrals</a>
+        <a href="#signup-reward-section">🪙 Signup Rewards</a>
+        <a href="#ad-revenue-section">💰 Ad Revenue</a>
+        <a href="#ad-bookings-section">📅 Ad Bookings</a>
+        <a href="#submissions-section">📥 Submission Queue</a>
+        <a href="#reviews-moderation-section">⭐ Reviews</a>
+        <a href="#sitemap-config-section">🗺️ Sitemaps</a>
+        <a href="#sat-towns-section">🏘️ Satellite Towns</a>
+        <a href="#sc-svc-section">🧩 Services &amp; Cities</a>
+        <a href="#sc-prog-section">🧱 Programmatic Pages</a>
+        <a href="#sc-topic-section">🗓 Topics &amp; Authors</a>
+        <a href="#sc-seo-section">⚙️ SEO &amp; Schema</a>
+        <a href="#sc-reuse-section">♻️ Repurpose &amp; Links</a>
+        <a href="#sc-blog-section">📰 Blog Templates</a>
+        <a href="#sc-news-section">✉️ Newsletters</a>
+        <a href="#newsletter-adverts-section">📬 Newsletter Adverts</a>
+        <a href="#sc-land-section">🚀 Landing Pages</a>
+        <a href="#mcp-section" id="nav-mcp">🤖 MCP / Bot Access</a>
+        <a href="#developer-api-section" id="nav-developer-api">🧩 API Access &amp; Webhooks</a>
+        <a href="#articles-section">📰 Sponsored Articles</a>
+        <a href="#b2b-features-section">🏢 B2B Toggles</a>
+        <a href="#zaarhub-nav-section">🧠 Loyalty</a>
+        <a href="#legal-pages-section">📄 Legal Pages</a>
+        <a href="#site-config-section">⚙️ Site Config</a>
+        <a class="nav-out" href="/guides/admin-guide.html#david-setup-checklist">✅ Setup Checklist</a>
+        <a href="/admin-ops">🧰 Operator Console</a>
+        <span class="nav-sep">|</span>
+        <a class="nav-out" href="/zaarhub-admin.html">🎨 Branding · Company · Populate</a>
+        <a class="nav-out" href="/blog-features-admin.html">📝 Blog Features</a>
+        <a class="nav-out" href="/zaarhub-analytics.html">📊 Analytics</a>
+        <a class="nav-out" href="/portal.html">🏪 Business Portal</a>
+        <a class="nav-out" href="/guides/api-keys-setup.html">📘 API Keys Guide</a>
+      </nav>
+      <div id="modules-main"></div>
+    </div>
+
+  <div id="modules-tail"></div>
+
+  <div class="toast" id="toast">
+    <span id="toast-msg"></span>
+  </div>
+  <script src="/admin-panel/modules/core.js"></script>
+  <script src="/admin-panel/modules/directories.js"></script>
+  <script src="/admin-panel/modules/businesses.js"></script>
+  <script src="/admin-panel/modules/trust.js"></script>
+  <script src="/admin-panel/modules/api-keys.js"></script>
+  <script src="/admin-panel/modules/settings.js"></script>
+  <script src="/admin-panel/modules/plans.js"></script>
+  <script src="/admin-panel/modules/email.js"></script>
+  <script src="/admin-panel/modules/analytics.js"></script>
+  <script src="/admin-panel/modules/ads.js"></script>
+  <script src="/admin-panel/modules/operator.js"></script>
+  <script src="/admin-panel/modules/webhooks.js"></script>
+  <script src="/admin-panel/modules/seo.js"></script>
+  <script src="/admin-panel/modules/loyalty.js"></script>
+  <script src="/admin-panel/modules/branding.js"></script>
+  <script src="/admin-panel/modules/rewards.js"></script>
+  <script src="/admin-panel/modules/transfers.js"></script>
+  <script src="/admin-panel/modules/data.js"></script>
+  <script src="/admin-panel/modules/submissions.js"></script>
+  <script src="/admin-panel/modules/cities.js"></script>
+  <script src="/admin-panel/modules/categories.js"></script>
+  <script src="/admin-panel/modules/responses.js"></script>
+  <script src="/admin-panel/modules/suppliers.js"></script>
+  <script src="/admin-panel/modules/blog.js"></script>
+  <script src="/admin-panel/modules/boot.js"></script>
+</body>
+</html>

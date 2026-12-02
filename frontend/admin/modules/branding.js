@@ -1,392 +1,262 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="robots" content="noindex,follow">
-<title>ZaarHub Admin — Branding, Legal & Editor's Picks</title>
-<style>
-:root{--brand:#f27f2f;--brand-dark:#2b3255;--bg:#f8f9fc;--card:white;--text:#1a1a2e;--text-muted:#6b7280;--border:#e5e7eb;--green:#16a34a;--radius:10px}
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
-header{background:var(--brand-dark);color:white;padding:16px 24px;display:flex;justify-content:space-between;align-items:center}
-header h1{font-size:18px;font-weight:800}header h1 span{color:var(--brand)}
-header nav a{color:rgba(255,255,255,.75);text-decoration:none;font-size:13px;font-weight:500;margin-left:16px}
-.page{max-width:1100px;margin:0 auto;padding:24px 20px}
-.tabs{display:flex;gap:2px;margin-bottom:20px;border-bottom:2px solid var(--border)}
-.tab{padding:10px 20px;font-size:13px;font-weight:600;color:var(--text-muted);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s}
-.tab:hover{color:var(--brand)}.tab.active{color:var(--brand);border-bottom-color:var(--brand)}
-.panel{background:var(--card);border-radius:var(--radius);padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:20px}
-.panel h2{font-size:16px;font-weight:700;margin-bottom:16px}
-.form-group{margin-bottom:16px}
-.form-group label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);margin-bottom:4px}
-.form-group input,.form-group textarea,.form-group select{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;outline:none;transition:border-color .15s}
-.form-group input:focus,.form-group textarea:focus{border-color:var(--brand)}
-.form-group textarea{min-height:300px;font-size:13px;line-height:1.6;resize:vertical}
-.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-@media(max-width:600px){.form-row{grid-template-columns:1fr}}
-.btn{padding:10px 24px;border-radius:8px;border:none;font-size:14px;font-weight:700;cursor:pointer;transition:all .15s}
-.btn.primary{background:var(--brand);color:white}.btn.primary:hover{background:#e06e1a}
-.btn.secondary{background:var(--bg);color:var(--text);border:1px solid var(--border)}
-.btn.secondary:hover{border-color:var(--brand);color:var(--brand)}
-.btn.danger{background:#fef2f2;color:#dc2626;border:1px solid #fecaca}.btn.danger:hover{background:#fef2f2;border-color:#dc2626}
-.btn.small{padding:6px 14px;font-size:12px}
-.actions{display:flex;gap:8px;margin-top:16px}
-.toast{position:fixed;bottom:24px;right:24px;background:var(--green);color:white;padding:14px 24px;border-radius:10px;font-weight:600;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,.15);opacity:0;transform:translateY(10px);transition:all .3s;z-index:999}
-.toast.show{opacity:1;transform:translateY(0)}
-.toast.error{background:#dc2626}
-.page-list-item{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;transition:all .15s}
-.page-list-item:hover{border-color:var(--brand)}
-.page-list-item .info{flex:1}.page-list-item .info strong{font-size:14px}.page-list-item .info small{display:block;color:var(--text-muted);font-size:12px;margin-top:2px}
-.page-list-item .status{display:flex;gap:8px;align-items:center}
-.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase}
-.badge.published{background:#dcfce7;color:#166534}.badge.draft{background:#f3f4f6;color:#6b7280}
-.badge.footer{background:#dbeafe;color:#1d4ed8}
-.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;align-items:center;justify-content:center;padding:20px}
-.modal-overlay.active{display:flex}
-.modal{background:var(--card);border-radius:var(--radius);max-width:700px;width:100%;max-height:90vh;overflow-y:auto;padding:28px;box-shadow:0 10px 40px rgba(0,0,0,.15)}
-.loading{text-align:center;padding:32px;color:var(--text-muted)}
-</style>
-</head>
-<body>
+/* Module: branding — split out of frontend/admin-panel.html (kanban t_c3fc54f9).
+   Screens and their behaviour moved verbatim; the shell only routes and hosts. */
+MDAdmin.inject("branding", "      <!-- \ud83c\udfe0 Homepage (card B86) \u2014 the homepage belongs to the NETWORK (or a standalone directory),\n           never to a city: \"a city is not the home\". This is where the admin sets what the root URL\n           serves \u2014 which surface, the hero, an announcement banner, which sections appear and in\n           what order, and which cities are highlighted. Every field is optional with a sensible\n           default, so an unconfigured network still renders a sane homepage, and nothing is\n           hardcoded (a buyer sets their own from the panel, no SQL). -->\n      <div class=\"feature-card\" id=\"homepage-section\">\n        <h3>\ud83c\udfe0 Homepage</h3>\n        <p class=\"feature-subtitle\">What the root URL serves. The homepage belongs to the network (or a standalone directory) \u2014 a city is not a home. Set the hero, an announcement banner, which sections appear and their order, and which cities are highlighted. Leave any field blank to keep the built-in default.</p>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px;margin-bottom:10px\">\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px\">Scope\n            <select class=\"pk-input\" id=\"hp-scope\" onchange=\"window.__hpScopeChange()\">\n              <option value=\"network\">Network (all cities)</option>\n              <option value=\"directory\">One directory</option>\n            </select></label>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px\">Applies to\n            <select class=\"pk-input\" id=\"hp-target\" onchange=\"window.__hpLoad()\"></select></label>\n          <button class=\"btn btn-ghost btn-sm\" type=\"button\" onclick=\"window.__hpLoad()\">\u21bb Reload</button>\n        </div>\n        <label style=\"font-size:.8rem;display:flex;align-items:center;gap:6px;margin-bottom:8px\">\n          <input type=\"checkbox\" id=\"hp-enabled\"> Use this homepage configuration</label>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px\">\n          <label style=\"font-size:.75rem;flex:1;min-width:220px;display:flex;flex-direction:column;gap:3px\">Home surface\n            <select class=\"pk-input\" id=\"hp-surface\" onchange=\"window.__hpSurface()\">\n              <option value=\"network\">The network's own home</option>\n              <option value=\"city\">Feature one city as the front page</option>\n            </select></label>\n          <label style=\"font-size:.75rem;flex:1;min-width:220px;display:flex;flex-direction:column;gap:3px\" id=\"hp-city-wrap\">Featured city\n            <select class=\"pk-input\" id=\"hp-city\"></select></label>\n        </div>\n        <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px;margin-top:8px\">\n          <label style=\"font-size:.75rem;flex:1;min-width:240px;display:flex;flex-direction:column;gap:3px\">Hero headline\n            <input class=\"pk-input\" id=\"hp-hero-headline\" placeholder=\"Discover & Support Your Local Community\"></label>\n          <label style=\"font-size:.75rem;flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px\">Hero button label\n            <input class=\"pk-input\" id=\"hp-hero-cta-text\" placeholder=\"Browse businesses\"></label>\n          <label style=\"font-size:.75rem;flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px\">Hero button link\n            <input class=\"pk-input\" id=\"hp-hero-cta-url\" placeholder=\"/visitor\"></label>\n        </div>\n        <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;margin-top:8px\">Hero sub-headline\n          <textarea class=\"pk-input\" id=\"hp-hero-subheadline\" rows=\"2\" placeholder=\"Find the best local businesses, deals, and events in your neighborhood.\"></textarea></label>\n        <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;margin-top:8px\">Hero background image URL\n          <input class=\"pk-input\" id=\"hp-hero-image\" placeholder=\"https://\u2026\"></label>\n        <div style=\"border-top:1px solid var(--border);margin-top:12px;padding-top:10px\">\n          <div style=\"font-size:.8rem;font-weight:600;margin-bottom:6px\">Announcement banner (optional \u2014 hidden when the text is blank)</div>\n          <label style=\"font-size:.75rem;display:flex;flex-direction:column;gap:3px;margin-bottom:8px\">Banner text\n            <input class=\"pk-input\" id=\"hp-ann-text\" placeholder=\"e.g. Community market this Saturday in Palm Bay\"></label>\n          <div class=\"pk-controls\" style=\"flex-wrap:wrap;gap:8px\">\n            <label style=\"font-size:.75rem;flex:1;min-width:180px;display:flex;flex-direction:column;gap:3px\">Banner link label\n              <input class=\"pk-input\" id=\"hp-ann-cta-text\" placeholder=\"Learn more\"></label>\n            <label style=\"font-size:.75rem;flex:1;min-width:180px;display:flex;flex-direction:column;gap:3px\">Banner link\n              <input class=\"pk-input\" id=\"hp-ann-cta-url\" placeholder=\"/#/events\"></label>\n          </div>\n        </div>\n        <div style=\"border-top:1px solid var(--border);margin-top:12px;padding-top:10px\">\n          <div style=\"font-size:.8rem;font-weight:600;margin-bottom:6px\">Sections \u2014 tick to show, \u2191/\u2193 to reorder</div>\n          <div id=\"hp-sections\"></div>\n        </div>\n        <div style=\"border-top:1px solid var(--border);margin-top:12px;padding-top:10px\">\n          <div style=\"font-size:.8rem;font-weight:600;margin-bottom:6px\">Highlighted cities \u2014 click to feature, click a featured city to remove; featured cities lead the grid in this order</div>\n          <div id=\"hp-featured\" style=\"display:flex;flex-wrap:wrap;gap:6px\"></div>\n        </div>\n        <div style=\"margin-top:10px\"><button class=\"btn btn-accent btn-sm\" type=\"button\" onclick=\"window.__hpSave()\">Save</button></div>\n        <div class=\"feature-status\" id=\"hp-status\"></div>\n      </div>", 'main');
+MDAdmin.inject("branding", "<style>\n.sib-branding{--brand:#f27f2f;--brand-dark:#2b3255;--bg:#f8f9fc;--card:white;--text:#1a1a2e;--text-muted:#6b7280;--border:#e5e7eb;--green:#16a34a;--radius:10px}.sib-branding *{margin:0;padding:0;box-sizing:border-box}.sib-branding{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}.sib-branding header{background:var(--brand-dark);color:white;padding:16px 24px;display:flex;justify-content:space-between;align-items:center}.sib-branding header h1{font-size:18px;font-weight:800}.sib-branding header h1 span{color:var(--brand)}.sib-branding header nav a{color:rgba(255,255,255,.75);text-decoration:none;font-size:13px;font-weight:500;margin-left:16px}.sib-branding .page{max-width:1100px;margin:0 auto;padding:24px 20px}.sib-branding .tabs{display:flex;gap:2px;margin-bottom:20px;border-bottom:2px solid var(--border)}.sib-branding .tab{padding:10px 20px;font-size:13px;font-weight:600;color:var(--text-muted);cursor:pointer;border:none;background:none;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s}.sib-branding .tab:hover{color:var(--brand)}.sib-branding .tab.active{color:var(--brand);border-bottom-color:var(--brand)}.sib-branding .panel{background:var(--card);border-radius:var(--radius);padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:20px}.sib-branding .panel h2{font-size:16px;font-weight:700;margin-bottom:16px}.sib-branding .form-group{margin-bottom:16px}.sib-branding .form-group label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);margin-bottom:4px}.sib-branding .form-group input,.sib-branding .form-group textarea,.sib-branding .form-group select{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;outline:none;transition:border-color .15s}.sib-branding .form-group input:focus,.sib-branding .form-group textarea:focus{border-color:var(--brand)}.sib-branding .form-group textarea{min-height:300px;font-size:13px;line-height:1.6;resize:vertical}.sib-branding .form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:600px){.sib-branding .form-row{grid-template-columns:1fr}}.sib-branding .btn{padding:10px 24px;border-radius:8px;border:none;font-size:14px;font-weight:700;cursor:pointer;transition:all .15s}.sib-branding .btn.primary{background:var(--brand);color:white}.sib-branding .btn.primary:hover{background:#e06e1a}.sib-branding .btn.secondary{background:var(--bg);color:var(--text);border:1px solid var(--border)}.sib-branding .btn.secondary:hover{border-color:var(--brand);color:var(--brand)}.sib-branding .btn.danger{background:#fef2f2;color:#dc2626;border:1px solid #fecaca}.sib-branding .btn.danger:hover{background:#fef2f2;border-color:#dc2626}.sib-branding .btn.small{padding:6px 14px;font-size:12px}.sib-branding .actions{display:flex;gap:8px;margin-top:16px}.sib-branding .toast{position:fixed;bottom:24px;right:24px;background:var(--green);color:white;padding:14px 24px;border-radius:10px;font-weight:600;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,.15);opacity:0;transform:translateY(10px);transition:all .3s;z-index:999}.sib-branding .toast.show{opacity:1;transform:translateY(0)}.sib-branding .toast.error{background:#dc2626}.sib-branding .page-list-item{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;transition:all .15s}.sib-branding .page-list-item:hover{border-color:var(--brand)}.sib-branding .page-list-item .info{flex:1}.sib-branding .page-list-item .info strong{font-size:14px}.sib-branding .page-list-item .info small{display:block;color:var(--text-muted);font-size:12px;margin-top:2px}.sib-branding .page-list-item .status{display:flex;gap:8px;align-items:center}.sib-branding .badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase}.sib-branding .badge.published{background:#dcfce7;color:#166534}.sib-branding .badge.draft{background:#f3f4f6;color:#6b7280}.sib-branding .badge.footer{background:#dbeafe;color:#1d4ed8}.sib-branding .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;align-items:center;justify-content:center;padding:20px}.sib-branding .modal-overlay.active{display:flex}.sib-branding .modal{background:var(--card);border-radius:var(--radius);max-width:700px;width:100%;max-height:90vh;overflow-y:auto;padding:28px;box-shadow:0 10px 40px rgba(0,0,0,.15)}.sib-branding .loading{text-align:center;padding:32px;color:var(--text-muted)}\n\n</style>\n<div class=\"sib-screen sib-branding\" style=\"max-width:1200px;margin:24px auto;padding:0 24px\">\n\n\n<header>\n  <h1>Zaar<span>Hub</span> Admin</h1>\n  <!-- One admin nav (Round 6 / U5): this page is reachable from admin-panel.html and\n       links back to every other admin surface. -->\n  <nav>\n    <a href=\"/admin-panel.html\">\ud83d\udd11 Provider Keys / Email / Ad Zones</a>\n    <a href=\"/blog-features-admin.html\">Blog Features</a>\n    <a href=\"/zaarhub-analytics.html\">Analytics</a>\n    <a href=\"/guides/api-keys-setup.html\">API Keys Guide</a>\n    <a href=\"https://zaarhub.com\">View Site</a>\n  </nav>\n</header>\n\n<div class=\"page\">\n  <div class=\"tabs\">\n    <button class=\"tab active\" onclick=\"MDMod.branding.switchTab(this,'legal')\">Legal Pages</button>\n    <button class=\"tab\" onclick=\"MDMod.branding.switchTab(this,'picks')\">Editor's Picks</button>\n    <button class=\"tab\" onclick=\"MDMod.branding.switchTab(this,'branding')\">Branding</button>\n    <button class=\"tab\" onclick=\"MDMod.branding.switchTab(this,'populate')\">Populate Businesses</button>\n    <button class=\"tab\" onclick=\"MDMod.branding.switchTab(this,'queue')\">Content Schedule</button>\n    <button class=\"tab\" onclick=\"MDMod.branding.switchTab(this,'reports')\">\u2691 Reported Listings</button>\n    <button class=\"tab\" onclick=\"MDMod.branding.switchTab(this,'questions')\">\u2753 Questions</button>\n  </div>\n\n  <div id=\"tab-legal\">\n    <div class=\"panel\">\n      <div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:16px\">\n        <h2 style=\"margin-bottom:0\">\ud83d\udcc4 Legal Pages</h2>\n        <button class=\"btn primary small\" onclick=\"MDMod.branding.openEditor()\">+ New Page</button>\n      </div>\n      <div id=\"legal-list\"><div class=\"loading\">Loading...</div></div>\n    </div>\n\n    <div class=\"panel\">\n      <h2>\ud83d\udd17 Footer Links</h2>\n      <p style=\"font-size:13px;color:var(--text-muted);margin-bottom:12px\">Legal pages marked \"Show in footer\" appear in the site-wide footer. Drag to reorder coming soon \u2014 for now, use display_order.</p>\n      <div id=\"footer-links-list\"><div class=\"loading\">Loading...</div></div>\n    </div>\n  </div>\n\n  <div id=\"tab-picks\" style=\"display:none\">\n    <div class=\"panel\">\n      <div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px\">\n        <h2 style=\"margin-bottom:0\">\\u{1f525} Editor's Picks</h2>\n        <select id=\"picks-city-filter\" style=\"padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px\" onchange=\"MDMod.branding.loadEditorsPicks()\">\n          <option value=\"\">All Cities</option>\n        </select>\n      </div>\n      <div id=\"picks-list\"><div class=\"loading\">Loading...</div></div>\n    </div>\n  </div>\n\n  <div id=\"tab-populate\" style=\"display:none\">\n    <div class=\"panel\">\n      <h2>\ud83d\udd11 Google Places API Key\n        <a href=\"/guides/api-keys-setup.html#provider-google_places\" target=\"_blank\" rel=\"noopener\" style=\"float:right;font-size:12px;font-weight:600;color:var(--brand)\">How do I get this key? \u2192</a>\n      </h2>\n      <p style=\"font-size:13px;color:var(--text-muted);margin-bottom:16px\">Save your Google Places API key here \u2014 it's stored encrypted. The Populate search below uses it to find businesses that match a category + city + radius.</p>\n      <p style=\"font-size:12px;color:var(--text-muted);margin:-8px 0 14px;line-height:1.55\">Use a <b>Places API (New)</b> key, restricted in Google Cloud by <b>server IP address</b> (never by website referrer) \u2014 this is the <b>server</b> key. A <b>Maps JavaScript</b> key is a different, browser-side key and does not go here. Keys are encrypted and shown masked. <a href=\"/guides/admin-guide.html#google-api-keys\" target=\"_blank\" rel=\"noopener\" style=\"font-weight:600;color:var(--brand)\">Which Google key for which job? \u2192</a></p>\n      <div class=\"form-row\">\n        <div class=\"form-group\"><label>Google Places API Key</label>\n          <input id=\"gplaces-key\" placeholder=\"AIza...\" style=\"font-family:monospace\">\n        </div>\n        <div class=\"form-group\" style=\"display:flex;align-items:flex-end;gap:8px\">\n          <button class=\"btn primary\" onclick=\"MDMod.branding.saveGPlacesKey()\">Save Key</button>\n          <button class=\"btn secondary\" onclick=\"MDMod.branding.testGPlacesKey()\">Test Key</button>\n        </div>\n      </div>\n      <div id=\"gplaces-key-status\" style=\"font-size:13px;color:var(--text-muted)\"></div>\n    </div>\n\n    <div class=\"panel\">\n      <h2>\ud83d\udd0d 1 &middot; Search by category</h2>\n      <p style=\"font-size:13px;color:var(--text-muted);margin-bottom:16px\">Pick the directory and a category \u2014 the query is built for you and the results land in the <b>queue</b> below, where you review them before they enter the directory.</p>\n      <div class=\"form-row\">\n        <div class=\"form-group\"><label>Directory</label>\n          <select id=\"pop-directory\" onchange=\"MDMod.branding.onPopDirectoryChange()\"><option value=\"\">Loading directories...</option></select>\n        </div>\n        <div class=\"form-group\"><label>City</label>\n          <select id=\"pop-city\" onchange=\"MDMod.branding.onPopCityChange()\"><option value=\"\">Loading cities...</option></select>\n        </div>\n      </div>\n      <div class=\"form-row\">\n        <div class=\"form-group\"><label>Search by category</label>\n          <select id=\"pop-category\" onchange=\"MDMod.branding.onPopCategoryChange()\"><option value=\"\">Loading categories...</option></select>\n        </div>\n        <div class=\"form-group\"><label>Search query (auto-filled from the category \u2014 edit to override)</label>\n          <input id=\"pop-query\" placeholder=\"e.g. Italian restaurant\" onkeydown=\"if(event.key==='Enter')runPopSearch()\">\n        </div>\n      </div>\n      <div class=\"form-row\">\n        <div class=\"form-group\"><label>Radius</label>\n          <div style=\"display:flex;gap:8px\">\n            <input id=\"pop-radius\" type=\"number\" value=\"10\" style=\"flex:1\">\n            <select id=\"pop-radius-unit\" style=\"width:100px\"><option value=\"mi\">miles</option><option value=\"km\">km</option></select>\n          </div>\n        </div>\n        <div class=\"form-group\"><label>Fallback category (rows Google can't map)</label>\n          <span id=\"pop-fallback-note\" style=\"font-size:13px;color:var(--text-muted)\">Same as the category you pick above.</span>\n        </div>\n      </div>\n      <div class=\"form-row\">\n        <div class=\"form-group\"><label>City centre (the point the Radius above is measured from)</label>\n          <div style=\"display:flex;gap:8px\">\n            <input id=\"pop-centre-lat\" type=\"number\" step=\"any\" placeholder=\"latitude\" style=\"flex:1\">\n            <input id=\"pop-centre-lng\" type=\"number\" step=\"any\" placeholder=\"longitude\" style=\"flex:1\">\n            <button class=\"btn secondary small\" onclick=\"MDMod.branding.saveCityCentre()\">Save centre</button>\n            <button class=\"btn secondary small\" onclick=\"MDMod.branding.clearCityCentre()\">Clear</button>\n          </div>\n        </div>\n        <div class=\"form-group\"><label>&nbsp;</label>\n          <span id=\"pop-centre-note\" style=\"font-size:13px;color:var(--text-muted)\">Pick a city to set its centre.</span>\n        </div>\n      </div>\n      <div class=\"actions\" style=\"align-items:center;flex-wrap:wrap\">\n        <button class=\"btn primary\" onclick=\"MDMod.branding.runPopSearch()\">Search &amp; add to queue</button>\n        <label style=\"display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--text-muted);cursor:pointer\">\n          <input type=\"checkbox\" id=\"pop-mock\"> use test fixture (no live Google key needed)\n        </label>\n      </div>\n      <div id=\"pop-status\" style=\"font-size:13px;color:var(--text-muted);margin-top:12px\"></div>\n    </div>\n\n    <div class=\"panel\">\n      <div style=\"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px\">\n        <h2 style=\"margin-bottom:0\">2 &middot; Queue \u2014 review, then add</h2>\n        <span id=\"pop-counts\" style=\"font-size:13px;color:var(--text-muted)\"></span>\n      </div>\n      <div class=\"actions\" style=\"margin-top:0;flex-wrap:wrap;align-items:center\">\n        <button class=\"btn secondary small\" onclick=\"MDMod.branding.queueSelectAll(true)\">Select all eligible</button>\n        <button class=\"btn secondary small\" onclick=\"MDMod.branding.queueSelectAll(false)\">Unselect all</button>\n        <button class=\"btn secondary small\" onclick=\"MDMod.branding.reloadQueue()\">Reload queue</button>\n        <button class=\"btn primary small\" onclick=\"MDMod.branding.addSelectedToDirectory()\">\uff0b Add selected to directory</button>\n        <button class=\"btn danger small\" onclick=\"MDMod.branding.clearQueue()\">Clear queue</button>\n        <span id=\"pop-selected\" style=\"font-size:13px;font-weight:700;color:var(--green)\"></span>\n      </div>\n      <p style=\"font-size:12px;color:var(--text-muted);margin:8px 0 12px\">Franchise rows and rows already in the directory are <b>unticked by default</b> \u2014 tick one yourself to override. The category is auto-mapped from Google's types and can be changed per row before adding.</p>\n      <div id=\"pop-queue\"><div style=\"color:var(--text-muted);font-size:13px;padding:16px\">Queue is empty \u2014 run a search above.</div></div>\n    </div>\n\n    <div class=\"panel\">\n      <h2>3 \u00b7 Refresh from Google \u2014 keep the listings current</h2>\n      <p style=\"font-size:13px;color:var(--text-muted);margin-bottom:16px\">\n        One press does two jobs for the city picked above: it <b>updates the unclaimed listings in\n        place</b> from Google (address, phone, website, rating, map location \u2014 never a claimed\n        listing, never a duplicate, never a delete), and it <b>adds businesses Google knows in this\n        city that are not listed yet</b>. A second press cannot create a second copy of the same\n        business.\n      </p>\n      <div id=\"grf-status\" style=\"font-size:13px;color:var(--text-muted);line-height:1.7\">Pick a directory above to see this city's refresh state.</div>\n      <div class=\"form-row\" style=\"margin-top:14px\">\n        <div class=\"form-group\"><label>How often should this run on its own?</label>\n          <select id=\"grf-schedule\" onchange=\"MDMod.branding.saveRefreshSchedule()\">\n            <option value=\"manual\">Only when I press the button</option>\n            <option value=\"daily\">Every day</option>\n            <option value=\"weekly\">Every week</option>\n            <option value=\"monthly\">Every month</option>\n          </select>\n        </div>\n        <div class=\"form-group\">\n          <label>Discovery radius \u2014 metres from the city centre</label>\n          <input type=\"number\" id=\"grf-radius\" min=\"1000\" max=\"50000\" step=\"500\" value=\"12000\" onchange=\"MDMod.branding.saveRefreshRadius()\">\n        </div>\n        <div class=\"form-group\">\n          <label>Industry \u2014 the category to discover (blank = auto top categories)</label>\n          <select id=\"grf-industry\" onchange=\"MDMod.branding.saveRefreshIndustry()\"><option value=\"\">Auto (top categories)</option></select>\n        </div>\n        <div class=\"form-group\" style=\"display:flex;align-items:flex-end;gap:8px\">\n          <button class=\"btn primary\" id=\"grf-run\" onclick=\"MDMod.branding.runGoogleRefresh()\">Refresh this city now</button>\n          <button class=\"btn secondary\" onclick=\"MDMod.branding.loadRefreshStatus()\">Reload</button>\n        </div>\n      </div>\n      <div id=\"grf-result\" style=\"font-size:13px;margin-top:10px\"></div>\n    </div>\n  </div>\n\n  <div id=\"tab-queue\" style=\"display:none\">\n    <div class=\"panel\">\n      <h2>\ud83d\uddd3\ufe0f Content Schedule</h2>\n      <p style=\"font-size:13px;color:var(--text-muted);margin-bottom:16px\">\n        Write content for later. Pick a directory, say what it is about, choose a day, and the\n        directory writes and publishes it for you on that day \u2014 no SQL and no scripts.\n      </p>\n      <form id=\"queue-form\">\n        <div class=\"form-row\">\n          <div class=\"form-group\">\n            <label for=\"cq-kind\">What kind of content is it?</label>\n            <select id=\"cq-kind\">\n              <option value=\"blog\">A blog post about the topic</option>\n              <option value=\"trap_door\">A local services page for the topic</option>\n            </select>\n          </div>\n          <div class=\"form-group\">\n            <label for=\"cq-directory\">Which directory is it for?</label>\n            <select id=\"cq-directory\"><option value=\"\">Loading\u2026</option></select>\n          </div>\n        </div>\n        <div class=\"form-row\">\n          <div class=\"form-group\">\n            <label for=\"cq-topic\">Topic (what should it be about?)</label>\n            <input id=\"cq-topic\" placeholder=\"e.g. water heater repair\" maxlength=\"120\">\n          </div>\n          <div class=\"form-group\">\n            <label for=\"cq-when\">Publish on this day</label>\n            <input id=\"cq-when\" type=\"datetime-local\">\n          </div>\n        </div>\n        <div class=\"actions\"><button type=\"submit\" class=\"btn primary\">Add to schedule</button></div>\n        <div id=\"cq-status\" style=\"font-size:13px;color:var(--text-muted);margin-top:10px\"></div>\n      </form>\n    </div>\n\n    <div class=\"panel\">\n      <div style=\"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px\">\n        <h2 style=\"margin-bottom:0\">\ud83d\udccb What is scheduled</h2>\n        <button class=\"btn secondary small\" onclick=\"MDMod.branding.loadContentQueue()\">Refresh</button>\n      </div>\n      <div id=\"cq-list\"><div class=\"loading\">Loading\u2026</div></div>\n      <p style=\"font-size:12px;color:var(--text-muted);margin-top:12px\">\n        Only items still waiting to run can be changed or cancelled. Anything already published\n        is shown for reference.\n      </p>\n    </div>\n  </div>\n\n  <div id=\"tab-branding\" style=\"display:none\">\n    <div class=\"panel\">\n      <h2>\ud83c\udfa8 Site Branding</h2>\n      <form id=\"branding-form\">\n        <div class=\"form-row\">\n          <div class=\"form-group\"><label>Site Name</label><input name=\"site_name\" id=\"cfg-site_name\"></div>\n          <div class=\"form-group\"><label>Tagline</label><input name=\"site_tagline\" id=\"cfg-site_tagline\"></div>\n        </div>\n        <div class=\"form-row\">\n          <div class=\"form-group\"><label>Primary Color</label><input name=\"primary_color\" id=\"cfg-primary_color\" type=\"color\" style=\"padding:4px;height:42px\"></div>\n          <div class=\"form-group\"><label>Secondary Color</label><input name=\"secondary_color\" id=\"cfg-secondary_color\" type=\"color\" style=\"padding:4px;height:42px\"></div>\n        </div>\n        <div class=\"form-row\">\n          <div class=\"form-group\"><label>Logo URL</label><input name=\"logo_url\" id=\"cfg-logo_url\" placeholder=\"https://...\"></div>\n          <div class=\"form-group\"><label>Favicon URL</label><input name=\"favicon_url\" id=\"cfg-favicon_url\" placeholder=\"https://...\"></div>\n        </div>\n        <div class=\"form-row\">\n          <div class=\"form-group\"><label>Contact Email</label><input name=\"contact_email\" id=\"cfg-contact_email\"></div>\n          <div class=\"form-group\"><label>Contact Phone</label><input name=\"contact_phone\" id=\"cfg-contact_phone\"></div>\n        </div>\n        <div class=\"form-group\"><label>Headquarters <span style=\"font-weight:400;color:var(--text-muted)\">(one value for the whole company \u2014 shown on every city page; a city needs no address of its own)</span></label><input name=\"headquarters\" id=\"cfg-headquarters\" placeholder=\"Orlando, Florida\"></div>\n        <div class=\"form-group\"><label>Copyright Years</label><input name=\"copyright_year\" id=\"cfg-copyright_year\" placeholder=\"2024\u20132026 or 2026\"></div>\n        <div class=\"form-row\">\n          <div class=\"form-group\"><label>Google Analytics ID</label><input name=\"google_analytics_id\" id=\"cfg-google_analytics_id\" placeholder=\"G-XXXXXXXXXX\"></div>\n          <div class=\"form-group\"><label>Facebook App ID</label><input name=\"facebook_app_id\" id=\"cfg-facebook_app_id\"></div>\n        </div>\n        <div class=\"form-group\"><label>Twitter Handle</label><input name=\"twitter_handle\" id=\"cfg-twitter_handle\" placeholder=\"@zaarhub\"></div>\n        <div class=\"actions\"><button type=\"submit\" class=\"btn primary\">Save Branding</button></div>\n      </form>\n    </div>\n  </div>\n  <div id=\"tab-reports\" style=\"display:none\">\n    <div class=\"panel\">\n      <div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px\">\n        <h2 style=\"margin-bottom:0\">\u2691 Reported Listings</h2>\n        <select id=\"reports-status-filter\" style=\"padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px\" onchange=\"MDMod.branding.loadReports()\">\n          <option value=\"pending\">Pending</option>\n          <option value=\"\">All</option>\n          <option value=\"reviewed\">Reviewed</option>\n          <option value=\"resolved\">Resolved</option>\n          <option value=\"dismissed\">Dismissed</option>\n        </select>\n      </div>\n      <p style=\"font-size:13px;color:var(--text-muted);margin-bottom:16px\">Customers flag a listing as closed, wrong or abusive from the business page. Review each report here \u2014 no account, SQL or shell needed.</p>\n      <div id=\"reports-list\"><div class=\"loading\">Loading...</div></div>\n    </div>\n  </div>\n  <div id=\"tab-questions\" style=\"display:none\">\n    <div class=\"panel\">\n      <div style=\"display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px\">\n        <h2 style=\"margin-bottom:0\">\u2753 Questions &amp; Answers</h2>\n        <select id=\"questions-status-filter\" style=\"padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px\" onchange=\"MDMod.branding.loadQuestionsAdmin()\">\n          <option value=\"\">All</option>\n          <option value=\"published\">Published</option>\n          <option value=\"hidden\">Hidden</option>\n        </select>\n      </div>\n      <p style=\"font-size:13px;color:var(--text-muted);margin-bottom:16px\">Customers ask a business a question from its listing. Answer it here (the answer appears publicly) or hide/delete a bad question \u2014 no account, SQL or shell needed.</p>\n      <div id=\"questions-list\"><div class=\"loading\">Loading...</div></div>\n    </div>\n  </div>\n</div>\n\n<!-- Editor modal -->\n<div class=\"modal-overlay\" id=\"editor-overlay\" onclick=\"if(event.target===this)closeEditor()\">\n  <div class=\"modal\" id=\"editor-modal\">\n    <h2 id=\"editor-title\">Edit Legal Page</h2>\n    <form id=\"editor-form\">\n      <div class=\"form-row\">\n        <div class=\"form-group\"><label>Slug (URL)</label><input name=\"slug\" id=\"ed-slug\" placeholder=\"terms\" required></div>\n        <div class=\"form-group\"><label>Title</label><input name=\"title\" id=\"ed-title\" placeholder=\"Terms of Service\" required></div>\n      </div>\n      <div class=\"form-row\">\n        <div class=\"form-group\"><label>Display Order</label><input name=\"display_order\" id=\"ed-order\" type=\"number\" value=\"0\"></div>\n      </div>\n      <div style=\"display:flex;gap:16px;margin-bottom:16px\">\n        <label style=\"display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer\">\n          <input type=\"checkbox\" id=\"ed-published\"> Published\n        </label>\n        <label style=\"display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer\">\n          <input type=\"checkbox\" id=\"ed-footer\"> Show in Footer\n        </label>\n      </div>\n      <div class=\"form-group\">\n        <label>Content (HTML)</label>\n        <div id=\"mf-toolbar\" style=\"display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding:8px 10px;background:#f1f5f9;border:1px solid var(--border);border-radius:8px\">\n          <span style=\"font-size:12px;font-weight:700;color:var(--text-muted)\">Merge fields</span>\n          <select id=\"mf-select\" style=\"font-size:13px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;max-width:240px\">\n            <option value=\"\">Loading\u2026</option>\n          </select>\n          <button type=\"button\" class=\"btn secondary small\" onclick=\"MDMod.branding.insertMergeField()\">Insert</button>\n          <button type=\"button\" class=\"btn secondary small\" onclick=\"MDMod.branding.previewMergeContent()\">Preview</button>\n          <span style=\"font-size:11px;color:var(--text-muted)\">\u2248 resolves to this city\u2019s own name and colours \u2014 one template, many cities</span>\n        </div>\n        <textarea name=\"content\" id=\"ed-content\" required></textarea>\n        <div id=\"mf-preview\" style=\"display:none;margin-top:8px;padding:12px;border:1px dashed var(--border);border-radius:8px;background:#fff;font-size:14px;max-height:220px;overflow:auto\"></div>\n      </div>\n      <div class=\"actions\" style=\"justify-content:space-between\">\n        <button type=\"button\" class=\"btn danger small\" id=\"btn-delete\" style=\"display:none\" onclick=\"MDMod.branding.deletePage()\">Delete Page</button>\n        <div style=\"display:flex;gap:8px\">\n          <button type=\"button\" class=\"btn secondary\" onclick=\"MDMod.branding.closeEditor()\">Cancel</button>\n          <button type=\"submit\" class=\"btn primary\">Save</button>\n        </div>\n      </div>\n    </form>\n  </div>\n</div>\n\n<div class=\"toast\" id=\"branding-toast\"></div>\n\n\n\n\n\n</div>", 'tail');
 
-<header>
-  <h1>Zaar<span>Hub</span> Admin</h1>
-  <!-- One admin nav (Round 6 / U5): this page is reachable from admin-panel.html and
-       links back to every other admin surface. -->
-  <nav>
-    <a href="/admin-panel.html">🔑 Provider Keys / Email / Ad Zones</a>
-    <a href="/blog-features-admin.html">Blog Features</a>
-    <a href="/zaarhub-analytics.html">Analytics</a>
-    <a href="/guides/api-keys-setup.html">API Keys Guide</a>
-    <a href="https://zaarhub.com">View Site</a>
-  </nav>
-</header>
+var hpState = { sections: [], featured: [], cities: [] };
 
-<div class="page">
-  <div class="tabs">
-    <button class="tab active" onclick="switchTab(this,'legal')">Legal Pages</button>
-    <button class="tab" onclick="switchTab(this,'picks')">Editor's Picks</button>
-    <button class="tab" onclick="switchTab(this,'branding')">Branding</button>
-    <button class="tab" onclick="switchTab(this,'populate')">Populate Businesses</button>
-    <button class="tab" onclick="switchTab(this,'queue')">Content Schedule</button>
-    <button class="tab" onclick="switchTab(this,'reports')">⚑ Reported Listings</button>
-    <button class="tab" onclick="switchTab(this,'questions')">❓ Questions</button>
-  </div>
+function hpStatus(msg, ok) {
+      var el = document.getElementById('hp-status');
+      if (!el) return;
+      el.textContent = msg || '';
+      el.style.color = ok ? '#22c55e' : '#f87171';
+    }
 
-  <div id="tab-legal">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-        <h2 style="margin-bottom:0">📄 Legal Pages</h2>
-        <button class="btn primary small" onclick="openEditor()">+ New Page</button>
-      </div>
-      <div id="legal-list"><div class="loading">Loading...</div></div>
-    </div>
+function hpFillTargets() {
+      var scopeEl = document.getElementById('hp-scope');
+      var sel = document.getElementById('hp-target');
+      if (!scopeEl || !sel) return;
+      var scope = scopeEl.value;
+      var keep = sel.value;
+      sel.innerHTML = '';
+      var rows = scope === 'network' ? lmNetworks : directories;
+      (rows || []).forEach(function (r) {
+        var o = document.createElement('option');
+        o.value = r.id;
+        o.textContent = (r.name || r.slug || r.id) + (scope === 'network' ? '' : ' (' + (r.slug || '') + ')');
+        sel.appendChild(o);
+      });
+      if (keep) sel.value = keep;
+    }
 
-    <div class="panel">
-      <h2>🔗 Footer Links</h2>
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">Legal pages marked "Show in footer" appear in the site-wide footer. Drag to reorder coming soon — for now, use display_order.</p>
-      <div id="footer-links-list"><div class="loading">Loading...</div></div>
-    </div>
-  </div>
+function hpScopeChange() { hpFillTargets(); hpLoad(); }
 
-  <div id="tab-picks" style="display:none">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
-        <h2 style="margin-bottom:0">\u{1f525} Editor's Picks</h2>
-        <select id="picks-city-filter" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px" onchange="loadEditorsPicks()">
-          <option value="">All Cities</option>
-        </select>
-      </div>
-      <div id="picks-list"><div class="loading">Loading...</div></div>
-    </div>
-  </div>
+function hpSurface() {
+      var cityWrap = document.getElementById('hp-city-wrap');
+      var s = document.getElementById('hp-surface');
+      if (cityWrap && s) cityWrap.style.display = (s.value === 'city') ? '' : 'none';
+    }
 
-  <div id="tab-populate" style="display:none">
-    <div class="panel">
-      <h2>🔑 Google Places API Key
-        <a href="/guides/api-keys-setup.html#provider-google_places" target="_blank" rel="noopener" style="float:right;font-size:12px;font-weight:600;color:var(--brand)">How do I get this key? →</a>
-      </h2>
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Save your Google Places API key here — it's stored encrypted. The Populate search below uses it to find businesses that match a category + city + radius.</p>
-      <p style="font-size:12px;color:var(--text-muted);margin:-8px 0 14px;line-height:1.55">Use a <b>Places API (New)</b> key, restricted in Google Cloud by <b>server IP address</b> (never by website referrer) — this is the <b>server</b> key. A <b>Maps JavaScript</b> key is a different, browser-side key and does not go here. Keys are encrypted and shown masked. <a href="/guides/admin-guide.html#google-api-keys" target="_blank" rel="noopener" style="font-weight:600;color:var(--brand)">Which Google key for which job? →</a></p>
-      <div class="form-row">
-        <div class="form-group"><label>Google Places API Key</label>
-          <input id="gplaces-key" placeholder="AIza..." style="font-family:monospace">
-        </div>
-        <div class="form-group" style="display:flex;align-items:flex-end;gap:8px">
-          <button class="btn primary" onclick="saveGPlacesKey()">Save Key</button>
-          <button class="btn secondary" onclick="testGPlacesKey()">Test Key</button>
-        </div>
-      </div>
-      <div id="gplaces-key-status" style="font-size:13px;color:var(--text-muted)"></div>
-    </div>
+function hpSectionLabel(k) {
+      return ({ spotlights: 'Featured Spotlights', loyalty: 'ZaarCash loyalty section',
+        cities: 'Explore Communities (city grid)', top_rated: 'Top Rated businesses',
+        deals: 'Hot Local Deals',
+        buzz: 'Community Buzz', events: 'Upcoming Events',
+        cta_join: 'Join Your Local Community CTA', cta_owner: 'Grow Your Local Presence CTA' })[k] || k;
+    }
 
-    <div class="panel">
-      <h2>🔍 1 &middot; Search by category</h2>
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Pick the directory and a category — the query is built for you and the results land in the <b>queue</b> below, where you review them before they enter the directory.</p>
-      <div class="form-row">
-        <div class="form-group"><label>Directory</label>
-          <select id="pop-directory" onchange="onPopDirectoryChange()"><option value="">Loading directories...</option></select>
-        </div>
-        <div class="form-group"><label>City</label>
-          <select id="pop-city" onchange="onPopCityChange()"><option value="">Loading cities...</option></select>
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>Search by category</label>
-          <select id="pop-category" onchange="onPopCategoryChange()"><option value="">Loading categories...</option></select>
-        </div>
-        <div class="form-group"><label>Search query (auto-filled from the category — edit to override)</label>
-          <input id="pop-query" placeholder="e.g. Italian restaurant" onkeydown="if(event.key==='Enter')runPopSearch()">
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>Radius</label>
-          <div style="display:flex;gap:8px">
-            <input id="pop-radius" type="number" value="10" style="flex:1">
-            <select id="pop-radius-unit" style="width:100px"><option value="mi">miles</option><option value="km">km</option></select>
-          </div>
-        </div>
-        <div class="form-group"><label>Fallback category (rows Google can't map)</label>
-          <span id="pop-fallback-note" style="font-size:13px;color:var(--text-muted)">Same as the category you pick above.</span>
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>City centre (the point the Radius above is measured from)</label>
-          <div style="display:flex;gap:8px">
-            <input id="pop-centre-lat" type="number" step="any" placeholder="latitude" style="flex:1">
-            <input id="pop-centre-lng" type="number" step="any" placeholder="longitude" style="flex:1">
-            <button class="btn secondary small" onclick="saveCityCentre()">Save centre</button>
-            <button class="btn secondary small" onclick="clearCityCentre()">Clear</button>
-          </div>
-        </div>
-        <div class="form-group"><label>&nbsp;</label>
-          <span id="pop-centre-note" style="font-size:13px;color:var(--text-muted)">Pick a city to set its centre.</span>
-        </div>
-      </div>
-      <div class="actions" style="align-items:center;flex-wrap:wrap">
-        <button class="btn primary" onclick="runPopSearch()">Search &amp; add to queue</button>
-        <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--text-muted);cursor:pointer">
-          <input type="checkbox" id="pop-mock"> use test fixture (no live Google key needed)
-        </label>
-      </div>
-      <div id="pop-status" style="font-size:13px;color:var(--text-muted);margin-top:12px"></div>
-    </div>
+function hpRenderSections() {
+      var host = document.getElementById('hp-sections');
+      if (!host) return;
+      host.innerHTML = hpState.sections.map(function (s, i) {
+        return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">'
+          + '<input type="checkbox" data-hp-sec="' + i + '"' + (s.enabled ? ' checked' : '')
+          + ' onchange="window.__hpToggle(' + i + ',this.checked)">'
+          + '<span style="font-size:.82rem;flex:1">' + hpSectionLabel(s.key) + '</span>'
+          + '<button class="btn btn-ghost btn-sm" type="button" onclick="window.__hpMove(' + i + ',-1)">↑</button>'
+          + '<button class="btn btn-ghost btn-sm" type="button" onclick="window.__hpMove(' + i + ',1)">↓</button>'
+          + '</div>';
+      }).join('');
+    }
 
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <h2 style="margin-bottom:0">2 &middot; Queue — review, then add</h2>
-        <span id="pop-counts" style="font-size:13px;color:var(--text-muted)"></span>
-      </div>
-      <div class="actions" style="margin-top:0;flex-wrap:wrap;align-items:center">
-        <button class="btn secondary small" onclick="queueSelectAll(true)">Select all eligible</button>
-        <button class="btn secondary small" onclick="queueSelectAll(false)">Unselect all</button>
-        <button class="btn secondary small" onclick="reloadQueue()">Reload queue</button>
-        <button class="btn primary small" onclick="addSelectedToDirectory()">＋ Add selected to directory</button>
-        <button class="btn danger small" onclick="clearQueue()">Clear queue</button>
-        <span id="pop-selected" style="font-size:13px;font-weight:700;color:var(--green)"></span>
-      </div>
-      <p style="font-size:12px;color:var(--text-muted);margin:8px 0 12px">Franchise rows and rows already in the directory are <b>unticked by default</b> — tick one yourself to override. The category is auto-mapped from Google's types and can be changed per row before adding.</p>
-      <div id="pop-queue"><div style="color:var(--text-muted);font-size:13px;padding:16px">Queue is empty — run a search above.</div></div>
-    </div>
+function hpToggle(i, on) { if (hpState.sections[i]) hpState.sections[i].enabled = !!on; }
 
-    <div class="panel">
-      <h2>3 · Refresh from Google — keep the listings current</h2>
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
-        One press does two jobs for the city picked above: it <b>updates the unclaimed listings in
-        place</b> from Google (address, phone, website, rating, map location — never a claimed
-        listing, never a duplicate, never a delete), and it <b>adds businesses Google knows in this
-        city that are not listed yet</b>. A second press cannot create a second copy of the same
-        business.
-      </p>
-      <div id="grf-status" style="font-size:13px;color:var(--text-muted);line-height:1.7">Pick a directory above to see this city's refresh state.</div>
-      <div class="form-row" style="margin-top:14px">
-        <div class="form-group"><label>How often should this run on its own?</label>
-          <select id="grf-schedule" onchange="saveRefreshSchedule()">
-            <option value="manual">Only when I press the button</option>
-            <option value="daily">Every day</option>
-            <option value="weekly">Every week</option>
-            <option value="monthly">Every month</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Discovery radius — metres from the city centre</label>
-          <input type="number" id="grf-radius" min="1000" max="50000" step="500" value="12000" onchange="saveRefreshRadius()">
-        </div>
-        <div class="form-group">
-          <label>Industry — the category to discover (blank = auto top categories)</label>
-          <select id="grf-industry" onchange="saveRefreshIndustry()"><option value="">Auto (top categories)</option></select>
-        </div>
-        <div class="form-group" style="display:flex;align-items:flex-end;gap:8px">
-          <button class="btn primary" id="grf-run" onclick="runGoogleRefresh()">Refresh this city now</button>
-          <button class="btn secondary" onclick="loadRefreshStatus()">Reload</button>
-        </div>
-      </div>
-      <div id="grf-result" style="font-size:13px;margin-top:10px"></div>
-    </div>
-  </div>
+function hpMove(i, d) {
+      var j = i + d;
+      if (j < 0 || j >= hpState.sections.length) return;
+      var t = hpState.sections[i];
+      hpState.sections[i] = hpState.sections[j];
+      hpState.sections[j] = t;
+      hpRenderSections();
+    }
 
-  <div id="tab-queue" style="display:none">
-    <div class="panel">
-      <h2>🗓️ Content Schedule</h2>
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">
-        Write content for later. Pick a directory, say what it is about, choose a day, and the
-        directory writes and publishes it for you on that day — no SQL and no scripts.
-      </p>
-      <form id="queue-form">
-        <div class="form-row">
-          <div class="form-group">
-            <label for="cq-kind">What kind of content is it?</label>
-            <select id="cq-kind">
-              <option value="blog">A blog post about the topic</option>
-              <option value="trap_door">A local services page for the topic</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="cq-directory">Which directory is it for?</label>
-            <select id="cq-directory"><option value="">Loading…</option></select>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="cq-topic">Topic (what should it be about?)</label>
-            <input id="cq-topic" placeholder="e.g. water heater repair" maxlength="120">
-          </div>
-          <div class="form-group">
-            <label for="cq-when">Publish on this day</label>
-            <input id="cq-when" type="datetime-local">
-          </div>
-        </div>
-        <div class="actions"><button type="submit" class="btn primary">Add to schedule</button></div>
-        <div id="cq-status" style="font-size:13px;color:var(--text-muted);margin-top:10px"></div>
-      </form>
-    </div>
+function hpRenderFeatured() {
+      var host = document.getElementById('hp-featured');
+      if (!host) return;
+      var feat = hpState.featured;
+      var byslug = {};
+      hpState.cities.forEach(function (c) { byslug[c.slug] = c; });
+      var html = '';
+      feat.forEach(function (slug) {
+        var c = byslug[slug] || { slug: slug, name: slug };
+        html += '<button class="btn btn-accent btn-sm" type="button" onclick="window.__hpUnfeature(\'' + slug + '\')">★ ' + (c.name || slug) + '</button>';
+      });
+      hpState.cities.forEach(function (c) {
+        if (feat.indexOf(c.slug) !== -1) return;
+        html += '<button class="btn btn-ghost btn-sm" type="button" onclick="window.__hpFeature(\'' + c.slug + '\')">' + (c.name || c.slug) + '</button>';
+      });
+      host.innerHTML = html || '<span style="font-size:.8rem;color:var(--text-secondary)">No cities to highlight</span>';
+    }
 
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-        <h2 style="margin-bottom:0">📋 What is scheduled</h2>
-        <button class="btn secondary small" onclick="loadContentQueue()">Refresh</button>
-      </div>
-      <div id="cq-list"><div class="loading">Loading…</div></div>
-      <p style="font-size:12px;color:var(--text-muted);margin-top:12px">
-        Only items still waiting to run can be changed or cancelled. Anything already published
-        is shown for reference.
-      </p>
-    </div>
-  </div>
+function hpFeature(slug) { if (hpState.featured.indexOf(slug) === -1) hpState.featured.push(slug); hpRenderFeatured(); }
 
-  <div id="tab-branding" style="display:none">
-    <div class="panel">
-      <h2>🎨 Site Branding</h2>
-      <form id="branding-form">
-        <div class="form-row">
-          <div class="form-group"><label>Site Name</label><input name="site_name" id="cfg-site_name"></div>
-          <div class="form-group"><label>Tagline</label><input name="site_tagline" id="cfg-site_tagline"></div>
-        </div>
-        <div class="form-row">
-          <div class="form-group"><label>Primary Color</label><input name="primary_color" id="cfg-primary_color" type="color" style="padding:4px;height:42px"></div>
-          <div class="form-group"><label>Secondary Color</label><input name="secondary_color" id="cfg-secondary_color" type="color" style="padding:4px;height:42px"></div>
-        </div>
-        <div class="form-row">
-          <div class="form-group"><label>Logo URL</label><input name="logo_url" id="cfg-logo_url" placeholder="https://..."></div>
-          <div class="form-group"><label>Favicon URL</label><input name="favicon_url" id="cfg-favicon_url" placeholder="https://..."></div>
-        </div>
-        <div class="form-row">
-          <div class="form-group"><label>Contact Email</label><input name="contact_email" id="cfg-contact_email"></div>
-          <div class="form-group"><label>Contact Phone</label><input name="contact_phone" id="cfg-contact_phone"></div>
-        </div>
-        <div class="form-group"><label>Headquarters <span style="font-weight:400;color:var(--text-muted)">(one value for the whole company — shown on every city page; a city needs no address of its own)</span></label><input name="headquarters" id="cfg-headquarters" placeholder="Orlando, Florida"></div>
-        <div class="form-group"><label>Copyright Years</label><input name="copyright_year" id="cfg-copyright_year" placeholder="2024–2026 or 2026"></div>
-        <div class="form-row">
-          <div class="form-group"><label>Google Analytics ID</label><input name="google_analytics_id" id="cfg-google_analytics_id" placeholder="G-XXXXXXXXXX"></div>
-          <div class="form-group"><label>Facebook App ID</label><input name="facebook_app_id" id="cfg-facebook_app_id"></div>
-        </div>
-        <div class="form-group"><label>Twitter Handle</label><input name="twitter_handle" id="cfg-twitter_handle" placeholder="@zaarhub"></div>
-        <div class="actions"><button type="submit" class="btn primary">Save Branding</button></div>
-      </form>
-    </div>
-  </div>
-  <div id="tab-reports" style="display:none">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
-        <h2 style="margin-bottom:0">⚑ Reported Listings</h2>
-        <select id="reports-status-filter" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px" onchange="loadReports()">
-          <option value="pending">Pending</option>
-          <option value="">All</option>
-          <option value="reviewed">Reviewed</option>
-          <option value="resolved">Resolved</option>
-          <option value="dismissed">Dismissed</option>
-        </select>
-      </div>
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Customers flag a listing as closed, wrong or abusive from the business page. Review each report here — no account, SQL or shell needed.</p>
-      <div id="reports-list"><div class="loading">Loading...</div></div>
-    </div>
-  </div>
-  <div id="tab-questions" style="display:none">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:8px">
-        <h2 style="margin-bottom:0">❓ Questions &amp; Answers</h2>
-        <select id="questions-status-filter" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px" onchange="loadQuestionsAdmin()">
-          <option value="">All</option>
-          <option value="published">Published</option>
-          <option value="hidden">Hidden</option>
-        </select>
-      </div>
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Customers ask a business a question from its listing. Answer it here (the answer appears publicly) or hide/delete a bad question — no account, SQL or shell needed.</p>
-      <div id="questions-list"><div class="loading">Loading...</div></div>
-    </div>
-  </div>
-</div>
+function hpUnfeature(slug) { hpState.featured = hpState.featured.filter(function (s) { return s !== slug; }); hpRenderFeatured(); }
 
-<!-- Editor modal -->
-<div class="modal-overlay" id="editor-overlay" onclick="if(event.target===this)closeEditor()">
-  <div class="modal" id="editor-modal">
-    <h2 id="editor-title">Edit Legal Page</h2>
-    <form id="editor-form">
-      <div class="form-row">
-        <div class="form-group"><label>Slug (URL)</label><input name="slug" id="ed-slug" placeholder="terms" required></div>
-        <div class="form-group"><label>Title</label><input name="title" id="ed-title" placeholder="Terms of Service" required></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>Display Order</label><input name="display_order" id="ed-order" type="number" value="0"></div>
-      </div>
-      <div style="display:flex;gap:16px;margin-bottom:16px">
-        <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer">
-          <input type="checkbox" id="ed-published"> Published
-        </label>
-        <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer">
-          <input type="checkbox" id="ed-footer"> Show in Footer
-        </label>
-      </div>
-      <div class="form-group">
-        <label>Content (HTML)</label>
-        <div id="mf-toolbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;padding:8px 10px;background:#f1f5f9;border:1px solid var(--border);border-radius:8px">
-          <span style="font-size:12px;font-weight:700;color:var(--text-muted)">Merge fields</span>
-          <select id="mf-select" style="font-size:13px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;max-width:240px">
-            <option value="">Loading…</option>
-          </select>
-          <button type="button" class="btn secondary small" onclick="insertMergeField()">Insert</button>
-          <button type="button" class="btn secondary small" onclick="previewMergeContent()">Preview</button>
-          <span style="font-size:11px;color:var(--text-muted)">≈ resolves to this city’s own name and colours — one template, many cities</span>
-        </div>
-        <textarea name="content" id="ed-content" required></textarea>
-        <div id="mf-preview" style="display:none;margin-top:8px;padding:12px;border:1px dashed var(--border);border-radius:8px;background:#fff;font-size:14px;max-height:220px;overflow:auto"></div>
-      </div>
-      <div class="actions" style="justify-content:space-between">
-        <button type="button" class="btn danger small" id="btn-delete" style="display:none" onclick="deletePage()">Delete Page</button>
-        <div style="display:flex;gap:8px">
-          <button type="button" class="btn secondary" onclick="closeEditor()">Cancel</button>
-          <button type="submit" class="btn primary">Save</button>
-        </div>
-      </div>
-    </form>
-  </div>
-</div>
+function hpFillCities() {
+      var sel = document.getElementById('hp-city');
+      if (!sel) return;
+      var keep = sel.value;
+      sel.innerHTML = '';
+      hpState.cities.forEach(function (c) {
+        var o = document.createElement('option');
+        o.value = c.slug;
+        o.textContent = (c.name || c.slug) + (c.city ? ' · ' + c.city : '');
+        sel.appendChild(o);
+      });
+      if (keep) sel.value = keep;
+    }
 
-<div class="toast" id="toast"></div>
+function hpLoad() {
+      var scopeEl = document.getElementById('hp-scope');
+      var sel = document.getElementById('hp-target');
+      if (!scopeEl || !sel || !sel.value) return;
+      hpStatus('Loading…', true);
+      apiGet('/homepage-config/settings?scope=' + encodeURIComponent(scopeEl.value) + '&id=' + encodeURIComponent(sel.value))
+        .then(function (d) {
+          var row = (d.exists ? d.row : (d.inherited || {})) || {};
+          document.getElementById('hp-enabled').checked = d.exists ? !!row.enabled : true;
+          document.getElementById('hp-surface').value = row.home_surface || 'network';
+          hpState.cities = d.cities || [];
+          hpState.featured = (row.featured_city_slugs || []).slice();
+          var secs = (row.sections && row.sections.length ? row.sections : ((d.defaults && d.defaults.sections) || []));
+          hpState.sections = secs.map(function (s) { return { key: s.key, enabled: s.enabled !== false }; });
+          // Keep the editor in step with the renderer: a standard block the saved config does not
+          // mention is appended (enabled), mirroring normalise_sections() server-side. Without this
+          // a newly added section was forced-on for an existing directory and the admin could not
+          // toggle or reorder it — a sellable-standard (B84) gap.
+          (d.section_keys || []).forEach(function (k) {
+            if (!hpState.sections.some(function (s) { return s.key === k; })) hpState.sections.push({ key: k, enabled: true });
+          });
+          document.getElementById('hp-hero-headline').value = row.hero_headline || '';
+          document.getElementById('hp-hero-subheadline').value = row.hero_subheadline || '';
+          document.getElementById('hp-hero-image').value = row.hero_image_url || '';
+          document.getElementById('hp-hero-cta-text').value = row.hero_cta_text || '';
+          document.getElementById('hp-hero-cta-url').value = row.hero_cta_url || '';
+          document.getElementById('hp-ann-text').value = row.announcement_text || '';
+          document.getElementById('hp-ann-cta-text').value = row.announcement_cta_text || '';
+          document.getElementById('hp-ann-cta-url').value = row.announcement_cta_url || '';
+          hpFillCities();
+          document.getElementById('hp-city').value = row.home_city_slug || '';
+          hpSurface();
+          hpRenderSections();
+          hpRenderFeatured();
+          var note = d.exists ? 'Saved for ' : (d.inherited ? 'No own settings — inherits the network. Save to override. ' : 'No settings yet — defaults shown for ');
+          hpStatus(note + (d.scope || ''), true);
+        })
+        .catch(function (e) { hpStatus('Load failed: ' + e.message, false); });
+    }
 
-<script>
+function hpSave() {
+      var scopeEl = document.getElementById('hp-scope');
+      var sel = document.getElementById('hp-target');
+      if (!scopeEl || !sel || !sel.value) { hpStatus('Pick a scope and a target first', false); return; }
+      var body = {
+        scope: scopeEl.value,
+        id: sel.value,
+        enabled: document.getElementById('hp-enabled').checked,
+        home_surface: document.getElementById('hp-surface').value,
+        home_city_slug: document.getElementById('hp-city').value || null,
+        hero_headline: document.getElementById('hp-hero-headline').value,
+        hero_subheadline: document.getElementById('hp-hero-subheadline').value,
+        hero_image_url: document.getElementById('hp-hero-image').value,
+        hero_cta_text: document.getElementById('hp-hero-cta-text').value,
+        hero_cta_url: document.getElementById('hp-hero-cta-url').value,
+        announcement_text: document.getElementById('hp-ann-text').value,
+        announcement_cta_text: document.getElementById('hp-ann-cta-text').value,
+        announcement_cta_url: document.getElementById('hp-ann-cta-url').value,
+        featured_city_slugs: hpState.featured,
+        sections: hpState.sections
+      };
+      hpStatus('Saving…', true);
+      apiPut('/homepage-config/settings', body)
+        .then(function () {
+          hpStatus('Saved — the homepage now serves this configuration.', true);
+          showToast('Homepage saved');
+          hpLoad();
+        })
+        .catch(function (e) { hpStatus('Save failed: ' + e.message, false); });
+    }
+
+MDAdmin.queue(function () {
+window.__hpScopeChange = hpScopeChange;
+});
+
+MDAdmin.queue(function () {
+window.__hpLoad = hpLoad;
+});
+
+MDAdmin.queue(function () {
+window.__hpSave = hpSave;
+});
+
+MDAdmin.queue(function () {
+window.__hpSurface = hpSurface;
+});
+
+MDAdmin.queue(function () {
+window.__hpToggle = hpToggle;
+});
+
+MDAdmin.queue(function () {
+window.__hpMove = hpMove;
+});
+
+MDAdmin.queue(function () {
+window.__hpFeature = hpFeature;
+});
+
+MDAdmin.queue(function () {
+window.__hpUnfeature = hpUnfeature;
+});
+
+MDAdmin.queue(function () {
+Promise.all([
+      apiGet('/networks').catch(function () { return []; }),
+      apiGet('/directories').catch(function () { return []; })
+    ]).then(function (res) {
+      lmNetworks = Array.isArray(res[0]) ? res[0] : ((res[0] && res[0].data) || []);
+      var list = Array.isArray(res[1]) ? res[1] : ((res[1] && res[1].data) || []);
+      if (list.length) directories = list;
+      lmFillTargets();
+      lmLoad();
+      rfFillDirs();
+      hpFillTargets();
+      hpLoad();
+    });
+});
+
+MDAdmin.queue(function () {
+window.__emLoad = loadEmailSettings;
+});
+
+MDAdmin.queue(function () {
+window.__emLoadService = loadEmailServiceStatus;
+});
+
+MDAdmin.queue(function () {
+window.__emSave = emSave;
+});
+
+MDAdmin.queue(function () {
+window.__emVerify = emVerify;
+});
+
+MDAdmin.queue(function () {
+window.__emTestSend = emTestSend;
+});
+
+MDAdmin.queue(function () {
+document.addEventListener('change', function (ev) {
+      if (ev.target && ev.target.id === 'em-transport') {
+        var wrapped = document.getElementById('em-smtp-fields');
+        if (wrapped) wrapped.style.opacity = ev.target.value === 'smtp' ? '1' : '.45';
+      }
+    });
+});
+
+/* folded from zaarhub-admin.html */
+(function(){
+
 // ── Auth shim (Round 6) ──────────────────────────────────────────────────────
 // /api/v1/zaarhub/admin/* is no longer anonymously reachable (Round 5 T6), so every
 // call from this page needs the admin JWT the panel stores in localStorage.
@@ -1262,11 +1132,10 @@ async function deleteQuestionAdmin(id){
   }catch(e){showToast('Could not delete the question',true);console.error(e);}
 }
 
-function showToast(msg,err){const t=document.getElementById('toast');t.textContent=msg;t.className='toast'+(err?' error':'')+' show';setTimeout(()=>t.classList.remove('show'),2500)}
+function showToast(msg,err){const t=document.getElementById('branding-toast');t.textContent=msg;t.className='toast'+(err?' error':'')+' show';setTimeout(()=>t.classList.remove('show'),2500)}
 function esc(s){if(!s)return'';const d=document.createElement('div');d.textContent=s;return d.innerHTML}
 init();
-</script>
-<script src="/admin-context-bar.js"></script>
-<script>if (window.MDContextBar) MDContextBar.init({});</script>
-</body>
-</html>
+
+window.MDMod = window.MDMod || {}; window.MDMod["branding"] = {init:init,loadGPlacesKey:loadGPlacesKey,saveGPlacesKey:saveGPlacesKey,testGPlacesKey:testGPlacesKey,loadLegalPages:loadLegalPages,loadSiteConfig:loadSiteConfig,setupBrandingForm:setupBrandingForm,openEditor:openEditor,loadMergeFields:loadMergeFields,insertMergeField:insertMergeField,previewMergeContent:previewMergeContent,closeEditor:closeEditor,deletePage:deletePage,switchTab:switchTab,loadCitiesDropdown:loadCitiesDropdown,loadEditorsPicks:loadEditorsPicks,togglePick:togglePick,loadPopCities:loadPopCities,loadPopCategories:loadPopCategories,renderIndustryOptions:renderIndustryOptions,onPopDirectoryChange:onPopDirectoryChange,onPopCityChange:onPopCityChange,onPopCategoryChange:onPopCategoryChange,radiusMeters:radiusMeters,selectedCitySlug:selectedCitySlug,refreshCityCentre:refreshCityCentre,saveCityCentre:saveCityCentre,clearCityCentre:clearCityCentre,loadPopDirectories:loadPopDirectories,reloadQueue:reloadQueue,catOptions:catOptions,renderQueue:renderQueue,queueToggle:queueToggle,queueSelectAll:queueSelectAll,queueSetCategory:queueSetCategory,clearQueue:clearQueue,runPopSearch:runPopSearch,addSelectedToDirectory:addSelectedToDirectory,loadRefreshStatus:loadRefreshStatus,runGoogleRefresh:runGoogleRefresh,saveRefreshSchedule:saveRefreshSchedule,saveRefreshRadius:saveRefreshRadius,saveRefreshIndustry:saveRefreshIndustry,cqDefaultWhen:cqDefaultWhen,cqLocalInput:cqLocalInput,cqWhenHuman:cqWhenHuman,cqTypeLabel:cqTypeLabel,cqStatusLabel:cqStatusLabel,cqDirName:cqDirName,loadQueueDirectories:loadQueueDirectories,loadContentQueue:loadContentQueue,renderContentQueue:renderContentQueue,addQueueItem:addQueueItem,saveQueueEdit:saveQueueEdit,cancelQueueItem:cancelQueueItem,reportReasonLabel:reportReasonLabel,loadReports:loadReports,resolveReport:resolveReport,loadQuestionsAdmin:loadQuestionsAdmin,answerQuestionAdmin:answerQuestionAdmin,deleteQuestionAdmin:deleteQuestionAdmin,showToast:showToast,esc:esc};
+
+})();

@@ -3049,91 +3049,96 @@ pub fn create_router(s: AppState) -> Router {
                         );
                     }
 
-                    // ??? BL29: Serve pricing admin page
-                    if path == "/admin/pricing" || path.starts_with("/admin/pricing/") {
-                        let pricing_path =
-                            std::path::Path::new(&frontend).join("pricing-admin.html");
-                        if pricing_path.exists() {
-                            if let Ok(content) = tokio::fs::read(&pricing_path).await {
-                                return Ok::<_, std::convert::Infallible>(
-                                    axum::response::Response::builder()
-                                        .status(axum::http::StatusCode::OK)
-                                        .header(
-                                            axum::http::header::CONTENT_TYPE,
-                                            "text/html; charset=utf-8",
-                                        )
-                                        .body(axum::body::Body::from(content))
-                                        .unwrap(),
-                                );
-                            }
-                        }
-                    }
-
-                    // Serve admin panel dashboard
+                    // kanban t_c3fc54f9 — ONE operator console. The console is now a shell plus
+                    // one module per area, under frontend/admin/; these two arms serve the shell at
+                    // the URLs it has always used and the module files it loads. If frontend/admin
+                    // is not on disk yet, the old monolith is served instead — a half-finished
+                    // deploy can never leave the operator with a blank page.
                     if path == "/admin-panel"
                         || path == "/admin-panel.html"
                         || path == "/admin-panel/"
                     {
-                        let admin_path = std::path::Path::new(&frontend).join("admin-panel.html");
-                        if admin_path.exists() {
-                            if let Ok(content) = tokio::fs::read(&admin_path).await {
-                                return Ok::<_, std::convert::Infallible>(
-                                    axum::response::Response::builder()
-                                        .status(axum::http::StatusCode::OK)
-                                        .header(
-                                            axum::http::header::CONTENT_TYPE,
-                                            "text/html; charset=utf-8",
-                                        )
-                                        .body(axum::body::Body::from(content))
-                                        .unwrap(),
-                                );
+                        let admin_path =
+                            std::path::Path::new(&frontend).join("admin").join("index.html");
+                        if let Ok(content) = tokio::fs::read(&admin_path).await {
+                            return Ok::<_, std::convert::Infallible>(
+                                axum::response::Response::builder()
+                                    .status(axum::http::StatusCode::OK)
+                                    .header(
+                                        axum::http::header::CONTENT_TYPE,
+                                        "text/html; charset=utf-8",
+                                    )
+                                    .body(axum::body::Body::from(content))
+                                    .unwrap(),
+                            );
+                        }
+                    }
+
+                    // Console module assets: /admin-panel/modules/<name>.js and the shell's
+                    // core.js/boot.js, read from the SAME frontend/admin tree — one copy on disk.
+                    // `..` is refused so a crafted path cannot walk out of the console dir.
+                    if let Some(rest) = path.strip_prefix("/admin-panel/") {
+                        if !rest.is_empty() && !rest.contains("..") {
+                            let asset =
+                                std::path::Path::new(&frontend).join("admin").join(rest);
+                            if asset.is_file() {
+                                if let Ok(content) = tokio::fs::read(&asset).await {
+                                    let ext = asset
+                                        .extension()
+                                        .and_then(|e| e.to_str())
+                                        .unwrap_or("");
+                                    let mime = match ext {
+                                        "html" => "text/html; charset=utf-8",
+                                        "css" => "text/css; charset=utf-8",
+                                        "js" => "application/javascript; charset=utf-8",
+                                        "json" => "application/json",
+                                        "svg" => "image/svg+xml",
+                                        "png" => "image/png",
+                                        "woff2" => "font/woff2",
+                                        _ => "application/octet-stream",
+                                    };
+                                    return Ok::<_, std::convert::Infallible>(
+                                        axum::response::Response::builder()
+                                            .status(axum::http::StatusCode::OK)
+                                            .header(axum::http::header::CONTENT_TYPE, mime)
+                                            .body(axum::body::Body::from(content))
+                                            .unwrap(),
+                                    );
+                                }
                             }
                         }
                     }
 
-                    // Serve the operator console — the UI for the admin endpoints that had no
-                    // screen calling them (kanban t_5356f3fb).
-                    if path == "/admin-ops"
-                        || path == "/admin-ops.html"
-                        || path == "/admin-ops/"
-                        || path == "/admin/ops"
-                        || path == "/admin/ops/"
-                    {
-                        let ops_path = std::path::Path::new(&frontend).join("admin-ops.html");
-                        if ops_path.exists() {
-                            if let Ok(content) = tokio::fs::read(&ops_path).await {
-                                return Ok::<_, std::convert::Infallible>(
-                                    axum::response::Response::builder()
-                                        .status(axum::http::StatusCode::OK)
-                                        .header(
-                                            axum::http::header::CONTENT_TYPE,
-                                            "text/html; charset=utf-8",
-                                        )
-                                        .body(axum::body::Body::from(content))
-                                        .unwrap(),
-                                );
-                            }
-                        }
-                    }
-
-                    // Serve blog features admin panel
-                    if path == "/blog-features" || path == "/blog-features/" {
-                        let blog_feat_path =
-                            std::path::Path::new(&frontend).join("blog-features-admin.html");
-                        if blog_feat_path.exists() {
-                            if let Ok(content) = tokio::fs::read(&blog_feat_path).await {
-                                return Ok::<_, std::convert::Infallible>(
-                                    axum::response::Response::builder()
-                                        .status(axum::http::StatusCode::OK)
-                                        .header(
-                                            axum::http::header::CONTENT_TYPE,
-                                            "text/html; charset=utf-8",
-                                        )
-                                        .body(axum::body::Body::from(content))
-                                        .unwrap(),
-                                );
-                            }
-                        }
+                    // kanban t_c3fc54f9 — the sibling admin pages were folded into the ONE
+                    // console as modules. Their old URLs still work: one 302 each, with the
+                    // screen's fragment in Location, so a bookmark lands on that area.
+                    let folded = match path {
+                        "/admin/pricing"
+                        | "/admin/pricing/"
+                        | "/pricing-admin"
+                        | "/pricing-admin.html" => Some("/admin-panel#sib-plans"),
+                        "/admin-ops"
+                        | "/admin-ops.html"
+                        | "/admin-ops/"
+                        | "/admin/ops"
+                        | "/admin/ops/" => Some("/admin-panel#sib-operator"),
+                        "/blog-features"
+                        | "/blog-features/"
+                        | "/blog-features-admin.html" => Some("/admin-panel#sib-blog"),
+                        "/zaarhub-admin"
+                        | "/zaarhub-admin.html" => Some("/admin-panel#sib-branding"),
+                        "/zaarhub-analytics"
+                        | "/zaarhub-analytics.html" => Some("/admin-panel#sib-analytics"),
+                        _ => None,
+                    };
+                    if let Some(loc) = folded {
+                        return Ok::<_, std::convert::Infallible>(
+                            axum::response::Response::builder()
+                                .status(axum::http::StatusCode::FOUND)
+                                .header(axum::http::header::LOCATION, loc)
+                                .body(axum::body::Body::empty())
+                                .unwrap(),
+                        );
                     }
 
                     // Serve content research admin panel

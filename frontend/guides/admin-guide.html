@@ -1244,6 +1244,74 @@ a:hover{text-decoration:underline}
 
 </div>
 
+
+<div class="card" id="console-modules">
+  <h2>🧩 The operator console, one module per area</h2>
+  <p>The admin console is one page built from module files — one file per area — served at
+  <code>/admin-panel</code>. Nothing lives in an unlinked page any more: the admin pages that used
+  to have their own URLs (Branding &amp; Company, Blog Features, Analytics, Pricing, the raw Operator
+  Console) are modules of this console, and their old addresses redirect here to the matching screen.</p>
+  <p>Every screen carries an inline <b>📘 How this screen works</b> panel with the short version;
+  this table is the long version and the anchors below are what those panels link to.</p>
+  <table style="width:100%;border-collapse:collapse;font-size:.9rem">
+    <thead><tr><th style="text-align:left;padding:6px">Screen</th><th style="text-align:left;padding:6px">What it does</th></tr></thead>
+    <tbody>
+<tr><td><a href="#mod-directories">Directories</a></td><td>Create city or standalone directories; platform stats.</td></tr>
+<tr><td><a href="#mod-businesses">Businesses & Suppliers</a></td><td>Listings, claimed businesses, opening hours, deals and B2B suppliers.</td></tr>
+<tr><td><a href="#mod-trust">Trust & Guarantee</a></td><td>Guarantee copy, cost guides and per-directory local notices.</td></tr>
+<tr><td><a href="#mod-api-keys">Integration Center / API keys</a></td><td>Provider keys and per-directory API keys for the MCP door.</td></tr>
+<tr><td><a href="#mod-settings">Directory details, domains & networks</a></td><td>The canonical identity record, subdomains, networks and directory events.</td></tr>
+<tr><td><a href="#mod-plans">Plans, subscriptions & payment gateways</a></td><td>Tiers, subscriptions, Stripe/PayPal credentials, clearinghouse and pricing.</td></tr>
+<tr><td><a href="#mod-email">Email, templates & audience</a></td><td>Sending identity, templates, campaigns, subscribers and audience lists.</td></tr>
+<tr><td><a href="#mod-analytics">Demand analytics & calls</a></td><td>Demand curves, rollups, exports and call logs.</td></tr>
+<tr><td><a href="#mod-ads">Ad zones, revenue, bookings & polls</a></td><td>The six ad slots per directory, earnings, bookings and polls.</td></tr>
+<tr><td><a href="#mod-operator">Operator tools</a></td><td>Support sessions, legal pages and site configuration. Also the raw endpoint console.</td></tr>
+<tr><td><a href="#mod-webhooks">API access, webhooks & CoreSwift</a></td><td>Operator API keys, webhooks, the CoreSwift connection and entity sync.</td></tr>
+<tr><td><a href="#mod-seo">SEO, content & articles</a></td><td>Sitemaps, search-engine submission, content families and sponsored articles.</td></tr>
+<tr><td><a href="#mod-loyalty">Loyalty programmes & ZaarCash messaging</a></td><td>Earning rates, tiers, badges and loyalty messages.</td></tr>
+<tr><td><a href="#mod-branding">Homepage & branding</a></td><td>Homepage sections, featured listings, legal pages, branding and company populate.</td></tr>
+<tr><td><a href="#mod-rewards">Referrals & signup rewards</a></td><td>The referral programme and the reward granted at signup.</td></tr>
+<tr><td><a href="#mod-transfers">Ownership transfers</a></td><td>Move a listing or directory to another owner, with fee and audit trail.</td></tr>
+<tr><td><a href="#mod-data">Data enrichment, data company & export</a></td><td>Enrichment cycles, Places/Yelp lookup and complete export.</td></tr>
+<tr><td><a href="#mod-submissions">Submission queue & reviews</a></td><td>Public business submissions and reviews awaiting moderation.</td></tr>
+<tr><td><a href="#mod-cities">Satellite towns & network data</a></td><td>Satellite towns and every per-city dataset in one filtered list.</td></tr>
+<tr><td><a href="#mod-categories">Industries / categories</a></td><td>The template_categories taxonomy behind listings and onboarding.</td></tr>
+<tr><td><a href="#mod-responses">Onboarding questionnaires & responses</a></td><td>Build questionnaires, publish them and read every answer.</td></tr>
+<tr><td><a href="#mod-suppliers">Supplier prospecting</a></td><td>Internal sourcing: search, save a prospect, convert it to a supplier.</td></tr>
+<tr><td><a href="#mod-blog">Blog features</a></td><td>Content decay, internal links, AEO scoring, schema, guardrails and business facts.</td></tr>
+    </tbody>
+  </table>
+  <h3 id="mod-modules">If a screen is missing</h3>
+  <p>Each area is a separate file under <code>frontend/admin/modules/</code>. A missing area means
+  that module file (or its nav entry) was removed — the rest of the console is unaffected. That is
+  the point of the split: deleting one module removes exactly that feature.</p>
+</div>
+
+<div class="card" id="console-module-details"><h2>Screen by screen</h2>
+<h3 id="mod-directories">Directories</h3><p>Create city or standalone directories; platform stats.</p>
+<h3 id="mod-businesses">Businesses & Suppliers</h3><p>Listings, claimed businesses, opening hours, deals and B2B suppliers.</p>
+<h3 id="mod-trust">Trust & Guarantee</h3><p>Guarantee copy, cost guides and per-directory local notices.</p>
+<h3 id="mod-api-keys">Integration Center / API keys</h3><p>Provider keys and per-directory API keys for the MCP door.</p>
+<h3 id="mod-settings">Directory details, domains & networks</h3><p>The canonical identity record, subdomains, networks and directory events.</p>
+<h3 id="mod-plans">Plans, subscriptions & payment gateways</h3><p>Tiers, subscriptions, Stripe/PayPal credentials, clearinghouse and pricing.</p>
+<h3 id="mod-email">Email, templates & audience</h3><p>Sending identity, templates, campaigns, subscribers and audience lists.</p>
+<h3 id="mod-analytics">Demand analytics & calls</h3><p>Demand curves, rollups, exports and call logs.</p>
+<h3 id="mod-ads">Ad zones, revenue, bookings & polls</h3><p>The six ad slots per directory, earnings, bookings and polls.</p>
+<h3 id="mod-operator">Operator tools</h3><p>Support sessions, legal pages and site configuration. Also the raw endpoint console.</p>
+<h3 id="mod-webhooks">API access, webhooks & CoreSwift</h3><p>Operator API keys, webhooks, the CoreSwift connection and entity sync.</p>
+<h3 id="mod-seo">SEO, content & articles</h3><p>Sitemaps, search-engine submission, content families and sponsored articles.</p>
+<h3 id="mod-loyalty">Loyalty programmes & ZaarCash messaging</h3><p>Earning rates, tiers, badges and loyalty messages.</p>
+<h3 id="mod-branding">Homepage & branding</h3><p>Homepage sections, featured listings, legal pages, branding and company populate.</p>
+<h3 id="mod-rewards">Referrals & signup rewards</h3><p>The referral programme and the reward granted at signup.</p>
+<h3 id="mod-transfers">Ownership transfers</h3><p>Move a listing or directory to another owner, with fee and audit trail.</p>
+<h3 id="mod-data">Data enrichment, data company & export</h3><p>Enrichment cycles, Places/Yelp lookup and complete export.</p>
+<h3 id="mod-submissions">Submission queue & reviews</h3><p>Public business submissions and reviews awaiting moderation.</p>
+<h3 id="mod-cities">Satellite towns & network data</h3><p>Satellite towns and every per-city dataset in one filtered list.</p>
+<h3 id="mod-categories">Industries / categories</h3><p>The template_categories taxonomy behind listings and onboarding.</p>
+<h3 id="mod-responses">Onboarding questionnaires & responses</h3><p>Build questionnaires, publish them and read every answer.</p>
+<h3 id="mod-suppliers">Supplier prospecting</h3><p>Internal sourcing: search, save a prospect, convert it to a supplier.</p>
+<h3 id="mod-blog">Blog features</h3><p>Content decay, internal links, AEO scoring, schema, guardrails and business facts.</p>
+</div>
 <nav class="zh-onward" aria-label="Keep exploring"><h2>Keep exploring</h2><ul><li><a href="/guides/index.html">All guides</a></li><li><a href="/guides/api-keys-setup.html">API keys setup</a></li><li><a href="/guide.html">Platform guide</a></li><li><a href="/guides/merchant-guide.html">Merchant guide</a></li><li><a href="/zaarhub">Browse directories</a></li></ul></nav>
 </body>
 </html>
