@@ -1,25 +1,51 @@
-# Operator console split — route verdicts (2026-12-02, kanban t_c3fc54f9)
+# Operator console split — route verdicts (2026-12-02)
 
-The console is now ONE shell (`frontend/admin/index.html`: nav, router, session, theme, toasts) plus
+The console is ONE shell (`frontend/admin/index.html`: nav, router, session, theme, toasts) plus
 23 module files under `frontend/admin/modules/`. This file records what the fleet census says about
-the operator console AFTER the split, and gives every remaining unwired backend point a verdict, so
-nothing is quietly dropped and nothing is "wired" by pretending.
+the operator console AFTER the split, gives every remaining unwired backend point a verdict, and
+records the follow-up pass that wired the 14 real gaps (kanban t_3d52de1a).
 
 Instrument: `python3 /opt/swift/fleet/endpoint-ui-census.py multi-directory --json` (v4, fleet commit
 `f15c204`). v4 exists because a split console calls the shell's shared `apiGet/apiPut/apiFetch`
 transport instead of `fetch()`, and the helper's base lives in another file — v3 saw no call site in
 any module.
 
-| measurement | pre-split `717e5c2` | post-split HEAD |
-|---|---|---|
-| routes | 730 | 730 |
-| with a console caller | 665 | 665 |
-| **no console caller** | **49** | **49** |
-| routes lost / gained | — | none / none |
+| measurement | pre-split `717e5c2` | post-split HEAD | after t_3d52de1a |
+|---|---|---|---|
+| routes | 730 | 730 | 730 |
+| with a console caller | 665 | 665 | **679** |
+| **no console caller** | **49** | **49** | **35** |
+| routes lost / gained | — | none / none | none / none |
 
-So the split neither lost nor invented a caller: the same 49 points are unreached before and after.
+The split neither lost nor invented a caller. The follow-up pass wired 14 real gaps and left the
+22 NOT-A-ROUTE and 6 MACHINE-EXEMPT points alone; the 7 operator-API-console points stay reachable
+through the raw endpoint screen (`operator.js`).
 
-## Verdicts for the 49
+## The 14 wired in t_3d52de1a (each has a served control and a real call site)
+
+| route | control (module) |
+|---|---|
+| `/admin/b2b/suppliers/:id` | supplier row **Open** → detail panel, now through the shell transport (`businesses.js`) |
+| `/b2b/rfqs/:id` | new **B2B requests (RFQs)** card: list + per-row **Open** (`businesses.js`) |
+| `/b2b/orders/:id` | **Open** per order row in the buyer's My Orders overlay (`frontend/b2b-marketplace.html`; the route is buyer/supplier-scoped, so the buyer's own page is its consumer) |
+| `/businesses/:business_id/ads` | **📢 Ads** button on every business row (`businesses.js`) |
+| `/services/:id` | **🧾 Services** button → edit (**Save**, PUT) and **Delete** (DELETE) per service row (`businesses.js`) |
+| `/admin/business-facts/:id` | facts rows gain **Edit** (PUT) beside **Delete** (DELETE) (`blog.js`) |
+| `/admin/directories/:directory_id/event-providers/:provider_id` | new **Event provider feeds** card: Save (PUT) / Delete (DELETE) per feed (`settings.js`) |
+| `/blog/aeo/score/:id` | **Re-score** now calls the shell transport (`blog.js`) |
+| `/blog/decay/refresh/:id` | **Refresh** now calls the shell transport (`blog.js`) |
+| `/blog/internal-links/:post_id/:target_id` | **Remove an existing link** card (DELETE) (`blog.js`) |
+| `/community/posts/:id` | new **🗣️ Community posts** tab: list + **Open** the record (`blog.js`) |
+| `/monetization/sponsored-listings/:id` | new **Sponsored Listings** card: Pause/Activate (PUT) and Delete (`ads.js`) |
+| `/monetization/subscriptions/:id` | Plan Subscriptions Save/Remove now target the canonical route (`plans.js`) |
+| `/research/topics/:id` | **Rename** (PUT) and **Delete** (DELETE) per topic on the content-research page (`frontend/content-research.html`) |
+
+Transport defect found and fixed on the way: the split defined only `apiGet`/`apiFetch`, while the
+folded modules called `apiPost`/`apiPut`/`apiPatch`/`apiDelete`. Every one of those write controls
+threw `ReferenceError` at click time even though the census counted the call site. The full family is
+now defined once in `core.js` (t_3d52de1a).
+
+## Verdicts for the remaining 35
 
 **NOT-A-ROUTE (22)** — public feeds, sitemaps, public pages and static file service. No operator UI
 is supposed to exist; they are produced for crawlers, readers or the browser, not for an operator.
@@ -51,27 +77,24 @@ a path it never sees as a literal call.
 `/blog/schema/generate/:id` · `/monetization/notifications/:id` · `/phone-numbers/:id` ·
 `/schedules/:id`
 
-**WIRE (14)** — a list screen exists and the per-item control does not. These are real gaps and are
-carded separately rather than closed by relabelling them.
-
-| route | owning module today |
-|---|---|
-| `/admin/b2b/suppliers/:id` | `businesses.js` (B2B suppliers) |
-| `/admin/business-facts/:id` | `blog.js` (business facts) |
-| `/admin/directories/:directory_id/event-providers/:provider_id` | `settings.js` (directory events) |
-| `/b2b/orders/:id` | `businesses.js` (B2B orders) |
-| `/b2b/rfqs/:id` | `businesses.js` (B2B requests) |
-| `/blog/aeo/score/:id` | `blog.js` |
-| `/blog/decay/refresh/:id` | `blog.js` |
-| `/blog/internal-links/:post_id/:target_id` | `blog.js` |
-| `/businesses/:business_id/ads` | `businesses.js` (ads per business) |
-| `/community/posts/:id` | no module yet — decide public-only or a community screen |
-| `/monetization/sponsored-listings/:id` | `ads.js` (monetization) |
-| `/monetization/subscriptions/:id` | `plans.js` (monetization) |
-| `/research/topics/:id` | `seo.js` (content research) |
-| `/services/:id` | `branding.js` / `seo.js` (services & locations) |
-
 No route was deleted to move any of these numbers.
+
+## ONE operator entry point (t_3d52de1a, part 2)
+
+`/admin/` used to answer 200 from a SECOND, legacy static "Clearinghouse Admin" console (36 KB, its
+own `md_clearinghouse_token`, own nav, own views) aliased by nginx to
+`www-admin/multidirectory/index.html`. It is retired:
+
+* the app serves the split shell at `/admin`, `/admin/` and `/admin/login` (same
+  `frontend/admin/index.html` as `/admin-panel`; the shell carries its own login screen);
+* `location /admin/` in `sites/multi-directory.conf` is now a proxy like `location /`, and
+  `location = /admin/login` is a proxy that still carries the `X-Robots-Tag: noindex` header;
+* `location = /admin/mcp` is unchanged (its own credential boundary);
+* the four static files are deleted from `nginx/www-admin/multidirectory/`, from this repo's
+  `www-admin/` mirror, and from the frontends repo; `bin/publish-multidirectory-frontend.sh` is
+  retired with them.
+
+`/guides/*` role gating is app-side and untouched.
 
 ## Proving the split
 

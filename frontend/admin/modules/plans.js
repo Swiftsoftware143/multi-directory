@@ -184,7 +184,7 @@ function psubLoad() {
       var host = document.getElementById('psub-list');
       if (!host) return;
       host.innerHTML = '<div class="loading-state"><span class="spinner"></span> Loading subscriptions…</div>';
-      apiGet('/subscriptions').then(function (subs) {
+      apiGet('/monetization/subscriptions').then(function (subs) {
         var list = Array.isArray(subs) ? subs : ((subs && subs.data) || []);
         var badge = document.getElementById('psub-badge');
         if (badge) {
@@ -312,7 +312,7 @@ function psubSave(id) {
         external_payment_ref: row.querySelector('.psub-field[data-field="external_payment_ref"]').value || null
       };
       psubStatus('Saving…', true);
-      apiPut('/subscriptions/' + id, body).then(function () {
+      apiPut('/monetization/subscriptions/' + id, body).then(function () {
         psubStatus('Saved at ' + new Date().toLocaleTimeString(), true);
         showToast('Subscription saved');
         psubLoad();
@@ -321,7 +321,7 @@ function psubSave(id) {
 
 function psubDelete(id) {
       if (!confirm('Remove this subscription? The business stays; only the plan record is deleted.')) return;
-      apiFetch('DELETE', '/subscriptions/' + id).then(function () {
+      apiFetch('DELETE', '/monetization/subscriptions/' + id).then(function () {
         psubStatus('Subscription removed.', true);
         psubLoad();
       }).catch(function (e) { psubStatus('Could not remove subscription: ' + e.message, false); });

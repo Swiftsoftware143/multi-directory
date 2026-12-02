@@ -621,7 +621,98 @@ function ddPreview() {
     function init() {
       if (inited || !document.getElementById('directory-events-section')) return;
       inited = true; load();
+      initProviderCard();
     }
+
+    // t_3d52de1a — event provider feeds. GET/PUT/DELETE
+    // /admin/directories/:dir/event-providers/:id existed with no operator control: a feed could
+    // only be re-pointed (city/state/radius) or removed with curl.
+    var evDir = '';
+    function initProviderCard() {
+      var sec = document.getElementById('directory-events-section');
+      if (!sec || document.getElementById('event-providers-section')) return;
+      var card = document.createElement('div');
+      card.className = 'feature-card';
+      card.id = 'event-providers-section';
+      card.innerHTML =
+        '<h3>📅 Event provider feeds</h3>' +
+        '<p class="feature-subtitle">Where this directory pulls its events from. Re-point a feed (city, state, radius) or remove it — the sync itself keeps running on its own schedule.</p>' +
+        '<div class="pk-controls" style="margin-bottom:10px">' +
+        '<select class="pk-input" id="evp-dir" style="min-width:260px"></select>' +
+        '<button class="btn btn-ghost btn-sm" type="button" id="evp-load">↻ Load feeds</button>' +
+        '<span class="feature-status" id="evp-status"></span></div>' +
+        '<div id="evp-list"></div>';
+      sec.parentNode.insertBefore(card, sec.nextSibling);
+      var b = document.getElementById('evp-load');
+      if (b) b.addEventListener('click', loadProviders);
+      var sel = document.getElementById('evp-dir');
+      if (sel) sel.addEventListener('change', loadProviders);
+      apiGet('/directories?per_page=100').then(function (d) {
+        var list = Array.isArray(d) ? d : ((d && (d.directories || d.items || d.data)) || []);
+        sel.innerHTML = '<option value="">— pick a directory —</option>' +
+          list.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name || x.slug || x.id) + '</option>'; }).join('');
+      }).catch(function () {});
+    }
+    function evpStatus(msg, ok) {
+      var s = document.getElementById('evp-status');
+      if (!s) return;
+      s.textContent = msg || '';
+      s.style.color = ok ? 'var(--ok,#3ddc97)' : 'var(--warn,#ffb454)';
+    }
+    function loadProviders() {
+      var sel = document.getElementById('evp-dir');
+      var el = document.getElementById('evp-list');
+      if (!sel || !el) return;
+      evDir = sel.value;
+      if (!evDir) { el.innerHTML = '<p class="feature-subtitle">Pick a directory first.</p>'; return; }
+      evpStatus('Loading…', true);
+      apiGet('/admin/directories/' + encodeURIComponent(evDir) + '/event-providers').then(function (d) {
+        var rows = (d && d.providers) || [];
+        var html = '<table class="pk-table" style="width:100%;border-collapse:collapse;font-size:.8rem"><thead><tr>' +
+          '<th>Provider</th><th>City</th><th>State</th><th>Radius (mi)</th><th>Active</th><th>Last sync</th><th></th></tr></thead><tbody>';
+        if (!rows.length) html += '<tr><td colspan="7" style="opacity:.6">No provider feeds for this directory.</td></tr>';
+        rows.forEach(function (p) {
+          var cfg = p.config || {};
+          html += '<tr data-evp-row="' + esc(p.id) + '">' +
+            '<td><b>' + esc(p.provider_type || '') + '</b>' + (p.last_sync_status ? '<div style="opacity:.7">' + esc(p.last_sync_status) + (p.last_error ? ': ' + esc(p.last_error) : '') + '</div>' : '') + '</td>' +
+            '<td><input class="pk-input" data-evp-field="city" value="' + esc(cfg.city || '') + '" style="min-width:130px"></td>' +
+            '<td><input class="pk-input" data-evp-field="state" value="' + esc(cfg.state || '') + '" style="width:70px"></td>' +
+            '<td><input class="pk-input" data-evp-field="radius_miles" type="number" min="1" value="' + esc(cfg.radius_miles == null ? '' : String(cfg.radius_miles)) + '" style="width:85px"></td>' +
+            '<td style="text-align:center"><input type="checkbox" data-evp-field="is_active"' + (p.is_active ? ' checked' : '') + '></td>' +
+            '<td>' + esc(ts(p.last_sync_at)) + '</td>' +
+            '<td><button class="btn btn-accent btn-sm" type="button" onclick="window.__evpSave(\'' + esc(p.id) + '\')">Save</button> ' +
+            '<button class="btn btn-ghost btn-sm" type="button" onclick="window.__evpDelete(\'' + esc(p.id) + '\')">Delete</button></td></tr>';
+        });
+        html += '</tbody></table>';
+        el.innerHTML = html;
+        evpStatus(rows.length + ' feed' + (rows.length === 1 ? '' : 's'), true);
+      }).catch(function (e) { evpStatus('Failed: ' + e.message, false); });
+    }
+    window.__evpSave = function (id) {
+      var row = document.querySelector('[data-evp-row="' + id + '"]');
+      if (!row) return;
+      var val = function (k) { var el = row.querySelector('[data-evp-field="' + k + '"]'); return el ? el.value : ''; };
+      var radius = String(val('radius_miles')).trim();
+      var body = {
+        city: val('city') || null,
+        state: val('state') || null,
+        radius_miles: radius === '' ? null : parseInt(radius, 10),
+        is_active: !!row.querySelector('[data-evp-field="is_active"]').checked
+      };
+      evpStatus('Saving…', true);
+      apiPut('/admin/directories/' + encodeURIComponent(evDir) + '/event-providers/' + encodeURIComponent(id), body).then(function () {
+        evpStatus('Saved', true);
+        loadProviders();
+      }).catch(function (e) { evpStatus('Save failed: ' + e.message, false); });
+    };
+    window.__evpDelete = function (id) {
+      if (!confirm('Remove this event feed? Events already imported are kept.')) return;
+      evpStatus('Removing…', true);
+      apiDelete('/admin/directories/' + encodeURIComponent(evDir) + '/event-providers/' + encodeURIComponent(id)).then(function () {
+        evpStatus('Removed', true);
+        loadProviders();
+      }).catch(function (e) { evpStatus('Remove failed: ' + e.message, false); });
+    };
     document.addEventListener('DOMContentLoaded', init);
     if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(init, 400);
   })();

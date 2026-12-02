@@ -3030,13 +3030,42 @@ pub fn create_router(s: AppState) -> Router {
                     }
                     let path = req.uri().path();
 
-                    // ??? Serve clean login page for admin/login and login routes
-                    if path == "/admin/login"
-                        || path == "/login"
-                        || path == "/login.html"
-                        || path == "/admin/"
-                        || path == "/admin"
-                    {
+                    // t_3d52de1a — ONE operator entry point. /admin, /admin/ and /admin/login
+                    // serve the SAME split shell as /admin-panel: the shell carries its own login
+                    // screen (core.js shows the login form when there is no token) and then the
+                    // console, so there is exactly one console on disk. The generic /login
+                    // (business + visitor) still serves the legacy login page unchanged.
+                    if path == "/admin/login" || path == "/admin/" || path == "/admin" {
+                        let admin_index =
+                            std::path::Path::new(&frontend).join("admin").join("index.html");
+                        if let Ok(content) = tokio::fs::read(&admin_index).await {
+                            return Ok::<_, std::convert::Infallible>(
+                                axum::response::Response::builder()
+                                    .status(axum::http::StatusCode::OK)
+                                    .header(
+                                        axum::http::header::CONTENT_TYPE,
+                                        "text/html; charset=utf-8",
+                                    )
+                                    .body(axum::body::Body::from(content))
+                                    .unwrap(),
+                            );
+                        }
+                        // Shell not on disk yet (half-finished deploy): fall back to the legacy
+                        // login page rather than a blank screen.
+                        return Ok::<_, std::convert::Infallible>(
+                            axum::response::Response::builder()
+                                .status(axum::http::StatusCode::OK)
+                                .header(
+                                    axum::http::header::CONTENT_TYPE,
+                                    "text/html; charset=utf-8",
+                                )
+                                .body(axum::body::Body::from(login_clone.as_ref().to_string()))
+                                .unwrap(),
+                        );
+                    }
+
+                    // ??? Serve clean login page for the generic login routes
+                    if path == "/login" || path == "/login.html" {
                         return Ok::<_, std::convert::Infallible>(
                             axum::response::Response::builder()
                                 .status(axum::http::StatusCode::OK)

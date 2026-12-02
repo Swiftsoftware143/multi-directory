@@ -2,7 +2,41 @@
 
 ## Canonical admin surface — there is exactly ONE admin shell
 
-Recorded 2026-10-03 under kanban **t_75eafc33**. Next reader of `frontend/`: do not re-measure this.
+Recorded 2026-10-03 under kanban **t_75eafc33**; updated 2026-12-02 under **t_3d52de1a**.
+
+**Current entry point (2026-12-02):** `https://zaarhub.com/admin/` — and the same shell answers
+`/admin`, `/admin/login` and `/admin-panel`. It is the split console: `frontend/admin/index.html`
+(one shell: nav, router, session, theme, toasts) plus 23 module files under
+`frontend/admin/modules/`. The shell carries its own login screen. The legacy static
+"Clearinghouse Admin" console that used to be served at `/admin/` from
+`nginx/www-admin/multidirectory/` is deleted (files, nginx alias and its publisher); see
+`docs/console-split-verdicts-2026-12-02.md`.
+
+### Controls added to the console on 2026-12-02 (t_3d52de1a)
+
+Every one of these had a live backend route and no operator control before this pass:
+
+| Screen | Control | Route |
+|---|---|---|
+| Businesses | 📢 Ads on a business row | `GET /businesses/:id/ads` |
+| Businesses | 🧾 Services: edit (Save) / Delete per row | `GET /services?business_id`, `PUT/DELETE /services/:id` |
+| Businesses | B2B requests (RFQs) card: Open a request | `GET /b2b/rfqs`, `GET /b2b/rfqs/:id` |
+| Businesses | Supplier row Open → detail | `GET /admin/b2b/suppliers/:id` (+ status POST) |
+| Directory Events | Event provider feeds: Save / Delete | `PUT/DELETE /admin/directories/:dir/event-providers/:id` |
+| Blog features | Business facts: Edit | `PUT /admin/business-facts/:id` |
+| Blog features | Internal links: Remove an existing link | `DELETE /blog/internal-links/:post/:target` |
+| Blog features | Community posts tab: Open a post | `GET /community/posts`, `GET /community/posts/:id` |
+| Ad Revenue | Sponsored Listings: Pause / Activate / Delete | `PUT/DELETE /monetization/sponsored-listings/:id` |
+| Plan Subscriptions | Save / Remove now call the canonical route | `PUT/DELETE /monetization/subscriptions/:id` |
+| Content research page | Rename / Delete a topic | `PUT/DELETE /research/topics/:id` |
+| Buyer's B2B marketplace | Open one of my orders | `GET /b2b/orders/:id` |
+
+Shell transport: `core.js` now defines the full `apiGet/apiPost/apiPut/apiPatch/apiDelete` family.
+Before this pass only `apiGet`/`apiFetch` existed, so the folded module controls that called
+`apiPost`/`apiPut`/`apiDelete` threw `ReferenceError` on click.
+
+## Historical file map (pre-split, kept for readers of old commits)
+
 
 | URL | File | Status |
 |---|---|---|

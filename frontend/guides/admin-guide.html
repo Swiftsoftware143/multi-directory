@@ -1289,14 +1289,14 @@ a:hover{text-decoration:underline}
 
 <div class="card" id="console-module-details"><h2>Screen by screen</h2>
 <h3 id="mod-directories">Directories</h3><p>Create city or standalone directories; platform stats.</p>
-<h3 id="mod-businesses">Businesses & Suppliers</h3><p>Listings, claimed businesses, opening hours, deals and B2B suppliers.</p>
+<h3 id="mod-businesses">Businesses & Suppliers</h3><p>Listings, claimed businesses, opening hours, deals and B2B suppliers.</p><p><b>Per-business detail (2026-12-02).</b> Every business row now carries two extra buttons: <b>📢 Ads</b> opens every ad creative that business submitted, with its zone, size and editorial state; <b>🧾 Services</b> opens its bookable service catalogue, where you edit a row (name, price, currency, minutes, active) and press <b>Save</b>, or press <b>Delete</b> to remove it. The <b>B2B requests (RFQs)</b> card lists every request for quote and opens one to show its description, budget, deadline and bid count.</p>
 <h3 id="mod-trust">Trust & Guarantee</h3><p>Guarantee copy, cost guides and per-directory local notices.</p>
 <h3 id="mod-api-keys">Integration Center / API keys</h3><p>Provider keys and per-directory API keys for the MCP door.</p>
-<h3 id="mod-settings">Directory details, domains & networks</h3><p>The canonical identity record, subdomains, networks and directory events.</p>
-<h3 id="mod-plans">Plans, subscriptions & payment gateways</h3><p>Tiers, subscriptions, Stripe/PayPal credentials, clearinghouse and pricing.</p>
+<h3 id="mod-settings">Directory details, domains & networks</h3><p>The canonical identity record, subdomains, networks and directory events.</p><p><b>Event provider feeds (2026-12-02).</b> Under Directory Events, pick a directory, press <b>Load feeds</b>, then re-point a feed (city, state, radius) and press <b>Save</b>, or press <b>Delete</b> to remove it. The sync schedule is unchanged; only the feed definition moves.</p>
+<h3 id="mod-plans">Plans, subscriptions & payment gateways</h3><p>Tiers, subscriptions, Stripe/PayPal credentials, clearinghouse and pricing.</p><p><b>Plan subscriptions (2026-12-02).</b> Each row in Plan Subscriptions has <b>Save</b> and <b>Remove</b>; both calls now go to the canonical <code>/api/v1/monetization/subscriptions/:id</code> route (the older <code>/subscriptions/:id</code> spelling stays live for compatibility).</p>
 <h3 id="mod-email">Email, templates & audience</h3><p>Sending identity, templates, campaigns, subscribers and audience lists.</p>
 <h3 id="mod-analytics">Demand analytics & calls</h3><p>Demand curves, rollups, exports and call logs.</p>
-<h3 id="mod-ads">Ad zones, revenue, bookings & polls</h3><p>The six ad slots per directory, earnings, bookings and polls.</p>
+<h3 id="mod-ads">Ad zones, revenue, bookings & polls</h3><p>The six ad slots per directory, earnings, bookings and polls.</p><p><b>Sponsored listings (2026-12-02).</b> The Sponsored Listings card lists every paid slot. <b>Pause</b> takes a sponsorship down without deleting it, <b>Activate</b> puts it back, and <b>Delete</b> removes the paid slot record once the run is over.</p>
 <h3 id="mod-operator">Operator tools</h3><p>Support sessions, legal pages and site configuration. Also the raw endpoint console.</p>
 <h3 id="mod-webhooks">API access, webhooks & CoreSwift</h3><p>Operator API keys, webhooks, the CoreSwift connection and entity sync.</p>
 <h3 id="mod-seo">SEO, content & articles</h3><p>Sitemaps, search-engine submission, content families and sponsored articles.</p>
@@ -1310,7 +1310,7 @@ a:hover{text-decoration:underline}
 <h3 id="mod-categories">Industries / categories</h3><p>The template_categories taxonomy behind listings and onboarding.</p>
 <h3 id="mod-responses">Onboarding questionnaires & responses</h3><p>Build questionnaires, publish them and read every answer.</p>
 <h3 id="mod-suppliers">Supplier prospecting</h3><p>Internal sourcing: search, save a prospect, convert it to a supplier.</p>
-<h3 id="mod-blog">Blog features</h3><p>Content decay, internal links, AEO scoring, schema, guardrails and business facts.</p>
+<h3 id="mod-blog">Blog features</h3><p>Content decay, internal links, AEO scoring, schema, guardrails, business facts and community posts.</p><p><b>What each row can do (2026-12-02).</b> Business facts rows have <b>Edit</b> (change the text, saved with PUT) and <b>Delete</b>. The Internal Links tab has a <b>Remove an existing link</b> card: pick the post that carries the link and the post it points at, then press <b>Remove link</b>. The new <b>🗣️ Community posts</b> tab lists published community posts and opens one to read the exact record a visitor sees.</p>
 </div>
 <nav class="zh-onward" aria-label="Keep exploring"><h2>Keep exploring</h2><ul><li><a href="/guides/index.html">All guides</a></li><li><a href="/guides/api-keys-setup.html">API keys setup</a></li><li><a href="/guide.html">Platform guide</a></li><li><a href="/guides/merchant-guide.html">Merchant guide</a></li><li><a href="/zaarhub">Browse directories</a></li></ul></nav>
 </body>

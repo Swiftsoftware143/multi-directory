@@ -261,6 +261,13 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
           // cities. Opens the "Cities" panel where an employee can add/remove individual cities.
           var citiesBtn = '<button class="btn btn-ghost btn-sm" type="button" data-cities-open="' +
             esc(r.id) + '" data-cities-name="' + esc(r.name || '') + '">🌆 Cities</button>';
+          // t_3d52de1a — the two per-business detail reads that had a route and no control:
+          // GET /businesses/:id/ads (the ads this business submitted) and GET /services?business_id
+          // (its bookable service catalogue), the latter with an edit/delete per row.
+          var adsBtn = '<button class="btn btn-ghost btn-sm" type="button" data-ads-open="' +
+            esc(r.id) + '" data-ads-name="' + esc(r.name || '') + '">📢 Ads</button>';
+          var svcBtn = '<button class="btn btn-ghost btn-sm" type="button" data-svc-open="' +
+            esc(r.id) + '" data-svc-name="' + esc(r.name || '') + '">🧾 Services</button>';
           html += '<tr><td><b>' + esc(r.name) + '</b></td>' +
             '<td>' + esc(r.city || '') + (r.state ? ', ' + esc(r.state) : '') +
               (r.neighbourhood ? ' · 🏘 ' + esc(r.neighbourhood) : '') + '</td>' +
@@ -269,7 +276,7 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
             '<td>' + esc(owner) + '</td>' +
             '<td>' + rating + '</td>' +
             '<td>' + sync + '</td>' +
-            '<td>' + claimBtns + view + ' ' + toggle + ' ' + invite + ' ' + trustBtns + ' ' + hoursBtn + ' ' + responseBtn + ' ' + nbBtn + ' ' + bookingWidgetBtn + ' ' + incentiveWidgetBtn + ' ' + checkoutBtn + ' ' + pageLinksBtn + ' ' + citiesBtn + '</td></tr>';
+            '<td>' + claimBtns + view + ' ' + toggle + ' ' + invite + ' ' + trustBtns + ' ' + hoursBtn + ' ' + responseBtn + ' ' + nbBtn + ' ' + bookingWidgetBtn + ' ' + incentiveWidgetBtn + ' ' + checkoutBtn + ' ' + pageLinksBtn + ' ' + citiesBtn + ' ' + adsBtn + ' ' + svcBtn + '</td></tr>';
         });
         html += '</tbody></table>';
         el.innerHTML = html;
@@ -618,11 +625,153 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
       if (pl) { downloadPageLinks(pl.getAttribute('data-page-links'), pl.getAttribute('data-page-links-name')); return; }
       var ct = ev.target.closest('[data-cities-open]');
       if (ct) { openCities(ct.getAttribute('data-cities-open'), ct.getAttribute('data-cities-name')); return; }
+      var ao = ev.target.closest('[data-ads-open]');
+      if (ao) { openBizAds(ao.getAttribute('data-ads-open'), ao.getAttribute('data-ads-name')); return; }
+      var so = ev.target.closest('[data-svc-open]');
+      if (so) { openBizServices(so.getAttribute('data-svc-open'), so.getAttribute('data-svc-name')); return; }
+      if (ev.target.closest('[data-bz-panel-close]')) { closeBizPanel(); return; }
+      var se = ev.target.closest('[data-svc-save]');
+      if (se) { saveBizService(se.getAttribute('data-svc-save')); return; }
+      var sd = ev.target.closest('[data-svc-del]');
+      if (sd) { deleteBizService(sd.getAttribute('data-svc-del')); return; }
       var ca = ev.target.closest('[data-claim-approve]');
       if (ca) { decideClaim(ca.getAttribute('data-claim-approve'), 'approve', ca.getAttribute('data-claim-biz')); return; }
       var cr = ev.target.closest('[data-claim-reject]');
       if (cr) { decideClaim(cr.getAttribute('data-claim-reject'), 'reject', cr.getAttribute('data-claim-biz')); return; }
     });
+
+    // ── t_3d52de1a: per-business detail panels ─────────────────────────────
+    // Two reads that existed with no operator control: GET /businesses/:id/ads (the ads a
+    // business submitted) and GET /services?business_id (its bookable service catalogue),
+    // the latter with edit (PUT /services/:id) and delete (DELETE /services/:id) per row.
+    function bizPanelBox() {
+      var p = document.getElementById('bz-sub-panel');
+      if (!p) {
+        p = document.createElement('div');
+        p.id = 'bz-sub-panel';
+        p.className = 'feature-card';
+        p.style.margin = '10px 0';
+        var anchor = document.getElementById('bz-rows');
+        if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(p, anchor);
+        else {
+          var sec = document.getElementById('businesses-section');
+          if (sec) sec.appendChild(p);
+        }
+      }
+      p.style.display = '';
+      return p;
+    }
+    function closeBizPanel() {
+      var p = document.getElementById('bz-sub-panel');
+      if (p) { p.innerHTML = ''; p.style.display = 'none'; }
+    }
+    function openBizAds(id, name) {
+      var p = bizPanelBox();
+      p.innerHTML = '<h4 style="margin:0 0 6px">📢 Ads — ' + esc(name || '') +
+        ' <button class="btn btn-ghost btn-sm" type="button" data-bz-panel-close>Close</button></h4>' +
+        '<p class="feature-subtitle">Loading…</p>';
+      apiGet('/businesses/' + encodeURIComponent(id) + '/ads').then(function (d) {
+        var ads = Array.isArray(d) ? d : ((d && d.ads) || []);
+        var h = '<h4 style="margin:0 0 6px">📢 Ads — ' + esc(name || '') +
+          ' <button class="btn btn-ghost btn-sm" type="button" data-bz-panel-close>Close</button></h4>';
+        if (!ads.length) {
+          h += '<p class="feature-subtitle">This business has no ad creatives on file.</p>';
+        } else {
+          h += '<p class="feature-subtitle">Every creative this business submitted, with its editorial state and the zone it runs in.</p>' +
+            '<table class="pk-table" style="width:100%;border-collapse:collapse;font-size:.8rem"><thead><tr>' +
+            '<th>Creative</th><th>Zone</th><th>Size</th><th>State</th><th>Submitted</th><th>Link</th></tr></thead><tbody>';
+          ads.forEach(function (a) {
+            var state = (a.status || '') + (a.is_active ? ' · active' : ' · inactive');
+            h += '<tr><td><b>' + esc(a.name || '') + '</b>' +
+              (a.rejection_reason ? '<div style="opacity:.7">' + esc(a.rejection_reason) + '</div>' : '') + '</td>' +
+              '<td>' + esc(a.zone_name || a.zone_key || '—') + '</td>' +
+              '<td>' + (a.width || '') + '×' + (a.height || '') + '</td>' +
+              '<td>' + esc(state) + '</td>' +
+              '<td>' + esc(String(a.created_at || '').slice(0, 10)) + '</td>' +
+              '<td>' + (a.target_url ? '<a href="' + esc(a.target_url) + '" target="_blank" rel="noopener">open</a>' : '—') + '</td></tr>';
+          });
+          h += '</tbody></table>';
+        }
+        p.innerHTML = h;
+      }).catch(function (e) {
+        p.innerHTML = '<h4>📢 Ads — ' + esc(name || '') +
+          ' <button class="btn btn-ghost btn-sm" type="button" data-bz-panel-close>Close</button></h4>' +
+          '<p class="feature-subtitle">Could not load ads: ' + esc(e.message) + '</p>';
+      });
+    }
+    function loadBizServices(id, name) {
+      var p = bizPanelBox();
+      p.innerHTML = '<h4 style="margin:0 0 6px">🧾 Services — ' + esc(name || '') +
+        ' <button class="btn btn-ghost btn-sm" type="button" data-bz-panel-close>Close</button></h4>' +
+        '<p class="feature-subtitle">Loading…</p>';
+      apiGet('/services?business_id=' + encodeURIComponent(id) + '&active_only=false').then(function (list) {
+        var rows = Array.isArray(list) ? list : ((list && list.data) || []);
+        var h = '<h4 style="margin:0 0 6px">🧾 Services — ' + esc(name || '') +
+          ' <button class="btn btn-ghost btn-sm" type="button" data-bz-panel-close>Close</button></h4>';
+        if (!rows.length) {
+          h += '<p class="feature-subtitle">This business lists no bookable services yet. A service is what a visitor picks on its booking calendar.</p>';
+        } else {
+          h += '<p class="feature-subtitle">The bookable catalogue: edit a row and press Save, or delete one. Changes take effect on the public listing immediately.</p>' +
+            '<table class="pk-table" style="width:100%;border-collapse:collapse;font-size:.8rem"><thead><tr>' +
+            '<th>Name</th><th>Price</th><th>Currency</th><th>Minutes</th><th>Active</th><th></th></tr></thead><tbody>';
+          rows.forEach(function (s) {
+            h += '<tr data-svc-row="' + esc(s.id) + '">' +
+              '<td><input class="pk-input" data-svc-field="name" value="' + esc(s.name || '') + '" style="min-width:160px"></td>' +
+              '<td><input class="pk-input" data-svc-field="price" value="' + esc(s.price == null ? '' : String(s.price)) + '" style="width:90px" placeholder="0.00"></td>' +
+              '<td><input class="pk-input" data-svc-field="currency" value="' + esc(s.currency || 'USD') + '" style="width:70px"></td>' +
+              '<td><input class="pk-input" data-svc-field="duration_minutes" type="number" min="0" value="' + esc(s.durationMinutes == null ? '' : String(s.durationMinutes)) + '" style="width:80px"></td>' +
+              '<td style="text-align:center"><input type="checkbox" data-svc-field="is_active"' + (s.isActive ? ' checked' : '') + '></td>' +
+              '<td><button class="btn btn-accent btn-sm" type="button" data-svc-save="' + esc(s.id) + '">Save</button> ' +
+              '<button class="btn btn-ghost btn-sm" type="button" data-svc-del="' + esc(s.id) + '">Delete</button></td></tr>';
+          });
+          h += '</tbody></table>';
+        }
+        h += '<div class="feature-status" id="bz-svc-status"></div>';
+        p.innerHTML = h;
+      }).catch(function (e) {
+        p.innerHTML = '<h4>🧾 Services — ' + esc(name || '') +
+          ' <button class="btn btn-ghost btn-sm" type="button" data-bz-panel-close>Close</button></h4>' +
+          '<p class="feature-subtitle">Could not load services: ' + esc(e.message) + '</p>';
+      });
+    }
+    var bizSvcTarget = { id: null, name: '' };
+    function openBizServices(id, name) {
+      bizSvcTarget = { id: id, name: name || '' };
+      loadBizServices(id, name);
+    }
+    function svcStatus(msg, ok) {
+      var s = document.getElementById('bz-svc-status');
+      if (!s) return;
+      s.textContent = msg || '';
+      s.style.color = ok ? 'var(--ok,#3ddc97)' : 'var(--warn,#ffb454)';
+    }
+    function saveBizService(id) {
+      var row = document.querySelector('[data-svc-row="' + id + '"]');
+      if (!row) return;
+      var val = function (k) { var el = row.querySelector('[data-svc-field="' + k + '"]'); return el ? el.value : ''; };
+      var priceRaw = String(val('price')).trim();
+      var durRaw = String(val('duration_minutes')).trim();
+      var body = {
+        name: val('name'),
+        price: priceRaw === '' ? null : Number(priceRaw),
+        currency: val('currency') || 'USD',
+        duration_minutes: durRaw === '' ? null : parseInt(durRaw, 10),
+        is_active: !!row.querySelector('[data-svc-field="is_active"]').checked
+      };
+      svcStatus('Saving…', true);
+      apiPut('/services/' + encodeURIComponent(id), body).then(function () {
+        svcStatus('Saved', true);
+        showToast('Service saved');
+      }).catch(function (e) { svcStatus('Save failed: ' + e.message, false); });
+    }
+    function deleteBizService(id) {
+      if (!confirm('Delete this service? Programmatic pages and bookings already made are not removed.')) return;
+      svcStatus('Deleting…', true);
+      apiDelete('/services/' + encodeURIComponent(id)).then(function () {
+        showToast('Service deleted');
+        if (bizSvcTarget.id) loadBizServices(bizSvcTarget.id, bizSvcTarget.name);
+      }).catch(function (e) { svcStatus('Delete failed: ' + e.message, false); });
+    }
 
     // Work-queue line 86/90 (admin-side export): download a business's page-links spreadsheet from
     // the admin console. Reuses the owner-scoped endpoint, which also authorizes super_admin (any
@@ -769,7 +918,7 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
       var q = document.getElementById('sb-q').value.trim(); if (q) p.q = q;
       p.per_page = 100;
       setLine('sb-status-line', 'Loading…', true);
-      get('/admin/b2b/suppliers' + qs(p)).then(function (d) {
+      apiGet('/admin/b2b/suppliers' + qs(p)).then(function (d) {
         var c = d.counts || {};
         var badge = document.getElementById('sb-badge');
         if (badge) { badge.textContent = (c.all || 0) + ' suppliers'; badge.className = 'pk-badge ' + ((c.all || 0) ? 'pk-set' : 'pk-missing'); }
@@ -806,7 +955,7 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
       box.classList.remove('hidden');
       box.innerHTML = '<p class="feature-subtitle">Loading supplier…</p>';
       var p = scopeParams();
-      get('/admin/b2b/suppliers/' + encodeURIComponent(id) + qs(p)).then(function (d) {
+      apiGet('/admin/b2b/suppliers/' + encodeURIComponent(id) + qs(p)).then(function (d) {
         var s = d.supplier || {};
         var prods = d.products || [];
         var orders = d.orders || [];
@@ -845,7 +994,7 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
           var want = !s.is_active;
           setLine('sb-detail-status', want ? 'Reinstating…' : 'Suspending…', true);
           var body = scopeParams(); body.is_active = want;
-          post('/admin/b2b/suppliers/' + encodeURIComponent(id) + '/status', body)
+          apiPost('/admin/b2b/suppliers/' + encodeURIComponent(id) + '/status', body)
             .then(function () { setLine('sb-detail-status', want ? 'Reinstated' : 'Suspended', true); loadSuppliers(); openSupplier(id); })
             .catch(function (e) { setLine('sb-detail-status', 'Failed: ' + e.message, false); });
         });
@@ -855,7 +1004,7 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
             var on = b.getAttribute('data-on') === '1';
             setLine('sb-detail-status', on ? 'Approving…' : 'Removing…', true);
             var body = scopeParams(); body.is_active = on;
-            post('/admin/b2b/products/' + encodeURIComponent(pid) + '/status', body)
+            apiPost('/admin/b2b/products/' + encodeURIComponent(pid) + '/status', body)
               .then(function () { setLine('sb-detail-status', on ? 'Product approved' : 'Product removed', true); openSupplier(id); })
               .catch(function (e) { setLine('sb-detail-status', 'Failed: ' + e.message, false); });
           });
@@ -871,7 +1020,7 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
       var st = document.getElementById('sl-filter').value; if (st && st !== 'all') p.status = st;
       p.per_page = 100;
       setLine('sl-status', 'Loading…', true);
-      get('/admin/b2b/leads' + qs(p)).then(function (d) {
+      apiGet('/admin/b2b/leads' + qs(p)).then(function (d) {
         var rows = d.rows || [];
         var html = '<table class="pk-table" style="width:100%;border-collapse:collapse;font-size:.8rem">' +
           '<thead><tr><th>Title</th><th>Category</th><th>Location</th><th>Value</th><th>Posted by</th><th>Status</th><th>Claimed by</th><th>Date</th></tr></thead><tbody>';
@@ -885,8 +1034,87 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
       }).catch(function (e) { setLine('sl-status', 'Failed: ' + e.message, false); });
     }
 
+    // t_3d52de1a — B2B requests (RFQs). The list read existed with no operator screen at all,
+    // and GET /b2b/rfqs/:id (a public read) had no caller anywhere. One card: list, then open a
+    // row to read the full request and its bid count.
+    function initRfqCard() {
+      var sec = document.getElementById('b2b-admin-section');
+      if (!sec || document.getElementById('rfq-admin-section')) return;
+      var card = document.createElement('div');
+      card.className = 'feature-card';
+      card.id = 'rfq-admin-section';
+      card.innerHTML =
+        '<h3>📨 B2B requests (RFQs)</h3>' +
+        '<p class="feature-subtitle">Every open request for quote a business has posted. Open a row to read the full request, its budget, deadline and bid count — the same record a supplier sees.</p>' +
+        '<div class="pk-controls" style="margin-bottom:10px">' +
+        '<button class="btn btn-ghost btn-sm" type="button" id="rfq-load">↻ Refresh</button>' +
+        '<span class="feature-status" id="rfq-line"></span></div>' +
+        '<div id="rfq-rows"></div><div id="rfq-detail" class="hidden" style="margin-top:10px"></div>';
+      sec.parentNode.insertBefore(card, sec.nextSibling);
+      var b = document.getElementById('rfq-load');
+      if (b) b.addEventListener('click', loadRfqs);
+      loadRfqs();
+    }
+
+    function loadRfqs() {
+      var el = document.getElementById('rfq-rows');
+      if (!el) return;
+      setLine('rfq-line', 'Loading…', true);
+      apiGet('/b2b/rfqs?per_page=50').then(function (d) {
+        var rows = (d && d.rfqs) || [];
+        var html = '<table class="pk-table" style="width:100%;border-collapse:collapse;font-size:.82rem">' +
+          '<thead><tr><th>Request</th><th>Category</th><th>Budget</th><th>Deadline</th><th>Bids</th><th>Status</th><th></th></tr></thead><tbody>';
+        if (!rows.length) html += '<tr><td colspan="7" style="opacity:.6">No requests posted yet.</td></tr>';
+        rows.forEach(function (r) {
+          var budget = (r.budget_min != null || r.budget_max != null)
+            ? (money(r.budget_min) + ' – ' + money(r.budget_max)) : '—';
+          html += '<tr><td><b>' + esc(r.title) + '</b></td>' +
+            '<td>' + esc(r.category || '') + '</td>' +
+            '<td>' + budget + '</td>' +
+            '<td>' + esc(String(r.deadline || '').slice(0, 10)) + '</td>' +
+            '<td>' + (r.bid_count || 0) + '</td>' +
+            '<td>' + esc(r.status || '') + '</td>' +
+            '<td><button class="btn btn-ghost btn-sm" type="button" data-rfq="' + esc(r.id) + '">Open</button></td></tr>';
+        });
+        html += '</tbody></table>';
+        el.innerHTML = html;
+        Array.prototype.forEach.call(el.querySelectorAll('[data-rfq]'), function (b) {
+          b.addEventListener('click', function () { openRfq(b.getAttribute('data-rfq')); });
+        });
+        setLine('rfq-line', rows.length + ' request' + (rows.length === 1 ? '' : 's'), true);
+      }).catch(function (e) { setLine('rfq-line', 'Failed: ' + e.message, false); });
+    }
+
+    function openRfq(id) {
+      var box = document.getElementById('rfq-detail');
+      if (!box) return;
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="feature-subtitle">Loading request…</p>';
+      apiGet('/b2b/rfqs/' + encodeURIComponent(id)).then(function (d) {
+        var r = (d && d.rfq) || {};
+        box.innerHTML = '<div class="feature-card">' +
+          '<h4 style="margin:0 0 6px">' + esc(r.title || '') +
+          ' <span class="badge">' + esc(r.status || '') + '</span>' +
+          ' <span class="badge">' + esc(r.urgency || 'standard') + '</span>' +
+          ' <button class="btn btn-ghost btn-sm" type="button" id="rfq-close">Close</button></h4>' +
+          '<p class="feature-subtitle" style="margin:0 0 8px">' +
+          'Category: ' + esc(r.category || '—') + ' · Qty: ' + esc(String(r.quantity == null ? '—' : r.quantity)) +
+          ' · Budget: ' + money(r.budget_min) + ' – ' + money(r.budget_max) +
+          ' · Deadline: ' + esc(String(r.deadline || '—').slice(0, 10)) +
+          ' · Bids: ' + (r.bid_count || 0) + '</p>' +
+          '<p style="white-space:pre-wrap;font-size:.85rem">' + esc(r.description || '') + '</p>' +
+          (r.delivery_location ? '<p class="feature-subtitle">Delivery: ' + esc(r.delivery_location) + '</p>' : '') +
+          '</div>';
+        var c = document.getElementById('rfq-close');
+        if (c) c.addEventListener('click', function () { box.classList.add('hidden'); box.innerHTML = ''; });
+      }).catch(function (e) {
+        box.innerHTML = '<p class="feature-subtitle">Could not load request: ' + esc(e.message) + '</p>';
+      });
+    }
+
     function init() {
       if (!document.getElementById('b2b-admin-section')) return;
+      initRfqCard();
       var load = document.getElementById('sb-load');
       if (load) load.addEventListener('click', loadSuppliers);
       var sl = document.getElementById('sl-load');

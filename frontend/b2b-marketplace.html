@@ -936,7 +936,7 @@ async function showMyOrders(){
       return;
     }
     var html = '<table class="orders-table"><thead><tr>';
-    ['Order #','Product','Supplier','Qty','Total','Status','Date'].forEach(function(h){
+    ['Order #','Product','Supplier','Qty','Total','Status','Date',''].forEach(function(h){
       html += '<th>'+h+'</th>';
     });
     html += '</tr></thead><tbody>';
@@ -953,6 +953,9 @@ async function showMyOrders(){
       html += '<td style="font-weight:600">'+price+'</td>';
       html += '<td><span class="status-badge '+sc+'">'+esc(o.status)+'</span></td>';
       html += '<td style="font-size:.8rem;color:var(--text-secondary)">'+date+'</td>';
+      // t_3d52de1a — GET /b2b/orders/:id had no caller: the buyer saw a summary row and nothing
+      // that opens the order. This is the buyer's own order detail (server checks buyer/supplier).
+      html += '<td><button class="btn btn-ghost btn-sm" type="button" onclick="openBuyerOrder(\''+esc(o.id)+'\')">Open</button></td>';
       html += '</tr>';
     });
     html += '</tbody></table>';
@@ -965,6 +968,39 @@ async function showMyOrders(){
 
 function closeMyOrders(){
   document.getElementById('myOrdersOverlay').classList.remove('show');
+}
+
+// t_3d52de1a — the buyer's own order detail (GET /b2b/orders/:id). The overlay swaps to one
+// order with its dates, notes and delivery area, and a Back link to the list.
+async function openBuyerOrder(id){
+  var body = document.getElementById('myOrdersBody');
+  body.innerHTML = '<div class="loading"><div class="spinner"></div><p>Loading order...</p></div>';
+  try {
+    var o = await fetch('/api/v1/b2b/orders/'+id,{headers:{'Authorization':'Bearer '+authToken}})
+      .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.message||('HTTP '+r.status)); return d; }); });
+    var money = function(v){ return v==null||v==='' ? '—' : '$'+parseFloat(v).toFixed(2); };
+    var row = function(k,v){ return '<tr><td style="color:var(--text-secondary)">'+esc(k)+'</td><td>'+v+'</td></tr>'; };
+    body.innerHTML = '<div class="card"><h3 style="margin-bottom:10px">Order #'+esc(String(o.id||'').substring(0,8))+'</h3>'+
+      '<table class="orders-table"><tbody>'+
+      row('Product', esc(o.product_name||'—'))+
+      row('Supplier', esc(o.supplier_name||'—'))+
+      row('Buyer', esc(o.buyer_name||'—'))+
+      row('Quantity', esc(String(o.quantity==null?'—':o.quantity)))+
+      row('Unit price', money(o.unit_price))+
+      row('Total', money(o.total_amount))+
+      row('Status', esc(o.status||'—'))+
+      row('Delivery area', esc(o.delivery_area||'—'))+
+      row('Buyer notes', esc(o.buyer_notes||'—'))+
+      row('Placed', esc(String(o.created_at||'—').slice(0,19).replace('T',' ')))+
+      row('Confirmed', esc(String(o.confirmed_at||'—').slice(0,19).replace('T',' ')))+
+      row('Shipped', esc(String(o.shipped_at||'—').slice(0,19).replace('T',' ')))+
+      row('Delivered', esc(String(o.delivered_at||'—').slice(0,19).replace('T',' ')))+
+      '</tbody></table>'+
+      '<div style="margin-top:14px"><button class="btn btn-ghost btn-sm" type="button" onclick="showMyOrders()">← Back to my orders</button></div></div>';
+  } catch(e){
+    body.innerHTML = '<div class="empty-state"><div class="icon">⚠️</div><h3>Could not open this order</h3><p>'+esc(e.message)+'</p>'+
+      '<button class="btn btn-ghost btn-sm" type="button" onclick="showMyOrders()">← Back to my orders</button></div>';
+  }
 }
 
 // ─── My Messages Overlay ───

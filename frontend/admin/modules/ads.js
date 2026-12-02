@@ -519,3 +519,82 @@ window.__plClose = function (id) {
       }).catch(function (e) { plStatus('Close failed: ' + e.message, false); });
     };
 });
+
+/* ── t_3d52de1a: Sponsored listings (monetization) ───────────────────────────
+   GET/PUT/DELETE /monetization/sponsored-listings/:id had no operator control: a
+   sponsorship could only be paused, re-dated or removed with curl. This card lists
+   every sponsored slot and gives each row an activate/pause and a remove action. */
+(function () {
+  function slEsc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function slStatus(msg, ok) {
+    var s = document.getElementById('spl-status');
+    if (!s) return;
+    s.textContent = msg || '';
+    s.style.color = ok ? 'var(--ok,#3ddc97)' : 'var(--warn,#ffb454)';
+  }
+  function slMoney(v) {
+    if (v == null || v === '') return '—';
+    var n = Number(v);
+    return isNaN(n) ? slEsc(v) : '$' + n.toFixed(2);
+  }
+  function loadSponsored() {
+    var el = document.getElementById('spl-rows');
+    if (!el) return;
+    slStatus('Loading…', true);
+    apiGet('/monetization/sponsored-listings').then(function (rows) {
+      var list = Array.isArray(rows) ? rows : ((rows && rows.data) || []);
+      var h = '<table class="pk-table" style="width:100%;border-collapse:collapse;font-size:.8rem"><thead><tr>' +
+        '<th>Slot</th><th>Business</th><th>Directory</th><th>Runs</th><th>Paid</th><th>State</th><th></th></tr></thead><tbody>';
+      if (!list.length) h += '<tr><td colspan="7" style="opacity:.6">No sponsored listings yet.</td></tr>';
+      list.forEach(function (s) {
+        h += '<tr><td>' + slEsc(s.slot_position == null ? '—' : s.slot_position) + '</td>' +
+          '<td class="mono" style="font-size:.72rem">' + slEsc(s.business_id) + '</td>' +
+          '<td class="mono" style="font-size:.72rem">' + slEsc(s.directory_id) + '</td>' +
+          '<td>' + slEsc(s.start_date || '—') + ' → ' + slEsc(s.end_date || '—') + '</td>' +
+          '<td>' + slMoney(s.price_paid) + ' ' + slEsc(s.currency || '') + '</td>' +
+          '<td>' + (s.is_active ? '<span class="badge badge-active">active</span>' : '<span class="badge badge-inactive">paused</span>') + '</td>' +
+          '<td><button class="btn btn-ghost btn-sm" type="button" onclick="window.__slToggle(\'' + slEsc(s.id) + '\',' + (s.is_active ? 'false' : 'true') + ')">' +
+          (s.is_active ? 'Pause' : 'Activate') + '</button> ' +
+          '<button class="btn btn-ghost btn-sm" type="button" onclick="window.__slDelete(\'' + slEsc(s.id) + '\')">Delete</button></td></tr>';
+      });
+      h += '</tbody></table>';
+      el.innerHTML = h;
+      slStatus(list.length + ' sponsored listing' + (list.length === 1 ? '' : 's'), true);
+    }).catch(function (e) { slStatus('Could not load: ' + e.message, false); });
+  }
+  window.__slLoad = loadSponsored;
+  window.__slToggle = function (id, active) {
+    slStatus('Saving…', true);
+    apiPut('/monetization/sponsored-listings/' + id, { is_active: !!active }).then(function () {
+      showToast(active ? 'Sponsored listing activated' : 'Sponsored listing paused');
+      loadSponsored();
+    }).catch(function (e) { slStatus('Failed: ' + e.message, false); });
+  };
+  window.__slDelete = function (id) {
+    if (!confirm('Remove this sponsored listing? The business keeps its listing; the paid slot record is deleted.')) return;
+    apiDelete('/monetization/sponsored-listings/' + id).then(function () {
+      showToast('Sponsored listing removed');
+      loadSponsored();
+    }).catch(function (e) { slStatus('Failed: ' + e.message, false); });
+  };
+  function init() {
+    var anchor = document.getElementById('ad-bookings-section');
+    if (!anchor || document.getElementById('sponsored-listings-section')) return;
+    var card = document.createElement('div');
+    card.className = 'feature-card';
+    card.id = 'sponsored-listings-section';
+    card.innerHTML = '<h3>🏆 Sponsored Listings</h3>' +
+      '<p class="feature-subtitle">Every paid placement sold into a directory slot. Pause a sponsorship without deleting it, or remove it once the run is over. Changes are live on the public page immediately.</p>' +
+      '<div class="pk-controls" style="margin-bottom:10px">' +
+      '<button class="btn btn-ghost btn-sm" type="button" onclick="window.__slLoad()">↻ Refresh</button>' +
+      '<span class="feature-status" id="spl-status"></span></div><div id="spl-rows"></div>';
+    anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    loadSponsored();
+  }
+  document.addEventListener('DOMContentLoaded', init);
+  if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(init, 400);
+})();

@@ -232,6 +232,10 @@ async function api(method, path, body) {
   return res.json();
 }
 
+// Same transport, named so every write control on this page is a visible call site (the
+// split-console census reads apiGet/apiPost/apiPut/apiDelete/apiFetch arguments directly).
+async function apiFetch(method, path, body) { return api(method, path, body); }
+
 function toast(msg, type) {
   const t = document.createElement('div'); t.className = 'toast '+type; t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
@@ -252,6 +256,10 @@ async function loadTopics() {
       return `<div class="topic-item${active}" onclick="selectTopic('${t.id}')">
         <div style="font-weight:600">${esc(t.name)}</div>
         <div class="meta">${t.question_count||0} questions · ${t.last_researched ? new Date(t.last_researched).toLocaleDateString() : 'Never researched'}</div>
+        <div style="margin-top:6px;display:flex;gap:6px">
+          <button class="btn-sm" style="background:var(--bg-input);color:#eef4f8" onclick="event.stopPropagation();renameTopic('${t.id}','${encodeURIComponent(t.name||'').replace(/'/g, "\\'")}')">Rename</button>
+          <button class="btn-sm" style="background:var(--bg-input);color:#eef4f8" onclick="event.stopPropagation();deleteTopic('${t.id}')">Delete</button>
+        </div>
       </div>`;
     }).join('');
   } catch(e) { toast(e.message, 'error'); }
@@ -266,6 +274,32 @@ async function createTopic() {
     toast('Topic created', 'success');
     loadTopics();
     selectTopic(topic.id);
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// t_3d52de1a — PUT/DELETE /research/topics/:id had no caller anywhere: a topic could only be
+// renamed or removed with curl. Both controls sit on the topic row itself.
+async function renameTopic(id, encName) {
+  const current = decodeURIComponent(encName || '');
+  const name = prompt('Rename this topic:', current);
+  if (name === null) return;
+  const trimmed = name.trim();
+  if (!trimmed) return toast('A topic needs a name', 'error');
+  try {
+    await apiFetch('PUT', '/research/topics/' + id, { name: trimmed, search_phrase: trimmed });
+    toast('Topic renamed', 'success');
+    loadTopics();
+    if (activeTopic && activeTopic.id === id) { activeTopic.name = trimmed; document.getElementById('selected-topic-label').textContent = `Researching: ${trimmed}`; }
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+async function deleteTopic(id) {
+  if (!confirm('Delete this research topic and its questions? Articles already drafted are not removed.')) return;
+  try {
+    await apiFetch('DELETE', '/research/topics/' + id);
+    if (activeTopic && activeTopic.id === id) activeTopic = null;
+    toast('Topic deleted', 'success');
+    loadTopics();
   } catch(e) { toast(e.message, 'error'); }
 }
 

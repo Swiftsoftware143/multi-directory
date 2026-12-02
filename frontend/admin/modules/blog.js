@@ -50,6 +50,8 @@ function switchTab(name) {
     loadFacts();
   } else if (name === 'search') {
     loadSearchStatus();
+  } else if (name === 'community') {
+    loadCommunity();
   }
 }
 
@@ -61,7 +63,7 @@ async function loadSearchDirs() {
   const sel = document.getElementById('s-dir');
   if (sel.options.length) return;
   try {
-    const data = await api('GET', '/directories');
+    const data = await apiFetch('GET', '/directories');
     const list = Array.isArray(data) ? data : (data.directories || data.items || []);
     sel.innerHTML = list.map(d => `<option value="${d.id}">${d.name || d.slug}</option>`).join('');
   } catch (e) {}
@@ -72,7 +74,7 @@ async function loadSearchStatus() {
   const id = document.getElementById('s-dir').value;
   if (!id) return;
   try {
-    const st = await api('GET', `/admin/directories/${id}/search-insights`);
+    const st = await apiFetch('GET', `/admin/directories/${id}/search-insights`);
     document.getElementById('s-status').textContent = st.connected
       ? `connected to ${st.site_url} · ${st.query_rows} query rows · last sync ${st.last_sync_at || 'never'}`
       : 'not connected';
@@ -94,7 +96,7 @@ async function connectSearch() {
     return;
   }
   try {
-    const r = await api('POST', `/admin/directories/${id}/search-insights/connect`, body);
+    const r = await apiFetch('POST', `/admin/directories/${id}/search-insights/connect`, body);
     document.getElementById('s-status').textContent = 'connected — property access: ' + (r.property_access && r.property_access.ok ? 'yes' : JSON.stringify(r.property_access));
     document.getElementById('s-secret').value = '';
     document.getElementById('s-refresh').value = '';
@@ -107,7 +109,7 @@ async function syncSearch() {
   if (!id) return;
   document.getElementById('s-status').textContent = 'syncing…';
   try {
-    const r = await api('POST', `/admin/directories/${id}/search-insights/sync?days=28`);
+    const r = await apiFetch('POST', `/admin/directories/${id}/search-insights/sync?days=28`);
     document.getElementById('s-status').textContent = `synced: ${r.gsc_rows} query rows, ${r.ga4_rows} GA4 rows, ${r.opportunities_queued} queued, ${r.posts_flagged_for_refresh} flagged` + (r.errors && r.errors.length ? ' — ' + r.errors.join(' | ') : '');
     loadSearchSummary();
   } catch (e) { document.getElementById('s-status').textContent = e.message; }
@@ -117,7 +119,7 @@ async function loadSearchSummary() {
   const id = document.getElementById('s-dir').value;
   if (!id) return;
   try {
-    const s = await api('GET', `/admin/directories/${id}/search-insights/summary`);
+    const s = await apiFetch('GET', `/admin/directories/${id}/search-insights/summary`);
     const q = (s.top_queries || []).slice(0, 8).map(x => `<li>${x.query} — ${x.clicks} clicks, pos ${Number(x.position).toFixed(1)}</li>`).join('');
     const o = (s.opportunities || []).slice(0, 8).map(x => `<li>${x.query} — pos ${Number(x.position).toFixed(1)}, ${x.impressions} impressions</li>`).join('');
     const t = (s.top_pages_by_sessions || []).slice(0, 8).map(x => `<li>${x.page} — ${x.sessions} sessions</li>`).join('');
@@ -133,7 +135,7 @@ async function loadFactDirs() {
   const sel = document.getElementById('f-dir');
   if (sel.options.length) return;
   try {
-    const data = await api('GET', '/directories');
+    const data = await apiFetch('GET', '/directories');
     const list = Array.isArray(data) ? data : (data.directories || data.items || []);
     sel.innerHTML = list.map(d => `<option value="${d.id}">${d.name || d.slug}</option>`).join('');
   } catch (e) {}
@@ -145,14 +147,15 @@ async function loadFacts() {
   if (!id) return;
   const body = document.getElementById('f-list');
   try {
-    const r = await api('GET', `/admin/directories/${id}/business-facts`);
+    const r = await apiFetch('GET', `/admin/directories/${id}/business-facts`);
     if (!r.items || !r.items.length) {
       body.innerHTML = '<tr><td colspan="3" style="color:var(--text-secondary)">None yet.</td></tr>';
       return;
     }
     body.innerHTML = r.items.map(f => `<tr>
       <td>${f.kind}</td><td>${(f.content || '').slice(0, 110)}</td>
-      <td><button class="btn-secondary" onclick="deleteFact('${f.id}')">Delete</button></td></tr>`).join('');
+      <td><button class="btn-secondary" onclick="editFact('${f.id}','${encodeURIComponent(f.kind || '').replace(/'/g, "\\'")}','${encodeURIComponent(f.content || '').replace(/'/g, "\\'")}')">Edit</button>
+      <button class="btn-secondary" onclick="deleteFact('${f.id}')">Delete</button></td></tr>`).join('');
   } catch (e) { body.innerHTML = `<tr><td colspan="3">${e.message}</td></tr>`; }
 }
 
@@ -161,7 +164,7 @@ async function addFact() {
   const content = document.getElementById('f-content').value.trim();
   if (!id || content.length < 8) { document.getElementById('f-status').textContent = 'Write the fact first.'; return; }
   try {
-    await api('POST', `/admin/directories/${id}/business-facts`, {
+    await apiFetch('POST', `/admin/directories/${id}/business-facts`, {
       kind: document.getElementById('f-kind').value,
       content,
       source: document.getElementById('f-source').value.trim() || null,
@@ -174,7 +177,7 @@ async function addFact() {
 }
 
 async function deleteFact(fid) {
-  try { await api('DELETE', `/admin/business-facts/${fid}`); loadFacts(); }
+  try { await apiFetch('DELETE', `/admin/business-facts/${fid}`); loadFacts(); }
   catch (e) { toast(e.message, 'error'); }
 }
 
@@ -183,7 +186,7 @@ async function loadDirs() {
   const sel = document.getElementById('g-dir');
   if (sel.options.length) return;
   try {
-    const data = await api('GET', '/directories');
+    const data = await apiFetch('GET', '/directories');
     const list = Array.isArray(data) ? data : (data.directories || data.items || []);
     sel.innerHTML = list.map(d => `<option value="${d.id}">${d.name || d.slug}</option>`).join('');
   } catch (e) { /* the panel opens without a directory list */ }
@@ -194,7 +197,7 @@ async function loadGuardrails() {
   const id = document.getElementById('g-dir').value;
   if (!id) return;
   try {
-    const s = await api('GET', `/admin/directories/${id}/blog-guardrails`);
+    const s = await apiFetch('GET', `/admin/directories/${id}/blog-guardrails`);
     document.getElementById('g-mode').value = s.publish_mode;
     document.getElementById('g-cap').value = s.auto_publish_daily_cap;
     document.getElementById('g-min').value = s.min_quality_score;
@@ -213,7 +216,7 @@ async function saveGuardrails() {
   const id = document.getElementById('g-dir').value;
   if (!id) return;
   try {
-    await api('PUT', `/admin/directories/${id}/blog-guardrails`, {
+    await apiFetch('PUT', `/admin/directories/${id}/blog-guardrails`, {
       publish_mode: document.getElementById('g-mode').value,
       auto_publish_daily_cap: Number(document.getElementById('g-cap').value),
       min_quality_score: Number(document.getElementById('g-min').value),
@@ -235,7 +238,7 @@ async function loadQueue() {
   if (!id) return;
   const body = document.getElementById('g-queue');
   try {
-    const q = await api('GET', `/admin/blog/review-queue?directory_id=${id}`);
+    const q = await apiFetch('GET', `/admin/blog/review-queue?directory_id=${id}`);
     if (!q.items || !q.items.length) {
       body.innerHTML = '<tr><td colspan="4" style="color:var(--text-secondary)">Nothing held.</td></tr>';
       return;
@@ -252,7 +255,7 @@ async function loadQueue() {
 
 async function reviewPost(id, decision) {
   try {
-    await api('POST', `/blog-posts/${id}/review`, { decision });
+    await apiFetch('POST', `/blog-posts/${id}/review`, { decision });
     toast(decision === 'approve' ? 'Approved' : 'Sent back to draft', 'success');
     loadQueue();
   } catch (e) { toast(e.message, 'error'); }
@@ -262,7 +265,7 @@ async function reviewPost(id, decision) {
 async function scanDecay() {
   document.getElementById('decay-status').textContent = 'Scanning...';
   try {
-    const data = await api('POST', '/blog/decay/scan');
+    const data = await apiFetch('POST', '/blog/decay/scan');
     renderDecay(data);
     document.getElementById('decay-status').textContent = '✅ Done';
     toast('Scanned ' + data.total_posts + ' posts', 'success');
@@ -300,7 +303,7 @@ function renderDecay(data) {
 
 async function refreshPost(id) {
   try {
-    await api('POST', '/blog/decay/refresh/' + id);
+    await apiFetch('POST', '/blog/decay/refresh/' + id);
     toast('Post refreshed', 'success');
     scanDecay();
   } catch(e) { toast(e.message, 'error'); }
@@ -310,7 +313,7 @@ async function refreshPost(id) {
 async function getLinkSuggestions() {
   document.getElementById('links-status').textContent = 'Analyzing...';
   try {
-    const data = await api('GET', '/blog/internal-links/suggestions');
+    const data = await apiFetch('GET', '/blog/internal-links/suggestions');
     renderLinks(data);
     document.getElementById('links-status').textContent = '✅ ' + data.total_suggestions + ' suggestions found';
     toast(data.total_suggestions + ' suggestions', 'success');
@@ -337,7 +340,7 @@ function renderLinks(data) {
 
 async function addLink(source, target, anchor) {
   try {
-    await api('POST', '/blog/internal-links/add', { source_post_id: source, target_post_id: target, anchor_text: anchor });
+    await apiFetch('POST', '/blog/internal-links/add', { source_post_id: source, target_post_id: target, anchor_text: anchor });
     toast('Link added', 'success');
   } catch(e) { toast(e.message, 'error'); }
 }
@@ -346,7 +349,7 @@ async function addLink(source, target, anchor) {
 async function loadAeoReport() {
   document.getElementById('aeo-status').textContent = 'Loading...';
   try {
-    const data = await api('GET', '/blog/aeo/report');
+    const data = await apiFetch('GET', '/blog/aeo/report');
     renderAeo(data);
     document.getElementById('aeo-status').textContent = '';
   } catch(e) {
@@ -357,7 +360,7 @@ async function loadAeoReport() {
 async function scanAllAeo() {
   document.getElementById('aeo-status').textContent = 'Scoring all posts...';
   try {
-    const data = await api('POST', '/blog/aeo/scan-all');
+    const data = await apiFetch('POST', '/blog/aeo/scan-all');
     renderAeo(data.summary);
     document.getElementById('aeo-status').textContent = '✅ Scored ' + data.scored + ' posts';
     toast('Scored ' + data.scored + ' posts', 'success');
@@ -395,7 +398,7 @@ function renderAeo(data) {
 
 async function scorePost(id) {
   try {
-    const data = await api('POST', '/blog/aeo/score/' + id);
+    const data = await apiFetch('POST', '/blog/aeo/score/' + id);
     toast('Scored: ' + data.aeo_score + '/100', 'success');
     loadAeoReport();
   } catch(e) { toast(e.message, 'error'); }
@@ -406,7 +409,7 @@ async function generateAllSchema() {
   const schemaType = document.getElementById('schema-type').value;
   document.getElementById('schema-status').textContent = 'Generating...';
   try {
-    const data = await api('POST', '/blog/schema/generate-all', { schema_type: schemaType });
+    const data = await apiFetch('POST', '/blog/schema/generate-all', { schema_type: schemaType });
     document.getElementById('schema-status').textContent = '✅ Generated for ' + data.generated + ' posts';
     toast('Schema generated for ' + data.generated + ' posts', 'success');
   } catch(e) {
@@ -415,12 +418,128 @@ async function generateAllSchema() {
   }
 }
 
+async function editFact(id, encKind, encContent) {
+  const kind = decodeURIComponent(encKind || '');
+  const current = decodeURIComponent(encContent || '');
+  const content = prompt('Edit this fact (at least 8 characters):', current);
+  if (content === null) return;
+  if (content.trim().length < 8) { toast('A fact needs at least 8 characters', 'error'); return; }
+  try {
+    await apiFetch('PUT', '/admin/business-facts/' + id, { kind: kind || 'service', content: content.trim() });
+    toast('Fact updated', 'success');
+    loadFacts();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function removeLink(source, target) {
+  if (!confirm('Remove this internal link from the post?')) return;
+  try {
+    await apiFetch('DELETE', '/blog/internal-links/' + source + '/' + target);
+    toast('Link removed', 'success');
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+// ── COMMUNITY POSTS (t_3d52de1a) ──
+// /community/posts lists PUBLISHED community posts publicly; /community/posts/:id is the
+// authenticated record (title, body, status) and had no caller anywhere. Read-only here: the
+// operator opens a post to read exactly what visitors see.
+async function loadCommunity() {
+  const box = document.getElementById('community-list');
+  if (!box) return;
+  box.innerHTML = '<div class="loading">Loading community posts…</div>';
+  try {
+    const rows = await apiGet('/community/posts');
+    const list = Array.isArray(rows) ? rows : ((rows && rows.posts) || []);
+    if (!list.length) { box.innerHTML = '<div class="empty">No published community posts yet.</div>'; return; }
+    box.innerHTML = '<table><thead><tr><th>Title</th><th>Published</th><th></th></tr></thead><tbody>' +
+      list.map(p => '<tr><td>' + esc(p.title || '') + '</td><td>' + esc(String(p.created_at || '').slice(0, 10)) +
+        '</td><td><button class="btn-sm btn-primary" onclick="openCommunityPost(\'' + p.id + '\')">Open</button></td></tr>').join('') +
+      '</tbody></table><div id="community-detail" style="margin-top:12px"></div>';
+  } catch (e) { box.innerHTML = '<div class="empty">Could not load community posts: ' + esc(e.message) + '</div>'; }
+}
+
+async function openCommunityPost(id) {
+  const box = document.getElementById('community-detail');
+  if (!box) return;
+  box.innerHTML = 'Loading…';
+  try {
+    const p = await apiGet('/community/posts/' + id);
+    box.innerHTML = '<div class="card"><h2>' + esc(p.title || '') + '</h2>' +
+      '<p class="sub">status: ' + esc(p.status || '—') + ' · ' + esc(String(p.updated_at || p.created_at || '').slice(0, 19)) + '</p>' +
+      '<div style="white-space:pre-wrap;font-size:.86rem">' + esc(p.content || p.excerpt || '') + '</div></div>';
+  } catch (e) { box.innerHTML = '<div class="empty">Could not open the post: ' + esc(e.message) + '</div>'; }
+}
+
+function initExtraCards() {
+  // Remove-an-existing-link card at the top of the Internal Links tab.
+  const linksTab = document.getElementById('tab-links');
+  if (linksTab && !document.getElementById('remove-link-card')) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'remove-link-card';
+    card.innerHTML = '<h2>Remove an existing link</h2>' +
+      '<p class="sub">Pick the post that carries the link and the post it points at, then remove it. Existing links are stored on the source post.</p>' +
+      '<div class="form-row"><select id="rl-source" style="min-width:260px"></select>' +
+      '<span>→</span><select id="rl-target" style="min-width:260px"></select>' +
+      '<button class="btn-primary" onclick="doRemoveLink()">Remove link</button></div>' +
+      '<span style="font-size:.8rem;color:var(--text-secondary)" id="rl-status"></span>';
+    linksTab.insertBefore(card, linksTab.firstChild);
+    apiGet('/blog/aeo/report').then(d => {
+      const posts = (d && d.posts) || [];
+      const opts = '<option value="">— pick a post —</option>' +
+        posts.map(p => '<option value="' + p.id + '">' + esc(p.title || p.id) + '</option>').join('');
+      const s = document.getElementById('rl-source'); if (s) s.innerHTML = opts;
+      const t = document.getElementById('rl-target'); if (t) t.innerHTML = opts;
+    }).catch(() => {});
+  }
+  // Community tab — its own screen, because the route is its own backend family.
+  const tabs = document.querySelector('.sib-blog .tabs');
+  const container = document.querySelector('.sib-blog .container');
+  if (tabs && container && !document.getElementById('tab-community')) {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn';
+    btn.textContent = '🗣️ Community posts';
+    btn.setAttribute('onclick', "MDMod.blog.switchTab('community')");
+    tabs.appendChild(btn);
+    const div = document.createElement('div');
+    div.className = 'tab-content';
+    div.id = 'tab-community';
+    div.innerHTML = '<div class="card"><h2>Community posts</h2>' +
+      '<p class="sub">Published posts from the community feed. Open one to read exactly what a visitor sees — the operator never edits a community post here.</p>' +
+      '<div id="community-list"></div></div>';
+    container.appendChild(div);
+  }
+}
+
+async function doRemoveLink() {
+  const s = document.getElementById('rl-source');
+  const t = document.getElementById('rl-target');
+  const st = document.getElementById('rl-status');
+  if (!s || !t) return;
+  if (!s.value || !t.value) { if (st) st.textContent = 'Pick both posts first.'; return; }
+  if (s.value === t.value) { if (st) st.textContent = 'Source and target must differ.'; return; }
+  await removeLink(s.value, t.value);
+  if (st) st.textContent = 'Request sent.';
+}
+
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 // Auto-load on tab switch
 loadAeoReport();
 scanDecay();
+initExtraCards();
 
-window.MDMod = window.MDMod || {}; window.MDMod["blog"] = {api:api,toast:toast,switchTab:switchTab,loadSearchDirs:loadSearchDirs,loadSearchStatus:loadSearchStatus,connectSearch:connectSearch,syncSearch:syncSearch,loadSearchSummary:loadSearchSummary,loadFactDirs:loadFactDirs,loadFacts:loadFacts,addFact:addFact,deleteFact:deleteFact,loadDirs:loadDirs,loadGuardrails:loadGuardrails,saveGuardrails:saveGuardrails,loadQueue:loadQueue,reviewPost:reviewPost,scanDecay:scanDecay,renderDecay:renderDecay,refreshPost:refreshPost,getLinkSuggestions:getLinkSuggestions,renderLinks:renderLinks,addLink:addLink,loadAeoReport:loadAeoReport,scanAllAeo:scanAllAeo,renderAeo:renderAeo,scorePost:scorePost,generateAllSchema:generateAllSchema,esc:esc};
+// The tab HTML calls these by name from inline onclick handlers; they live inside this IIFE, so
+// without this export every one of those buttons is a ReferenceError at click time.
+window.editFact = editFact;
+window.deleteFact = deleteFact;
+window.scorePost = scorePost;
+window.refreshPost = refreshPost;
+window.addLink = addLink;
+window.openCommunityPost = openCommunityPost;
+window.doRemoveLink = doRemoveLink;
+window.loadCommunity = loadCommunity;
+
+window.MDMod = window.MDMod || {}; window.MDMod["blog"] = {api:apiFetch,toast:toast,switchTab:switchTab,loadSearchDirs:loadSearchDirs,loadSearchStatus:loadSearchStatus,connectSearch:connectSearch,syncSearch:syncSearch,loadSearchSummary:loadSearchSummary,loadFactDirs:loadFactDirs,loadFacts:loadFacts,addFact:addFact,editFact:editFact,deleteFact:deleteFact,loadDirs:loadDirs,loadGuardrails:loadGuardrails,saveGuardrails:saveGuardrails,loadQueue:loadQueue,reviewPost:reviewPost,scanDecay:scanDecay,renderDecay:renderDecay,refreshPost:refreshPost,getLinkSuggestions:getLinkSuggestions,renderLinks:renderLinks,addLink:addLink,removeLink:removeLink,loadCommunity:loadCommunity,openCommunityPost:openCommunityPost,loadAeoReport:loadAeoReport,scanAllAeo:scanAllAeo,renderAeo:renderAeo,scorePost:scorePost,generateAllSchema:generateAllSchema,esc:esc};
 
 })();
