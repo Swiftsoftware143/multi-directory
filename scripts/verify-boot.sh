@@ -28,12 +28,14 @@ PG_CLIENT_TIMEOUT="${VERIFY_PG_CLIENT_TIMEOUT:-900}"
 PW="$(printf '%s' "$LIVE_URL" | python3 -c 'import sys, urllib.parse as u; print(u.unquote(u.urlsplit(sys.argv[1]).password or ""))' "$LIVE_URL")"
 [ -n "$PW" ] || { echo "verify-boot: the live DATABASE_URL carries no password" >&2; exit 1; }
 
-pg_client() { timeout "$PG_CLIENT_TIMEOUT" docker exec -e "PGOPTIONS=$PG_CEILING" "$@"; }
-psql_() { pg_client -i -e PGPASSWORD="$PW" swift-postgres psql -U swift -d "$1" -At -c "$2"; }
+# Two ceilings: the `timeout` INSIDE the container kills the actual client (killing `docker exec`
+# alone leaves the container-side psql running — verified), and the outer one kills the CLI.
+pg_client() { timeout "$PG_CLIENT_TIMEOUT" docker exec -i -e "PGOPTIONS=$PG_CEILING" -e PGPASSWORD="$PW" swift-postgres timeout "$PG_CLIENT_TIMEOUT" "$@"; }
+psql_() { pg_client psql -U swift -d "$1" -At -c "$2"; }
 
 # same host/user/password as the live app, a different database
 psql_ postgres "SELECT 1 FROM pg_database WHERE datname='${SCRATCH_DB}'" | grep -q 1 \
-  || pg_client -e PGPASSWORD="$PW" swift-postgres createdb -U swift "${SCRATCH_DB}" \
+  || pg_client createdb -U swift "${SCRATCH_DB}" \
   || { rc=$?; echo "verify-boot: could not create ${SCRATCH_DB} (rc=$rc) — not booting on a missing database" >&2; exit 1; }
 
 export APP_HOST=127.0.0.1

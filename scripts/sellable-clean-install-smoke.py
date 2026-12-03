@@ -119,6 +119,9 @@ def psql(url, sql):
         ["docker", "exec", "-i", "-e", f"PGPASSWORD={dburl_pw(url)}",
          "-e", "PGOPTIONS=-c lock_timeout=15s -c statement_timeout=600s",
          "swift-postgres",
+         # the timeout INSIDE the container kills the real client; the subprocess timeout below only
+         # kills the docker CLI, which leaves the container-side psql running (verified)
+         "timeout", "120",
          "psql", "-U", "swift", "-d", db, "-At", "-c", sql],
         capture_output=True, text=True, timeout=120)
     return r
