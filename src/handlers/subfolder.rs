@@ -2743,7 +2743,7 @@ pub async fn directory_home(
     // Category links, server-rendered into the city page's own block: the SPA builds its
     // hero chips from a JS string, so without this the served HTML linked to no category
     // page at all and every /<city>/<category> URL depended on the sitemap for discovery.
-    let cat_chips = city_category_chips(pool, &dir, 16).await;
+    let cat_chips = city_category_chips(pool, &dir).await;
     // The city's own listings in the served HTML — see city_hub_html: they live inside
     // `#app`, which the SPA replaces on boot, so only non-JavaScript readers and crawlers
     // ever see them and no visitor gets the list twice.
@@ -3125,38 +3125,52 @@ async fn category_chips(pool: &PgPool, dir: &DirectoryRec, exclude: Option<&str>
     out
 }
 
-/// The city hub's server-rendered category row: the ten-to-twenty categories with the
-/// most listings behind real `<a href="/city/category">` anchors.
+/// The city hub's server-rendered category row: EVERY category this city holds at least one
+/// active business in, behind a real `<a href="/city/category">` anchor.
 ///
-/// Until this existed the hub's chips were a JavaScript string built into the SPA hero
-/// (`zh-category-pill`), so a crawler and a script-free visitor got the city's listings
-/// but no internal link to a single category page — every category URL in all ten cities
-/// had to be discovered from the sitemap alone. Rendered inline-styled because this block
-/// lives inside the SPA shell's `#app`, which does not load the SSR page CSS.
-async fn city_category_chips(pool: &PgPool, dir: &DirectoryRec, cap: usize) -> String {
-    let rows = category_rows(pool, dir).await;
-    if rows.is_empty() {
-        return String::new();
-    }
+/// Data-driven, never a fixed N. The row is a wrapping chip row, so the set grows and shrinks
+/// with the city's listings and nothing is hidden behind a "see all" link any more — an earlier
+/// 16-chip cap left 21 of Apopka's 37 routable categories unreachable without JavaScript.
+///
+/// The area is the one the city JSON publishes (`zaarhub::city_town_scope`): a chip exists iff
+/// that page counts a business behind it, so a chip never points at an empty category. The group
+/// aggregates (`dining`, `fine-dining`, `food-drink`) own no businesses themselves and have no
+/// category page, so they are never emitted. Rendered inline-styled because this block lives
+/// inside the SPA shell's `#app`, which does not load the SSR page CSS.
+async fn city_category_chips(pool: &PgPool, dir: &DirectoryRec) -> String {
+    let (_, _, town_filter) =
+        crate::handlers::zaarhub::city_town_scope(pool, dir.id, Some(dir.city.as_str())).await;
+    let rows = sqlx::query(
+        "SELECT dc.slug, dc.name, COUNT(b.id) AS n \
+         FROM directory_categories dc \
+         JOIN businesses b ON b.category_id = dc.id AND b.is_active = true \
+         WHERE b.directory_id = $1 AND coalesce(dc.slug,'') <> '' \
+           AND dc.slug NOT IN ('fine-dining','food-drink','dining') \
+           AND ($2::text[] IS NULL OR TRIM(REGEXP_REPLACE(LOWER(SPLIT_PART(TRIM(b.city), ',', 1)), '[^[:alnum:]]+', ' ', 'g')) = ANY($2)) \
+         GROUP BY dc.slug, dc.name \
+         ORDER BY COUNT(b.id) DESC, dc.name",
+    )
+    .bind(dir.id)
+    .bind(town_filter)
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default();
     let mut out = String::new();
-    for (s, name, n) in rows.iter().take(cap) {
+    for r in &rows {
+        let s: String = r.try_get("slug").unwrap_or_default();
+        let name: String = r.try_get("name").unwrap_or_default();
+        let n: i64 = r.try_get("n").unwrap_or(0);
+        if s.is_empty() || name.is_empty() {
+            continue;
+        }
         out.push_str(&format!(
             "<a href=\"/{}/{}\" style=\"display:inline-flex;align-items:center;gap:6px;padding:7px 14px;\
 background:#fff;border:1px solid #e2e8f0;border-radius:100px;color:#0f172a;font-size:.85rem;\
 font-weight:600;text-decoration:none\">{}<span style=\"color:#64748b;font-weight:500\">({})</span></a>",
             h(&dir.slug),
-            h(s),
-            h(name),
+            h(&s),
+            h(&name),
             n
-        ));
-    }
-    if rows.len() > cap {
-        out.push_str(&format!(
-            "<a href=\"/{}/businesses\" style=\"display:inline-flex;align-items:center;padding:7px 14px;\
-background:#ea580c;border-radius:100px;color:#fff;font-size:.85rem;font-weight:600;\
-text-decoration:none\">All {} categories →</a>",
-            h(&dir.slug),
-            rows.len()
         ));
     }
     out

@@ -8,7 +8,7 @@ use axum::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sqlx::Row;
+use sqlx::{PgPool, Row};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -904,61 +904,24 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     })))
 }
 
-/// GET /api/v1/zaarhub/cities/:slug — full directory/city page data
-pub async fn get_city_page(
-    State(s): State<AppState>,
-    Path(slug): Path<String>,
-) -> ApiResult<Json<DirectoryHomepageData>> {
-    // Look up directory (plus its ZaarHub config for the public guarantee, card B90)
-    let dir = sqlx::query_as::<_, (Uuid, String, String, Option<String>, Option<String>, Value)>(
-        "SELECT id, name, slug, description, city, COALESCE(zaarhub_config, '{}'::jsonb) FROM directories WHERE slug = $1",
-    )
-    .bind(&slug)
-    .fetch_optional(&s.db)
-    .await?
-    .ok_or_else(|| AppError::NotFound(format!("City '{}' not found", slug)))?;
-
-    let (dir_id, dir_name, dir_slug, dir_desc, dir_city, dir_zh) = dir;
-
-    // B90: expose the directory's guarantee only when enabled and non-empty.
-    let guarantee: Option<Value> = dir_zh.get("guarantee").cloned().filter(|g| {
-        g.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false)
-            && !g
-                .get("text")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .trim()
-                .is_empty()
-    });
-
-    // B90: expose cost guides only when there is at least one row.
-    let cost_guides: Option<Value> = dir_zh
-        .get("cost_guides")
-        .cloned()
-        .filter(|c| c.as_array().map(|a| !a.is_empty()).unwrap_or(false));
-
-    // B90: expose local notices only when there is at least one entry.
-    let notices: Option<Value> = dir_zh
-        .get("notices")
-        .cloned()
-        .filter(|c| c.as_array().map(|a| !a.is_empty()).unwrap_or(false));
-
-    // The company's Headquarters — ONE value for the whole company (zaarhub_site_config), shown on
-    // every city page. A city never carries its own address.
-    let headquarters: Option<String> = sqlx::query_scalar::<_, String>(
-        "SELECT COALESCE(headquarters, '') FROM zaarhub_site_config LIMIT 1",
-    )
-    .fetch_optional(&s.db)
-    .await
-    .ok()
-    .flatten()
-    .filter(|h| !h.trim().is_empty());
-
-    // ── W22: which towns belong to THIS city ────────────────────────────────────────────────
-    // Grouped in SQL, not from the 500-row card list (which is capped), because the page needs
-    // exact per-town counts to scope the grid, the category pills and the "N businesses" line to
-    // one city. A business imported from another town must never be counted or shown as if it
-    // were in this city (a Melbourne FL business listed under Palm Bay).
+/// The towns ONE directory's page covers, in display order, the town the page opens on, and
+/// the SQL predicate list that scopes every count and grid query to exactly those towns.
+///
+/// Grouped in SQL, not from a capped card list, because the page needs exact per-town counts to
+/// scope the grid, the category pills and the "N businesses" line to one city. A business imported
+/// from another town must never be counted or shown as if it were in this city (a Melbourne FL
+/// business listed under Palm Bay). A NEIGHBOURHOOD directory is addressed by its POSTAL city (every
+/// Lake Nona listing says "Orlando, FL 32827"), so when no row carries the directory's own name the
+/// postal city that carries most of its listings IS its home town; a directory with its own row, or
+/// one with no dominant town, is unchanged.
+///
+/// Shared with the server-rendered city category chips (`subfolder::city_category_chips`) so a chip
+/// exists iff this page would count a business behind it — one area definition, never two.
+pub(crate) async fn city_town_scope(
+    pool: &PgPool,
+    dir_id: Uuid,
+    dir_city: Option<&str>,
+) -> (Vec<LocalTown>, Option<String>, Option<Vec<String>>) {
     let town_rows: Vec<(String, String, i64, Option<f64>, Option<f64>)> = sqlx::query_as(
         r#"SELECT town_key,
                   (ARRAY_AGG(town_label ORDER BY n DESC, town_label))[1] AS town_label,
@@ -979,22 +942,15 @@ pub async fn get_city_page(
            GROUP BY town_key"#,
     )
     .bind(dir_id)
-    .fetch_all(&s.db)
+    .fetch_all(pool)
     .await
     .unwrap_or_default();
 
     let home_town: Option<String> = dir_city
-        .as_deref()
         .map(|c| c.split(',').next().unwrap_or("").trim().to_string())
         .filter(|c| !c.is_empty());
     let home_key = home_town.as_deref().map(town_key);
 
-    // A NEIGHBOURHOOD directory is addressed by its POSTAL city: every Lake Nona listing says
-    // "Orlando, FL 32827", so no row ever matches the directory's own name. The local area then
-    // came back EMPTY — no town chips, no filter, and every listing shown regardless of distance.
-    // When no row carries the directory's own name, the postal city that carries most of its
-    // listings IS its home town ("Lake Nona" publishes under Orlando). A directory that has its
-    // own row, or one with no dominant town, is unchanged.
     let home_key = match home_key {
         Some(k) if town_rows.iter().any(|(key, _, _, _, _)| *key == k) => Some(k),
         other => {
@@ -1047,25 +1003,79 @@ pub async fn get_city_page(
             .then(a.name.cmp(&b.name))
     });
 
-    // The town the page opens on must be the NAME the listings actually carry. For a
-    // neighbourhood directory that is its postal city ("Lake Nona" opens on "Orlando"; 383 of its
-    // listings are addressed Orlando and none is addressed Lake Nona). Handing the SPA the
-    // directory's display name instead made its town filter select a town no listing has, so the
-    // page counted 383 businesses and rendered zero cards.
+    // The town the page opens on must be the NAME the listings actually carry.
     let home_town: Option<String> = local_towns
         .iter()
         .find(|t| t.is_home)
         .map(|t| t.name.clone())
         .or(home_town);
 
-    // Bound to every listing/count query below so the whole page agrees on ONE defined area.
-    // `None` (a directory with no city set, or no town rows) keeps the old show-everything path.
+    // Bound to every listing/count query by the caller so the whole page agrees on ONE area.
+    // `None` (a directory with no city set, or no town rows) keeps the show-everything path.
     let town_filter: Option<Vec<String>> = if local_towns.is_empty() {
         None
     } else {
         Some(local_towns.iter().map(|t| town_key(&t.name)).collect())
     };
 
+    (local_towns, home_town, town_filter)
+}
+
+/// GET /api/v1/zaarhub/cities/:slug — full directory/city page data
+pub async fn get_city_page(
+    State(s): State<AppState>,
+    Path(slug): Path<String>,
+) -> ApiResult<Json<DirectoryHomepageData>> {
+    // Look up directory (plus its ZaarHub config for the public guarantee, card B90)
+    let dir = sqlx::query_as::<_, (Uuid, String, String, Option<String>, Option<String>, Value)>(
+        "SELECT id, name, slug, description, city, COALESCE(zaarhub_config, '{}'::jsonb) FROM directories WHERE slug = $1",
+    )
+    .bind(&slug)
+    .fetch_optional(&s.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound(format!("City '{}' not found", slug)))?;
+
+    let (dir_id, dir_name, dir_slug, dir_desc, dir_city, dir_zh) = dir;
+
+    // B90: expose the directory's guarantee only when enabled and non-empty.
+    let guarantee: Option<Value> = dir_zh.get("guarantee").cloned().filter(|g| {
+        g.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false)
+            && !g
+                .get("text")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .is_empty()
+    });
+
+    // B90: expose cost guides only when there is at least one row.
+    let cost_guides: Option<Value> = dir_zh
+        .get("cost_guides")
+        .cloned()
+        .filter(|c| c.as_array().map(|a| !a.is_empty()).unwrap_or(false));
+
+    // B90: expose local notices only when there is at least one entry.
+    let notices: Option<Value> = dir_zh
+        .get("notices")
+        .cloned()
+        .filter(|c| c.as_array().map(|a| !a.is_empty()).unwrap_or(false));
+
+    // The company's Headquarters — ONE value for the whole company (zaarhub_site_config), shown on
+    // every city page. A city never carries its own address.
+    let headquarters: Option<String> = sqlx::query_scalar::<_, String>(
+        "SELECT COALESCE(headquarters, '') FROM zaarhub_site_config LIMIT 1",
+    )
+    .fetch_optional(&s.db)
+    .await
+    .ok()
+    .flatten()
+    .filter(|h| !h.trim().is_empty());
+
+    // ── W22: which towns belong to THIS city ────────────────────────────────────────────────
+    // The area definition lives in `city_town_scope`, shared with the server-rendered city
+    // category chips so a chip exists iff this JSON would count a business behind it.
+    let (local_towns, home_town, town_filter) =
+        city_town_scope(&s.db, dir_id, dir_city.as_deref()).await;
     // Business count — the city's own town, not every town the directory happens to hold.
     let dir_biz_count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM businesses WHERE directory_id = $1 AND is_active = true",
