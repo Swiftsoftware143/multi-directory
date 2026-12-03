@@ -16,12 +16,25 @@ if [ -z "$LIVE_URL" ]; then
   exit 1
 fi
 
-PW="$(printf '%s' "$LIVE_URL" | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')"
-psql_() { docker exec -i -e PGPASSWORD="$PW" swift-postgres psql -U swift -d "$1" -At -c "$2"; }
+# Every postgres client below is BOUNDED (kanban t_eeb15239, follow-up to t_6c93f4c9): an unbounded
+# `createdb`/`dropdb` waits on a held lock FOREVER — measured 2026-12-03, one spun 4 days 11 h and
+# pinned the box's load at 19.6. lock_timeout fails a lock wait fast, statement_timeout caps the
+# statement, and `timeout` kills the client itself even if the server ignores both.
+PG_CEILING='-c lock_timeout=15s -c statement_timeout=600s'
+PG_CLIENT_TIMEOUT="${VERIFY_PG_CLIENT_TIMEOUT:-900}"
+
+# the password out of the live URL (percent-decoded). The old sed was syntactically invalid, so $PW
+# was empty and every client ran without a password.
+PW="$(printf '%s' "$LIVE_URL" | python3 -c 'import sys, urllib.parse as u; print(u.unquote(u.urlsplit(sys.argv[1]).password or ""))' "$LIVE_URL")"
+[ -n "$PW" ] || { echo "verify-boot: the live DATABASE_URL carries no password" >&2; exit 1; }
+
+pg_client() { timeout "$PG_CLIENT_TIMEOUT" docker exec -e "PGOPTIONS=$PG_CEILING" "$@"; }
+psql_() { pg_client -i -e PGPASSWORD="$PW" swift-postgres psql -U swift -d "$1" -At -c "$2"; }
 
 # same host/user/password as the live app, a different database
 psql_ postgres "SELECT 1 FROM pg_database WHERE datname='${SCRATCH_DB}'" | grep -q 1 \
-  || docker exec -e PGPASSWORD="$PW" swift-postgres createdb -U swift "${SCRATCH_DB}"
+  || pg_client -e PGPASSWORD="$PW" swift-postgres createdb -U swift "${SCRATCH_DB}" \
+  || { rc=$?; echo "verify-boot: could not create ${SCRATCH_DB} (rc=$rc) — not booting on a missing database" >&2; exit 1; }
 
 export APP_HOST=127.0.0.1
 export APP_PORT="${VERIFY_APP_PORT:-8000}"

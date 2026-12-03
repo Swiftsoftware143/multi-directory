@@ -108,10 +108,17 @@ def with_db(url, dbname):
 def psql(url, sql):
     # the database name always comes from the URL — never a default, so a probe can never
     # accidentally query (or drop from) the live database.
+    #
+    # BOUNDED session (kanban t_eeb15239): this probe creates and drops its scratch database, and an
+    # unbounded client waits on a held lock FOREVER — measured 2026-12-03, one spun 4 days 11 h and
+    # pinned the box's load at 19.6. `timeout` already caps the client; PGOPTIONS makes the server
+    # fail the lock wait in 15 s instead of hanging until that cap.
     m = re.search(r"/([^/?]+)(\?|$)", url)
     db = m.group(1) if m else PROBE_DB
     r = subprocess.run(
-        ["docker", "exec", "-i", "-e", f"PGPASSWORD={dburl_pw(url)}", "swift-postgres",
+        ["docker", "exec", "-i", "-e", f"PGPASSWORD={dburl_pw(url)}",
+         "-e", "PGOPTIONS=-c lock_timeout=15s -c statement_timeout=600s",
+         "swift-postgres",
          "psql", "-U", "swift", "-d", db, "-At", "-c", sql],
         capture_output=True, text=True, timeout=120)
     return r

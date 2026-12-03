@@ -35,7 +35,14 @@ APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="${MD_MIGRATIONS_DIR:-$APP_DIR/src/migrations}"   # override to judge ONE file (or a candidate set) in isolation
 VERB="${1:-zero}"
 OUT="${2:-/tmp/md-fromzero-$VERB}"
-PSQL="psql -X -q"
+# BOUNDED postgres clients (kanban t_eeb15239, follow-up to t_6c93f4c9): this script creates and
+# drops a scratch database, and an unbounded client waits on a held lock FOREVER — measured
+# 2026-12-03, one spun 4 days 11 h and pinned the box's load at 19.6. lock_timeout fails a lock wait
+# fast, statement_timeout caps each statement, and `timeout` kills the client if the server ignores
+# both. Exported, so psql, pg_dump and the trap all inherit the ceiling.
+export PGOPTIONS="${PGOPTIONS:-} -c lock_timeout=15s -c statement_timeout=600s"
+PG_CLIENT_TIMEOUT="${MD_PG_CLIENT_TIMEOUT:-900}"
+PSQL="timeout $PG_CLIENT_TIMEOUT psql -X -q"
 
 if [ -z "${MD_LIVE_URL:-}" ]; then
   ENVF="${MD_ENV:-/etc/swift/env/multi-directory.env}"
@@ -156,7 +163,7 @@ zero)
 live-noop)
   $PSQL "$(url postgres)" -c "DROP DATABASE IF EXISTS $SCRATCH" >/dev/null 2>&1
   $PSQL "$(url postgres)" -c "CREATE DATABASE $SCRATCH" >/dev/null 2>&1 || { echo "ABORT: cannot create $SCRATCH"; echo "RESULT: ABORT"; exit 2; }
-  pg_dump "$(url "$LIVE")" --schema-only --no-owner --no-privileges | $PSQL "$(url "$SCRATCH")" >/dev/null 2>"$OUT/restore.err" \
+  timeout "$PG_CLIENT_TIMEOUT" pg_dump "$(url "$LIVE")" --schema-only --no-owner --no-privileges | $PSQL "$(url "$SCRATCH")" >/dev/null 2>"$OUT/restore.err" \
     || { echo "ABORT: cannot restore live into $SCRATCH (see $OUT/restore.err)"; echo "RESULT: ABORT"; exit 2; }
   fingerprint "$SCRATCH" "$OUT/before"
   read -r pass fail <<<"$(apply_files "$SCRATCH" "$OUT/live-noop.log")"

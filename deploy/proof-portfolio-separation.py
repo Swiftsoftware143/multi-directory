@@ -18,9 +18,12 @@ WHAT THIS PROVES (all through the app's own HTTP API):
   7. the door refuses the cases it must: no token, unknown company, short password, taken email,
      and a company that already belongs to a customer.
 
-RUN IT ON A COPY OF THE LIVE DB, NEVER ON LIVE:
+RUN IT ON A COPY OF THE LIVE DB, NEVER ON LIVE. Every postgres client in this runbook is BOUNDED
+(kanban t_eeb15239): an unbounded `createdb`/`dropdb` waits on a held lock FOREVER — measured
+2026-12-03, one spun 4 days 11 h and pinned the box's load at 19.6.
 
-    createdb md_probe_x && pg_dump "$LIVE" | psql md_probe_x
+    export PGOPTIONS="-c lock_timeout=15s -c statement_timeout=600s"
+    timeout 1800 bash -c 'createdb md_probe_x && pg_dump "$LIVE" | psql md_probe_x'
     DATABASE_URL=...md_probe_x APP_PORT=8110 ./target/release/multidirectory &
     python3 deploy/proof-portfolio-separation.py --base-url http://127.0.0.1:8110 \
         --env-file /etc/swift/env/multi-directory.env --db-url "$PROBE_URL"
@@ -36,6 +39,7 @@ import base64
 import hashlib
 import hmac
 import json
+import os
 import subprocess
 import sys
 import time
@@ -105,12 +109,27 @@ def read_env(path: str) -> dict:
     return out
 
 
+PG_CEILING = "-c lock_timeout=15s -c statement_timeout=600s"
+
+
+def pg_env() -> dict:
+    """Environment for every psql this probe runs — the session is BOUNDED (kanban t_eeb15239).
+
+    A probe that reads or writes the copy must finish or die: `lock_timeout` fails a lock wait fast
+    (an unbounded client spun 4 days on 2026-12-03), `statement_timeout` caps the statement, and the
+    subprocess `timeout` caps the client itself if the server ignores both. An operator-supplied
+    PGOPTIONS is kept, with the ceiling appended last so it wins.
+    """
+    base = os.environ.get("PGOPTIONS", "").strip()
+    return {**os.environ, "PGOPTIONS": f"{base} {PG_CEILING}".strip()}
+
+
 def sql(db_url: str | None, statement: str) -> str | None:
     if not db_url:
         return None
     try:
         r = subprocess.run(["psql", db_url, "-tAc", statement], capture_output=True,
-                           text=True, timeout=20)
+                           text=True, timeout=60, env=pg_env())
         if r.returncode != 0:
             return None
         return r.stdout.strip().splitlines()[0] if r.stdout.strip() else ""
