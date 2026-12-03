@@ -2334,13 +2334,32 @@ pub async fn home_nav_html(pool: &PgPool) -> String {
 /// of a dead end for anyone who does not run JavaScript.
 async fn city_nav_html(pool: &PgPool, dir: &DirectoryRec, base: &str, canonical: &str) -> String {
     let crumbs = breadcrumbs(&[("ZaarHub", &format!("{}/", base)), (&dir.name, canonical)]);
-    // One compact row (categories first) so the city's own hero stays in view.
-    // Same 8-chip budget as before: this surface is unchanged by the home fix.
-    let mut flat: Vec<(String, String)> = Vec::new();
-    for g in city_relationships(pool, dir, base, canonical, 3).await {
-        flat.extend(g.links);
+    // The category row comes first and is NOT capped (kanban t_50ea2453): every category this
+    // city holds an active business in is a server-rendered link here, so no category page
+    // depends on the sitemap alone for discovery. The city's other relationships keep their old
+    // per-group caps and only render while the legacy 8-chip budget has room left — in every live
+    // city the categories fill the row, so the strip's chip set is exactly its routable
+    // category set.
+    let mut flat: Vec<(String, String)> = city_routable_categories(pool, dir)
+        .await
+        .into_iter()
+        .map(|(name, slug, n)| {
+            (
+                format!("{} ({})", name, n),
+                format!("{}/{}/{}", base, dir.slug, slug),
+            )
+        })
+        .collect();
+    if flat.len() < 8 {
+        for g in city_relationships(pool, dir, base, canonical, 3).await {
+            // The category group is already in `flat` (uncapped); skip its capped twin.
+            if g.heading.starts_with("More in ") {
+                continue;
+            }
+            flat.extend(g.links);
+        }
     }
-    nav_strip(&crumbs, &compact_explore_groups(&[flat], 8))
+    nav_strip(&crumbs, &compact_explore_groups(&[flat], usize::MAX))
 }
 
 /// The active businesses of ONE town, in the same order the city grid uses.
@@ -3138,6 +3157,31 @@ async fn category_chips(pool: &PgPool, dir: &DirectoryRec, exclude: Option<&str>
 /// category page, so they are never emitted. Rendered inline-styled because this block lives
 /// inside the SPA shell's `#app`, which does not load the SSR page CSS.
 async fn city_category_chips(pool: &PgPool, dir: &DirectoryRec) -> String {
+    let mut out = String::new();
+    for (name, s, n) in city_routable_categories(pool, dir).await {
+        out.push_str(&format!(
+            "<a href=\"/{}/{}\" style=\"display:inline-flex;align-items:center;gap:6px;padding:7px 14px;\
+background:#fff;border:1px solid #e2e8f0;border-radius:100px;color:#0f172a;font-size:.85rem;\
+font-weight:600;text-decoration:none\">{}<span style=\"color:#64748b;font-weight:500\">({})</span></a>",
+            h(&dir.slug),
+            h(&s),
+            h(&name),
+            n
+        ));
+    }
+    out
+}
+
+/// Every category this city holds at least one active business in, as `(name, slug, count)`,
+/// most-populated first.
+///
+/// ONE source for both server-rendered category rows: the city hub's `#app` chip block
+/// (`city_category_chips`) and the navigation strip's chip row (`city_nav_html`). The area rule
+/// is the one the city JSON publishes (`zaarhub::city_town_scope`), so a category is emitted
+/// exactly when that page counts a business behind it — which is also when `/<city>/<slug>`
+/// answers 200 rather than 404. The synthesized group aggregates (`dining`, `fine-dining`,
+/// `food-drink`) own no businesses and have no category page, so they are never emitted.
+async fn city_routable_categories(pool: &PgPool, dir: &DirectoryRec) -> Vec<(String, String, i64)> {
     let (_, _, town_filter) =
         crate::handlers::zaarhub::city_town_scope(pool, dir.id, Some(dir.city.as_str())).await;
     let rows = sqlx::query(
@@ -3155,7 +3199,7 @@ async fn city_category_chips(pool: &PgPool, dir: &DirectoryRec) -> String {
     .fetch_all(pool)
     .await
     .unwrap_or_default();
-    let mut out = String::new();
+    let mut out = Vec::with_capacity(rows.len());
     for r in &rows {
         let s: String = r.try_get("slug").unwrap_or_default();
         let name: String = r.try_get("name").unwrap_or_default();
@@ -3163,15 +3207,7 @@ async fn city_category_chips(pool: &PgPool, dir: &DirectoryRec) -> String {
         if s.is_empty() || name.is_empty() {
             continue;
         }
-        out.push_str(&format!(
-            "<a href=\"/{}/{}\" style=\"display:inline-flex;align-items:center;gap:6px;padding:7px 14px;\
-background:#fff;border:1px solid #e2e8f0;border-radius:100px;color:#0f172a;font-size:.85rem;\
-font-weight:600;text-decoration:none\">{}<span style=\"color:#64748b;font-weight:500\">({})</span></a>",
-            h(&dir.slug),
-            h(&s),
-            h(&name),
-            n
-        ));
+        out.push((name, s, n));
     }
     out
 }
