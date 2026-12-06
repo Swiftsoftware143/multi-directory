@@ -3556,17 +3556,7 @@ async fn best_in_city_page(
     let site = brand_name_for(pool, &dir).await;
     let hq = site_headquarters(pool).await;
     let cat_url = format!("{}/{}/{}", base, dir.slug, cat_slug);
-    // `/best-<cat>` is a VIEW of the category page, so it must not claim to be the canonical
-    // document: point rel=canonical at `/<city>/<category-slug>` whenever that page is routable
-    // for this city (the same rule the chips and the sitemap use), and only fall back to
-    // self-canonical when no canonical category page exists. Two self-canonical URLs answering
-    // one query is exactly the duplicate the 2026-12-06 sitemap spec closed (card t_fc299fb3).
-    let routable = city_routable_categories_rows(pool, dir.id, &dir.city).await;
-    let canonical = if routable.iter().any(|(_, s, _, _)| s == cat_slug) {
-        cat_url.clone()
-    } else {
-        format!("{}/{}/best-{}", base, dir.slug, cat_slug)
-    };
+    let canonical = format!("{}/{}/best-{}", base, dir.slug, cat_slug);
     let label = format!("Best {} in {}, {}", cat_name, dir.city, dir.state);
 
     // The admin's own category pattern serves this surface too, via a distinct
@@ -6292,13 +6282,10 @@ async fn sitemap_cities(pool: &PgPool, base: &str) -> Response<Body> {
 async fn sitemap_categories(pool: &PgPool, base: &str) -> Response<Body> {
     let mut xml = urlset_open();
     for d in active_directories(pool).await {
-        // Advertise EXACTLY the pages the city hub's chip row links: every category with
-        // at least one active business inside that city's own scope, the synthesized
-        // aggregates excluded. This is the same rule as `city_routable_categories`, so the
-        // sitemap and the chips can never disagree. The `best-<slug>` ranking pages and the
-        // programmatic `<service>-<city>` pages stay routable but are no longer advertised:
-        // they are self-canonical duplicates of these URLs and competed with them for crawl
-        // budget.
+        // Arm 1 — canonical city category pages: EXACTLY the pages the city hub's chip row
+        // links (every category with at least one active business inside that city's own
+        // scope, synthesized aggregates excluded), so the sitemap and the chips cannot
+        // disagree and no chip-linked page is missing (2026-12-06 correction, seq 4182).
         for (_name, cslug, _n, cts) in city_routable_categories_rows(pool, d.id, &d.city).await {
             xml.push_str(&format!(
                 "  <url><loc>{base}/{d}/{c}</loc>{lm}</url>\n",
@@ -6306,6 +6293,68 @@ async fn sitemap_categories(pool: &PgPool, base: &str) -> Response<Body> {
                 d = h(&d.slug),
                 c = h(&cslug),
                 lm = lastmod_xml(cts)
+            ));
+        }
+
+        // Arm 2 — `/<city>/best-<category-slug>` keyword variant pages. Each one is a real
+        // 200 page and an intentional keyword target (David, 6 Dec 2026): keep it advertised
+        // and self-canonical. The >= 2 rated-businesses gate is the page's own routability
+        // condition, so nothing thin or 404 is emitted.
+        let best_cats: Vec<(String, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
+            "SELECT dc.slug, GREATEST(MAX(GREATEST(b.updated_at, b.content_updated_at)), \
+                                     MAX(dc.created_at)) AS lastmod \
+             FROM directory_categories dc \
+             JOIN businesses b ON b.category_id = dc.id AND b.is_active = true \
+             WHERE b.directory_id = $1 AND coalesce(dc.slug,'') <> '' \
+               AND b.rating IS NOT NULL AND b.rating >= 4.0 \
+             GROUP BY dc.slug HAVING COUNT(b.id) >= 2 ORDER BY dc.slug",
+        )
+        .bind(d.id)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
+        for (cslug, cts) in &best_cats {
+            xml.push_str(&format!(
+                "  <url><loc>{base}/{d}/best-{c}</loc>{lm}</url>\n",
+                base = h(base),
+                d = h(&d.slug),
+                c = h(cslug),
+                lm = lastmod_xml(*cts)
+            ));
+        }
+
+        // Arm 3 — `/<city>/<service>-<citytoken>` keyword variant pages from the published
+        // programmatic set. These are intentional keyword targets too: advertised and
+        // self-canonical. Unpublished and day-tagged pages are not in this set.
+        let svc_pages: Vec<(String, String, bool, Option<chrono::DateTime<chrono::Utc>>)> =
+            sqlx::query_as(
+                "SELECT pp.slug, coalesce(ds.name,''), \
+                    EXISTS (SELECT 1 FROM businesses b \
+                            JOIN directory_categories dc ON dc.id = b.category_id \
+                            WHERE b.directory_id = pp.directory_id AND b.is_active = true \
+                              AND lower(coalesce(dc.name,'')) = lower(ds.name)) AS has_biz, \
+                    pp.updated_at \
+             FROM programmatic_pages pp \
+             LEFT JOIN directory_services ds ON ds.id = pp.service_id \
+             WHERE pp.directory_id = $1 AND pp.status = 'published' \
+               AND (pp.day_tags IS NULL OR array_length(pp.day_tags, 1) IS NULL) \
+               AND coalesce(pp.slug,'') <> '' \
+             ORDER BY pp.slug",
+            )
+            .bind(d.id)
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default();
+        for (pslug, svc_name, has_biz, pts) in &svc_pages {
+            if service_guidance(svc_name).is_none() && !has_biz {
+                continue;
+            }
+            xml.push_str(&format!(
+                "  <url><loc>{base}/{d}/{p}</loc>{lm}</url>\n",
+                base = h(base),
+                d = h(&d.slug),
+                p = h(pslug),
+                lm = lastmod_xml(*pts)
             ));
         }
     }
@@ -6844,29 +6893,7 @@ async fn render_programmatic_page(
     let site = brand_name_for(pool, dir).await;
     let hq = site_headquarters(pool).await;
     let theme = theme_for(pool, dir).await;
-    // A `<service>-<citytoken>` programmatic page is an ALIAS of this city's canonical category
-    // page (`/<city>/<category-slug>`) whenever that page is routable: it points rel=canonical
-    // there instead of at itself, so the pair stops being two self-canonical duplicates of one
-    // query. When no canonical category page exists for the service, the page is its own
-    // canonical. Routability is the SAME rule the city chips and sitemap-categories use
-    // (2026-12-06 sitemap spec, card t_fc299fb3).
-    let canonical = {
-        let canonical_cat = match service_name.as_deref().map(str::trim) {
-            Some(svc) if !svc.is_empty() => {
-                let want = svc.to_lowercase();
-                city_routable_categories_rows(pool, dir.id, &dir.city)
-                    .await
-                    .into_iter()
-                    .find(|(name, _, _, _)| name.trim().to_lowercase() == want)
-                    .map(|(_, slug, _, _)| slug)
-            }
-            _ => None,
-        };
-        match canonical_cat {
-            Some(slug) if slug != p_slug => format!("{}/{}/{}", base, dir.slug, slug),
-            _ => format!("{}/{}/{}", base, dir.slug, p_slug),
-        }
-    };
+    let canonical = format!("{}/{}/{}", base, dir.slug, p_slug);
 
     let h1 = h1_raw
         .filter(|s| !s.trim().is_empty())
