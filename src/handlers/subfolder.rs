@@ -3555,8 +3555,18 @@ async fn best_in_city_page(
     let base = origin(host, proto, fallback_domain);
     let site = brand_name_for(pool, &dir).await;
     let hq = site_headquarters(pool).await;
-    let canonical = format!("{}/{}/best-{}", base, dir.slug, cat_slug);
     let cat_url = format!("{}/{}/{}", base, dir.slug, cat_slug);
+    // `/best-<cat>` is a VIEW of the category page, so it must not claim to be the canonical
+    // document: point rel=canonical at `/<city>/<category-slug>` whenever that page is routable
+    // for this city (the same rule the chips and the sitemap use), and only fall back to
+    // self-canonical when no canonical category page exists. Two self-canonical URLs answering
+    // one query is exactly the duplicate the 2026-12-06 sitemap spec closed (card t_fc299fb3).
+    let routable = city_routable_categories_rows(pool, dir.id, &dir.city).await;
+    let canonical = if routable.iter().any(|(_, s, _, _)| s == cat_slug) {
+        cat_url.clone()
+    } else {
+        format!("{}/{}/best-{}", base, dir.slug, cat_slug)
+    };
     let label = format!("Best {} in {}, {}", cat_name, dir.city, dir.state);
 
     // The admin's own category pattern serves this surface too, via a distinct
@@ -6834,7 +6844,29 @@ async fn render_programmatic_page(
     let site = brand_name_for(pool, dir).await;
     let hq = site_headquarters(pool).await;
     let theme = theme_for(pool, dir).await;
-    let canonical = format!("{}/{}/{}", base, dir.slug, p_slug);
+    // A `<service>-<citytoken>` programmatic page is an ALIAS of this city's canonical category
+    // page (`/<city>/<category-slug>`) whenever that page is routable: it points rel=canonical
+    // there instead of at itself, so the pair stops being two self-canonical duplicates of one
+    // query. When no canonical category page exists for the service, the page is its own
+    // canonical. Routability is the SAME rule the city chips and sitemap-categories use
+    // (2026-12-06 sitemap spec, card t_fc299fb3).
+    let canonical = {
+        let canonical_cat = match service_name.as_deref().map(str::trim) {
+            Some(svc) if !svc.is_empty() => {
+                let want = svc.to_lowercase();
+                city_routable_categories_rows(pool, dir.id, &dir.city)
+                    .await
+                    .into_iter()
+                    .find(|(name, _, _, _)| name.trim().to_lowercase() == want)
+                    .map(|(_, slug, _, _)| slug)
+            }
+            _ => None,
+        };
+        match canonical_cat {
+            Some(slug) if slug != p_slug => format!("{}/{}/{}", base, dir.slug, slug),
+            _ => format!("{}/{}/{}", base, dir.slug, p_slug),
+        }
+    };
 
     let h1 = h1_raw
         .filter(|s| !s.trim().is_empty())
