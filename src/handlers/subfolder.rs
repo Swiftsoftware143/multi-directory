@@ -3153,9 +3153,11 @@ async fn category_chips(pool: &PgPool, dir: &DirectoryRec, exclude: Option<&str>
 ///
 /// The area is the one the city JSON publishes (`zaarhub::city_town_scope`): a chip exists iff
 /// that page counts a business behind it, so a chip never points at an empty category. The group
-/// aggregates (`dining`, `fine-dining`, `food-drink`) own no businesses themselves and have no
-/// category page, so they are never emitted. Rendered inline-styled because this block lives
-/// inside the SPA shell's `#app`, which does not load the SSR page CSS.
+/// aggregates (`dining`, `fine-dining`, `food-drink`) are kept out of this town-scoped row because
+/// they are branch points, not leaves; when one holds businesses directly its hub page still
+/// renders, and `sitemap_categories` advertises it under the page's own condition (Arm 1b).
+/// Rendered inline-styled because this block lives inside the SPA shell's `#app`, which does not
+/// load the SSR page CSS.
 async fn city_category_chips(pool: &PgPool, dir: &DirectoryRec) -> String {
     let mut out = String::new();
     for (name, s, n) in city_routable_categories(pool, dir).await {
@@ -3178,9 +3180,11 @@ font-weight:600;text-decoration:none\">{}<span style=\"color:#64748b;font-weight
 /// ONE source for both server-rendered category rows: the city hub's `#app` chip block
 /// (`city_category_chips`) and the navigation strip's chip row (`city_nav_html`). The area rule
 /// is the one the city JSON publishes (`zaarhub::city_town_scope`), so a category is emitted
-/// exactly when that page counts a business behind it — which is also when `/<city>/<slug>`
-/// answers 200 rather than 404. The synthesized group aggregates (`dining`, `fine-dining`,
-/// `food-drink`) own no businesses and have no category page, so they are never emitted.
+/// exactly when that page's town-scoped count is non-zero — a strict subset of the pages
+/// `/<city>/<slug>` renders (a parent hub whose businesses sit in satellite towns still answers
+/// 200). The group aggregates (`dining`, `fine-dining`, `food-drink`) are branch points and are
+/// excluded here by design; `sitemap_categories` advertises them separately under the page's own
+/// condition (Arm 1b) so a served hub is never left out of the sitemap.
 async fn city_routable_categories(pool: &PgPool, dir: &DirectoryRec) -> Vec<(String, String, i64)> {
     city_routable_categories_rows(pool, dir.id, &dir.city)
         .await
@@ -6282,6 +6286,8 @@ async fn sitemap_cities(pool: &PgPool, base: &str) -> Response<Body> {
 async fn sitemap_categories(pool: &PgPool, base: &str) -> Response<Body> {
     let mut xml = urlset_open();
     for d in active_directories(pool).await {
+        // Every URL advertised for this directory, so the hub arm below can never repeat one.
+        let mut emitted: std::collections::HashSet<String> = std::collections::HashSet::new();
         // Arm 1 — canonical city category pages: EXACTLY the pages the city hub's chip row
         // links (every category with at least one active business inside that city's own
         // scope, synthesized aggregates excluded), so the sitemap and the chips cannot
@@ -6293,6 +6299,44 @@ async fn sitemap_categories(pool: &PgPool, base: &str) -> Response<Body> {
                 d = h(&d.slug),
                 c = h(&cslug),
                 lm = lastmod_xml(cts)
+            ));
+            emitted.insert(cslug);
+        }
+
+        // Arm 1b — the category HUB pages (`/<city>/food-drink`). A parent category owns
+        // subcategories and is deliberately kept out of the chip row's town-scoped set, but
+        // `category_page` serves it when it directly holds at least one active business in the
+        // DIRECTORY (its own routability test, not the city-town-scope chip rule) — and a served
+        // hub carries its forward links: its chip row to the subcategories and its `best-` twin.
+        // The old blanket exclusion of these slugs assumed they own no businesses; nine
+        // directories assign listings straight to `food-drink`, so the hub answered 200 while
+        // the sitemap advertised only its `best-` leaf — the crawler got the branch without the
+        // branch point (David, 6 Dec 2026). The rule here is the page's own condition, so this
+        // emits every 200 hub and nothing that 404s, on any directory, without naming slugs.
+        let hub_rows: Vec<(String, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
+            "SELECT dc.slug, \
+                    GREATEST(MAX(GREATEST(b.updated_at, b.content_updated_at)), MAX(dc.created_at)) AS lastmod \
+             FROM directory_categories dc \
+             JOIN directory_categories child ON child.parent_id = dc.id \
+             JOIN directory_categories bc ON lower(bc.name) = lower(dc.name) \
+             JOIN businesses b ON b.category_id = bc.id AND b.is_active = true \
+             WHERE b.directory_id = $1 AND coalesce(dc.slug,'') <> '' \
+             GROUP BY dc.id, dc.slug, dc.name HAVING COUNT(b.id) >= 1 ORDER BY dc.slug",
+        )
+        .bind(d.id)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
+        for (cslug, cts) in &hub_rows {
+            if !emitted.insert(cslug.clone()) {
+                continue; // already emitted by Arm 1 — never advertise one URL twice
+            }
+            xml.push_str(&format!(
+                "  <url><loc>{base}/{d}/{c}</loc>{lm}</url>\n",
+                base = h(base),
+                d = h(&d.slug),
+                c = h(cslug),
+                lm = lastmod_xml(*cts)
             ));
         }
 
