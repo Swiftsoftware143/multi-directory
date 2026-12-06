@@ -2893,6 +2893,11 @@ pub fn create_router(s: AppState) -> Router {
         // answers a plain 404 "Not found" — i.e. the self URL the feed advertises was
         // dead (measured 2026-10-10). Serve the same handler at the advertised path.
         .route("/:slug/blog/feed.xml", get(blog_seo::blog_rss_feed))
+        // ── Publication RSS feeds (kanban t_f199b266) ──
+        // Ten public feeds, one per ZaarHub publication, at /feeds/<slug>.xml.
+        // Served by the app (nginx proxies every path here), built and cached so
+        // Letterman being down degrades to the last good copy instead of a 5xx.
+        .route("/feeds/:file", get(crate::feeds::serve_feed))
         // B142 — the IndexNow ownership key file. IndexNow only accepts a keyLocation at
         // the HOST ROOT (a nested path such as /api/v1/... is refused with HTTP 422), and
         // it re-fetches this PUBLIC url before it trusts a submission. 404 when unset, so

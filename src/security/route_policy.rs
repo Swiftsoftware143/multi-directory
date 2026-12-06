@@ -361,6 +361,12 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     // RSS document, the same content the `/public/directories/:slug/blog/feed.xml`
     // arm serves (added 2026-10-10; the pretty path used to 404 as a "missing asset").
     ("GET", "/:slug/blog/feed.xml", "outer-ssr"),
+    // --- /feeds/<slug>.xml -------------------------------------------
+    // Ten public RSS 2.0 feeds, one per ZaarHub publication (kanban t_f199b266).
+    // Postly Auto Post polls these to publish each issue to the newsletter's Facebook
+    // Page. Public by design: Letterman publishes no outbound feed, so this IS the
+    // publication's feed url. Read-only, no credential, no row a caller can influence.
+    ("GET", "/feeds/:file", "outer-ssr"),
     // --- /sitemap.xml (index + child sections, SEO gap 4) ------------
     ("GET", "/sitemap.xml", "outer-ssr"),
     ("GET", "/sitemap-static.xml", "outer-ssr"),
@@ -804,10 +810,12 @@ mod tests {
         // t_6a165e41, so it cannot sit behind auth_guard's session JWT).
         // minus 4 dead routes deleted in 909df28 (bookmarks GET/POST ×3 + zaarhub/featured): the
         // routes were removed, so their allowlist entries went with them and the count drops 175→171.
+        // plus the publication RSS feeds (GET /feeds/:file — ten public feeds, one per ZaarHub
+        // publication, read-only and cache-backed; kanban t_f199b266).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            171,
-            "allowlist size moved off the measured 165 (+1 IndexNow key file, +1 B187 api-key verify, +1 blog RSS self url, +1 public article read, +1 directory branding, +1 public business reviews, +1 zaarhub company footer, +1 public listing photo proxy, +1 photo cache stats, +5 sitemap section children, +1 admin MCP door, -4 dead routes 909df28 bookmarks×3 + zaarhub/featured)"
+            172,
+            "allowlist size moved off the measured 165 (+1 IndexNow key file, +1 B187 api-key verify, +1 blog RSS self url, +1 public article read, +1 directory branding, +1 public business reviews, +1 zaarhub company footer, +1 public listing photo proxy, +1 photo cache stats, +5 sitemap section children, +1 admin MCP door, -4 dead routes 909df28 bookmarks×3 + zaarhub/featured, +1 publication RSS feeds t_f199b266)"
         );
     }
 }

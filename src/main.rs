@@ -27,6 +27,7 @@ mod business_types;
 mod config;
 mod db;
 mod error;
+mod feeds;
 mod handlers;
 mod mcp;
 mod merge_fields;
