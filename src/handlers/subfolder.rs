@@ -2359,7 +2359,24 @@ async fn city_nav_html(pool: &PgPool, dir: &DirectoryRec, base: &str, canonical:
             flat.extend(g.links);
         }
     }
-    nav_strip(&crumbs, &compact_explore_groups(&[flat], usize::MAX))
+    // The keyword-variant twins: `/<city>/best-<category>`. Each category page linked its
+    // own twin, but the CITY hub — the page a crawler reaches first — linked only the plain
+    // hubs, so 361 served variants depended on the sitemap alone for discovery (measured
+    // 2026-12-06: `/apopka` carried 0 best- links). The set comes from the same call the
+    // sitemap's Arm 2 uses, so a link here and an advertised URL cannot drift, and every
+    // one of them ranks at least two rated businesses. Uncapped for the same reason the
+    // category row is: no served variant should need the sitemap to be found.
+    let best: Vec<(String, String)> = city_best_variant_categories(pool, dir.id)
+        .await
+        .into_iter()
+        .map(|(slug, name, n, _)| {
+            (
+                format!("\u{2b50} Best {} ({})", name, n),
+                format!("{}/{}/best-{}", base, dir.slug, slug),
+            )
+        })
+        .collect();
+    nav_strip(&crumbs, &compact_explore_groups(&[flat, best], usize::MAX))
 }
 
 /// The active businesses of ONE town, in the same order the city grid uses.
@@ -3232,6 +3249,37 @@ async fn city_routable_categories_rows(
         out.push((name, s, n, lm));
     }
     out
+}
+
+/// The `best-<category>` variant pages this directory serves, as `(slug, name, n, lastmod)`,
+/// most-listed first.
+///
+/// ONE rule behind both the sitemap (Arm 2) and the city hub's onward links: a variant is
+/// listed only when the page's own routability condition holds — at least two active
+/// businesses in the category rated 4.0 or better — which is exactly what
+/// `best_in_city_page` requires before it renders instead of 404ing. Measured live on
+/// 2026-12-06, all 361 advertised variants carry 2–15 listings, so the gate matches the
+/// served set. `MAX(dc.name)` collapses the network-wide and directory-scoped rows that
+/// share a slug, so one slug is emitted once (the GROUP BY is on the slug alone — adding
+/// the name to it would split those rows and advertise the same URL twice).
+async fn city_best_variant_categories(
+    pool: &PgPool,
+    dir_id: Uuid,
+) -> Vec<(String, String, i64, Option<chrono::DateTime<chrono::Utc>>)> {
+    sqlx::query_as(
+        "SELECT dc.slug, MAX(dc.name) AS name, COUNT(b.id) AS n, \
+                GREATEST(MAX(GREATEST(b.updated_at, b.content_updated_at)), \
+                         MAX(dc.created_at)) AS lastmod \
+         FROM directory_categories dc \
+         JOIN businesses b ON b.category_id = dc.id AND b.is_active = true \
+         WHERE b.directory_id = $1 AND coalesce(dc.slug,'') <> '' \
+           AND b.rating IS NOT NULL AND b.rating >= 4.0 \
+         GROUP BY dc.slug HAVING COUNT(b.id) >= 2 ORDER BY COUNT(b.id) DESC, dc.slug",
+    )
+    .bind(dir_id)
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default()
 }
 
 /// One crawlable page per category per city (`/palm-bay/roofing`).
@@ -6342,28 +6390,16 @@ async fn sitemap_categories(pool: &PgPool, base: &str) -> Response<Body> {
 
         // Arm 2 — `/<city>/best-<category-slug>` keyword variant pages. Each one is a real
         // 200 page and an intentional keyword target (David, 6 Dec 2026): keep it advertised
-        // and self-canonical. The >= 2 rated-businesses gate is the page's own routability
-        // condition, so nothing thin or 404 is emitted.
-        let best_cats: Vec<(String, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
-            "SELECT dc.slug, GREATEST(MAX(GREATEST(b.updated_at, b.content_updated_at)), \
-                                     MAX(dc.created_at)) AS lastmod \
-             FROM directory_categories dc \
-             JOIN businesses b ON b.category_id = dc.id AND b.is_active = true \
-             WHERE b.directory_id = $1 AND coalesce(dc.slug,'') <> '' \
-               AND b.rating IS NOT NULL AND b.rating >= 4.0 \
-             GROUP BY dc.slug HAVING COUNT(b.id) >= 2 ORDER BY dc.slug",
-        )
-        .bind(d.id)
-        .fetch_all(pool)
-        .await
-        .unwrap_or_default();
-        for (cslug, cts) in &best_cats {
+        // and self-canonical. The rule lives in `city_best_variant_categories` so the city
+        // hub links exactly the variants this sitemap advertises — the page's own >= 2
+        // rated-businesses routability condition, so nothing thin or 404 is emitted.
+        for (cslug, _name, _n, cts) in city_best_variant_categories(pool, d.id).await {
             xml.push_str(&format!(
                 "  <url><loc>{base}/{d}/best-{c}</loc>{lm}</url>\n",
                 base = h(base),
                 d = h(&d.slug),
-                c = h(cslug),
-                lm = lastmod_xml(*cts)
+                c = h(&cslug),
+                lm = lastmod_xml(cts)
             ));
         }
 
