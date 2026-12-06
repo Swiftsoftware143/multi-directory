@@ -3182,10 +3182,27 @@ font-weight:600;text-decoration:none\">{}<span style=\"color:#64748b;font-weight
 /// answers 200 rather than 404. The synthesized group aggregates (`dining`, `fine-dining`,
 /// `food-drink`) own no businesses and have no category page, so they are never emitted.
 async fn city_routable_categories(pool: &PgPool, dir: &DirectoryRec) -> Vec<(String, String, i64)> {
+    city_routable_categories_rows(pool, dir.id, &dir.city)
+        .await
+        .into_iter()
+        .map(|(name, slug, n, _)| (name, slug, n))
+        .collect()
+}
+
+/// The ONE SQL behind both the chip rows and `sitemap-categories.xml`: `(name, slug, count,
+/// lastmod)` for every category with at least one active business inside that city's own
+/// scope, the synthesized aggregates excluded. `lastmod` is carried so the sitemap can
+/// advertise the exact set the chips link without restating the rule (and drifting from it).
+async fn city_routable_categories_rows(
+    pool: &PgPool,
+    dir_id: Uuid,
+    city: &str,
+) -> Vec<(String, String, i64, Option<chrono::DateTime<chrono::Utc>>)> {
     let (_, _, town_filter) =
-        crate::handlers::zaarhub::city_town_scope(pool, dir.id, Some(dir.city.as_str())).await;
+        crate::handlers::zaarhub::city_town_scope(pool, dir_id, Some(city)).await;
     let rows = sqlx::query(
-        "SELECT dc.slug, dc.name, COUNT(b.id) AS n \
+        "SELECT dc.slug, dc.name, COUNT(b.id) AS n, \
+                GREATEST(MAX(GREATEST(b.updated_at, b.content_updated_at)), MAX(dc.created_at)) AS lastmod \
          FROM directory_categories dc \
          JOIN businesses b ON b.category_id = dc.id AND b.is_active = true \
          WHERE b.directory_id = $1 AND coalesce(dc.slug,'') <> '' \
@@ -3194,7 +3211,7 @@ async fn city_routable_categories(pool: &PgPool, dir: &DirectoryRec) -> Vec<(Str
          GROUP BY dc.slug, dc.name \
          ORDER BY COUNT(b.id) DESC, dc.name",
     )
-    .bind(dir.id)
+    .bind(dir_id)
     .bind(town_filter)
     .fetch_all(pool)
     .await
@@ -3204,10 +3221,11 @@ async fn city_routable_categories(pool: &PgPool, dir: &DirectoryRec) -> Vec<(Str
         let s: String = r.try_get("slug").unwrap_or_default();
         let name: String = r.try_get("name").unwrap_or_default();
         let n: i64 = r.try_get("n").unwrap_or(0);
+        let lm: Option<chrono::DateTime<chrono::Utc>> = r.try_get("lastmod").unwrap_or(None);
         if s.is_empty() || name.is_empty() {
             continue;
         }
-        out.push((name, s, n));
+        out.push((name, s, n, lm));
     }
     out
 }
@@ -6264,87 +6282,20 @@ async fn sitemap_cities(pool: &PgPool, base: &str) -> Response<Body> {
 async fn sitemap_categories(pool: &PgPool, base: &str) -> Response<Body> {
     let mut xml = urlset_open();
     for d in active_directories(pool).await {
-        let dir_id = d.id;
-        let dslug = &d.slug;
-
-        // Per-city category pages (`/<city>/<category-slug>`). Only categories with at
-        // least two active listings are advertised (thin-content gate).
-        let cats: Vec<(String, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
-            "SELECT dc.slug, GREATEST(MAX(GREATEST(b.updated_at, b.content_updated_at)), \
-                                     MAX(dc.created_at)) AS lastmod \
-             FROM directory_categories dc \
-             JOIN businesses b ON b.category_id = dc.id AND b.is_active = true \
-             WHERE b.directory_id = $1 AND coalesce(dc.slug,'') <> '' \
-             GROUP BY dc.slug HAVING COUNT(b.id) >= 2 ORDER BY dc.slug",
-        )
-        .bind(dir_id)
-        .fetch_all(pool)
-        .await
-        .unwrap_or_default();
-        for (cslug, cts) in &cats {
+        // Advertise EXACTLY the pages the city hub's chip row links: every category with
+        // at least one active business inside that city's own scope, the synthesized
+        // aggregates excluded. This is the same rule as `city_routable_categories`, so the
+        // sitemap and the chips can never disagree. The `best-<slug>` ranking pages and the
+        // programmatic `<service>-<city>` pages stay routable but are no longer advertised:
+        // they are self-canonical duplicates of these URLs and competed with them for crawl
+        // budget.
+        for (_name, cslug, _n, cts) in city_routable_categories_rows(pool, d.id, &d.city).await {
             xml.push_str(&format!(
                 "  <url><loc>{base}/{d}/{c}</loc>{lm}</url>\n",
                 base = h(base),
-                d = h(dslug),
-                c = h(cslug),
-                lm = lastmod_xml(*cts)
-            ));
-        }
-
-        // Best-rated ranking pages (`/<city>/best-<category-slug>`, SEO gap 5).
-        let best_cats: Vec<(String, Option<chrono::DateTime<chrono::Utc>>)> = sqlx::query_as(
-            "SELECT dc.slug, GREATEST(MAX(GREATEST(b.updated_at, b.content_updated_at)), \
-                                     MAX(dc.created_at)) AS lastmod \
-             FROM directory_categories dc \
-             JOIN businesses b ON b.category_id = dc.id AND b.is_active = true \
-             WHERE b.directory_id = $1 AND coalesce(dc.slug,'') <> '' \
-               AND b.rating IS NOT NULL AND b.rating >= 4.0 \
-             GROUP BY dc.slug HAVING COUNT(b.id) >= 2 ORDER BY dc.slug",
-        )
-        .bind(dir_id)
-        .fetch_all(pool)
-        .await
-        .unwrap_or_default();
-        for (cslug, cts) in &best_cats {
-            xml.push_str(&format!(
-                "  <url><loc>{base}/{d}/best-{c}</loc>{lm}</url>\n",
-                base = h(base),
-                d = h(dslug),
-                c = h(cslug),
-                lm = lastmod_xml(*cts)
-            ));
-        }
-
-        // Service × city programmatic pages (`/<city>/<service>-<city>`, SEO gap 4).
-        let svc_pages: Vec<(String, String, bool, Option<chrono::DateTime<chrono::Utc>>)> =
-            sqlx::query_as(
-                "SELECT pp.slug, coalesce(ds.name,''), \
-                    EXISTS (SELECT 1 FROM businesses b \
-                            JOIN directory_categories dc ON dc.id = b.category_id \
-                            WHERE b.directory_id = pp.directory_id AND b.is_active = true \
-                              AND lower(coalesce(dc.name,'')) = lower(ds.name)) AS has_biz, \
-                    pp.updated_at \
-             FROM programmatic_pages pp \
-             LEFT JOIN directory_services ds ON ds.id = pp.service_id \
-             WHERE pp.directory_id = $1 AND pp.status = 'published' \
-               AND (pp.day_tags IS NULL OR array_length(pp.day_tags, 1) IS NULL) \
-               AND coalesce(pp.slug,'') <> '' \
-             ORDER BY pp.slug",
-            )
-            .bind(dir_id)
-            .fetch_all(pool)
-            .await
-            .unwrap_or_default();
-        for (pslug, svc_name, has_biz, pts) in &svc_pages {
-            if service_guidance(svc_name).is_none() && !has_biz {
-                continue;
-            }
-            xml.push_str(&format!(
-                "  <url><loc>{base}/{d}/{p}</loc>{lm}</url>\n",
-                base = h(base),
-                d = h(dslug),
-                p = h(pslug),
-                lm = lastmod_xml(*pts)
+                d = h(&d.slug),
+                c = h(&cslug),
+                lm = lastmod_xml(cts)
             ));
         }
     }
