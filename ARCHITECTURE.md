@@ -1,150 +1,69 @@
-# SwiftSoftware Architecture — Single Source of Truth
-# Last updated: 2026-07-24
-# IF YOU CHANGE ANYTHING BELOW, UPDATE THIS FILE.
+# Multi-Directory — per-app architecture notes
 
-## Golden Rules (Read Before Touching ANY App)
+**The authoritative source of truth is the fleet standard: `/opt/swift/docs/ARCHITECTURE.md`**
+(version v1, 2026-12-07). That file governs how *every* app houses data, integrates, and secures
+itself. Do not re-derive its rules here. This file records only what is **specific to
+Multi-Directory** and where it currently stands against the fleet standard's rollout phases.
 
-### Rule 1: One VPS, One Brain
-All 7 apps share this Miami VPS. No app owns the entire machine.
-- CARGO_BUILD_JOBS=1 always (2GB RAM constraint)
-- One build at a time — check `ps aux | grep rustc` before starting
-- If load > 3.0 or memory > 80%, STOP. Tell David.
+## Identity & deployment facts
 
-### Rule 2: FunnelSwift IS the Affiliate Hub
-There is ONE affiliate system and it lives in FunnelSwift.
-- FunnelSwift owns: affiliate codes, tracking links, clicks, conversions, commissions, payouts
-- FunnelSwift admin = affiliate director
-- ALL other apps sync their plans INTO FunnelSwift's `affiliate_products` table
-- NO other app has independent commission/affiliate logic beyond plan sync
+| Fact | Value |
+|------|-------|
+| Repo | `/opt/swift/apps/multi-directory` |
+| Binary | `multidirectory` (Rust / axum 0.7) |
+| Runtime | Docker container `multidirectory`, `/app/multidirectory`, binds `127.0.0.1:8089` behind nginx |
+| DB | `postgres://…@localhost:5432/multi_directory` |
+| Deploy | `md-record-build.sh <sha> --deploy` (build + swap + parity + provenance). In-place `build+restart` is refused; `md-provenance-gate.sh` gates restart. |
+| Build gate | `cargo fmt` → `cargo check` → `cargo clippy -- -D warnings` → `cargo test` → one release build |
 
-### Rule 3: Two Free Plans in FunnelSwift
-| Plan | Slug | Entry Point | What User Gets |
-|------|------|-------------|----------------|
-| Free | `free` | `app.funnelswift.net/signup` | Full CRM dashboard |
-| Kinetic Free | `kinetic_free` | `funnelswift.net/kinetic` (modal) | Bio-link card + lead capture |
+## Two identity tables (read the fleet standard S1/S2, then this)
 
-### Rule 4: The Commissionable Catalogue Is FunnelSwift-Owned
-FunnelSwift owns `affiliate_products`; a sibling app does NOT push its plans into it. The endpoint
-that used to accept them is RETIRED (kanban t_141162e7) and its senders were deleted:
-```
-[App] → POST /api/v1/internal/sync-affiliate-plan → REMOVED (no receiver, no sender)
-```
-Why it could never work — both decided after it was written:
-- The receiver required the plan to exist in FunnelSwift's OWN `plans` table (ONE WRITER, kanban
-  t_6d326447). A sibling's `plan_id` is a uuid from a different database and can never resolve —
-  measured live 2026-10-01: a perfectly-keyed call answers `400 plan <uuid> not found`, writes nothing.
-- Migration 070 (David, 2026-09-29) allows an affiliate product ONLY for a free plan, so the live
-  catalogue is exactly one `… Free` / `$0` row per app (7 rows measured 2026-10-01: two FunnelSwift
-  plans by `plan_id`, one tag-linked row per sibling `source_app`).
+Multi-Directory mints **two** session shapes, and any principal check must answer for both or it
+401s every visitor:
 
-The cross-app call that IS live is the commission trigger — an app fires it from its own plan-change
-path when a referred customer moves onto a paid plan:
-```
-[App] → POST /api/v1/internal/affiliate/upgrade-event (header x-internal-key) → [FunnelSwift]
-```
+- `users` — staff / directory operators / business owners. `sub = users.id`.
+- `visitor_accounts` — portal shoppers (business portal + public sign-in). `sub = visitor_accounts.id`,
+  `tid = nil`, `role = "visitor"`.
 
-### Rule 5: Zaarcash ≠ Affiliate
-- **Zaarcash** = loyalty points, owned by IncentiveSwift, used by ZaarHub
-- **Affiliate** = commission tracking, owned by FunnelSwift, used by ALL apps
-- These are COMPLETELY separate. Never merge them.
-- Multi-Directory: has loyalty proxy (Zaarcash) ONLY. No affiliate logic.
+One boundary: `routes::auth_guard` (route_layer on the whole app). `operator_guard` / `tenant_guard`
+/ `cron_guard` sit behind it. Handlers read claims; `tenant_scope.rs` holds the directory/business
+scope guards (`assert_directory_admin`, `can_admin_directory`, `caller_tenant`).
 
-## App Directory & Port Map
+## Security modules (in `src/security/`)
 
-| App | Path | Port | Service | Domain |
-|-----|------|------|---------|--------|
-| Multi-Directory | `/opt/swift/multidirectory-rust` | 3001 | multidirectory | directory.mcontrol.fyi |
-| CoreSwift CRM | `/opt/swift/coreswift` | 8084 | coreswift-crm | coreswiftcrm.com |
-| FunnelSwift | `/opt/swift/funnelswift` | 8080 | funnelswift | funnelswift.net |
-| IncentiveSwift | `/opt/swift/incentiveswift` | 8083 | incentiveswift-api | incentiveswift.com |
-| WorkflowSwift | `/opt/swift/workflowswift` | 8085 | workflowswift-api | workflowswift.com |
-| MissedCall | `/opt/swift/missedcall_respondr` | 8088 | missedcall-respondr | missedcallrespondr.com |
-| ADA Swift | `/opt/swift/adaswift` | 8087 | adaswift | adaswift.com |
+- `provider_key_crypto.rs` — AES-256 at-rest encryption for BYOK credentials (`enc:v1:` prefix,
+  master key in `PROVIDER_KEY_ENC_SECRET`, never in the DB; fail-closed).
+- `route_policy.rs` — default-deny allowlist of routes a credential-less caller may hit.
+- `email_addr.rs` — shared email syntax check at every login-identity write.
+- `password_check.rs` — "invalid credentials", never a 500, on an unparseable stored hash.
+- `rate_limit.rs` — in-memory sliding-window limiter (added 2026-12-07, fleet S8). TIGHT
+  (10/5min/IP) on the auth routes; LOOSE (30/60s/IP) on the anonymous form submits.
 
-## Database
-All apps share one Postgres instance (Docker: swift-postgres-1).
-- Host: 127.0.0.1:5432
-- User: swift
-- Each app has its own database: `coreswift`, `funnelswift`, `incentiveswift`, etc.
+## Host-based tenant resolution
 
-## Each App's Responsibility
+`seo_canonical.rs` — one brand host per directory (from `networks.root_domain`), canonicalised
+absolutely to it, fail-safe `noindex` on the factory host (`directory.mcontrol.fyi`).
 
-### 1. FunnelSwift — The Affiliate Hub
-- **AFFILIATE SYSTEM**: Codes, links, tracking, conversions, commissions, payouts
-- **Owns**: `affiliate_products`, `affiliate_users`, `affiliate_clicks`, `affiliate_conversions`, `affiliate_links`
-- **Two free entry points**: Kinetic modal + standard signup page
-- **Cross-app call**: `POST /api/v1/internal/affiliate/upgrade-event` (`x-internal-key` header) — a sibling's paid upgrade credits the referring affiliate. The plan→product sync route was RETIRED (kanban t_141162e7).
+## Where this app sits vs. the fleet rollout
 
-### 2. Multi-Directory — Directory SaaS
-- **Zaarcash loyalty proxy** → IncentiveSwift (routes loyalty requests)
-- **NO affiliate logic** (was removed, do NOT re-add)
-- Serves ZaarHub frontend + multiple tenant directories
-- Onboarding survey system for city/preference config
+Multi-Directory is **Phase 5 in the fleet standard = "audit pack only"**. Concretely, today:
 
-### 3. CoreSwift CRM — CRM Platform
-- **Plan sync to FunnelSwift** via `src/native_apps/connectors/funnelswift.rs`
-- **Webhook system** for cross-app events
-- **Branch**: `master` (NOT `main`)
-- **Affiliates module**: plans handler reads from `affiliates` table, syncs to FunnelSwift
+- ✅ Rate limiting on public ingress (S8, partial) — added 2026-12-07.
+- ✅ Credential encryption at rest (S5, partial — existing `enc:v1` pattern predates the
+  standard's envelope/key_version; see `provider_key_crypto.rs`).
+- ✅ App-level tenant predicates (`WHERE tenant_id = $1`) everywhere.
+- ❌ RLS `FORCE` + non-owner role (S/D4) — not yet applied here; that is Phase 5 work.
+- ❌ Outbox `delivery_job` for cross-app sends (D3) — CoreSwift pushes still fire-and-forget
+  `tokio::spawn` from the request path. Same Phase 5 gap.
+- ❌ Versioned immutable definitions (D2) — `directory_surveys.questions` is JSONB but publishes
+  in place; `survey_responses` binds `survey_id`, not a version. **Deferred** — the fleet standard
+  says "leave working rigid tables alone" and sequences directory as Phase 5; do not backfill a
+  versioning refactor here ahead of that.
 
-### 4. IncentiveSwift — Loyalty/Zaarcash Engine
-- **OWNS Zaarcash**: points per check-in, credit rate, offers, vouchers, rewards
-- **Credit rate config**: per-tenant, defaults to 10 (10 Zaarcash per $1)
-- **Plan sync to FunnelSwift**: `src/handlers/plans_handler.rs`
-- **DO NOT touch Zaarcash/loyalty code** when modifying affiliate wiring
+## Golden rules carried over (still true)
 
-### 5. WorkflowSwift — Workflow Automation
-- **Plan sync to FunnelSwift**: `src/handlers/plan_handler.rs`
-- n8n integration via `n8n.swiftsoftware.net:5678`
-- Affiliates handler is thin CRUD for local table only
-
-### 6. MissedCall Respondr — Missed Call Management
-- **Plan sync + checkout conversions** → FunnelSwift
-- Checkout fires `POST /api/v1/webhooks/conversion` to FunnelSwift
-- Affiliates handler is local CRUD
-
-### 7. ADA Swift — ADA Compliance Scanning
-- **Service under SwiftImpact Solutions** (not a standalone SaaS)
-- **Plan sync to FunnelSwift**: `src/handlers/plans_handler.rs`
-- Scans are free, affiliates get paid on plan upgrades only
-- `ADASwift Monthly Scan` is INACTIVE in affiliate_products
-
-## Cross-App Flow: Affiliate Signup → Commission
-
-```
-1. Affiliate signs up on FunnelSwift → gets affiliate code (AFF-XXXX)
-2. Affiliate creates Kinetic card → gets /k/:slug with ?src= param tracking
-3. Lead finds card → submits info on the card
-   → Auto-created account on FunnelSwift (kinetic_free plan)
-   → Tagged with affiliate's tag
-   → affiliate_conversions row (pending, $5.00)
-4. Lead upgrades to paid plan on FunnelSwift
-   → Commission calculated by plan price × commission_rate
-   → affiliate_conversions updated to "approved"
-5. Affiliate sees earnings in FunnelSwift dashboard
-```
-
-## Anti-Rules (Never Do These)
-
-- ❌ Create a separate affiliate module in any app other than FunnelSwift
-- ❌ Add `affiliate_code` processing to non-FunnelSwift signup handlers
-- ❌ Build parallel sub-agents for builds (serial only)
-- ❌ Use `#[allow(...)]` to silence compiler warnings — fix the code
-- ❌ Use `.unwrap()` or `.expect()` in production code
-- ❌ Merge Zaarcash (loyalty) with Affiliate (commission) — they are separate
-
-## Deployment Sequence
-
-1. Run `cargo check` → fix errors
-2. Run `cargo test` → fix failures
-3. Run `cargo clippy -- -D warnings` → fix warnings
-4. `cargo build --release` (CARGO_BUILD_JOBS=1)
-5. `cp target/release/{binary} /opt/swift/{app}/{binary}`
-6. `systemctl restart {service}.service`
-7. `curl -s localhost:{port}/api/health` → verify 200
-
-## Git
-- All repos use `origin` remote
-- CoreSwift uses `master` branch, all others use `main`
-- Never force push
-- Use `/opt/swift/sync-to-repo.sh` for bulk VPS→GitHub sync
+- One build at a time; `CARGO_BUILD_JOBS=1`.
+- No `.unwrap()`/`.expect()` in production paths.
+- Migrations are numbered, forward-only, additive, idempotent, applied once.
+- Commit + push per item; deploy once at the end of a software's work; prove the deploy against
+  the running binary, never mtime.
