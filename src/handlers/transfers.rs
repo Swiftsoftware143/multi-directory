@@ -207,7 +207,7 @@ async fn write_event(
 
 fn sanitize_fee_direction(v: Option<String>, fallback: &str) -> String {
     match v.as_deref() {
-        Some("incoming") | Some("outgoing") | Some("platform") => v.unwrap(),
+        Some(d @ ("incoming" | "outgoing" | "platform")) => d.to_string(),
         _ => fallback.to_string(),
     }
 }

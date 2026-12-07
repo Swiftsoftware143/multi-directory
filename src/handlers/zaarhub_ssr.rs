@@ -511,7 +511,7 @@ pub async fn render_listing_page(
         None => None,
     };
 
-    if row.is_none() {
+    let Some(r) = row else {
         // A real 404, not a 200 with a "not found" body: the soft 404 is what let
         // Google index URLs that lead nowhere.
         let body = format!(
@@ -523,9 +523,8 @@ pub async fn render_listing_page(
             axum::response::Html(body),
         )
             .into_response();
-    }
+    };
 
-    let r = row.unwrap();
     let name: String = r.try_get("business_name").unwrap_or_default();
     let cat: Option<String> = r.try_get("category").unwrap_or(None);
     let desc: Option<String> = r.try_get("description").unwrap_or(None);

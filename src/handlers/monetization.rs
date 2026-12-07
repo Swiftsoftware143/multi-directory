@@ -3211,15 +3211,13 @@ pub async fn get_business_ad_earnings(
             .fetch_optional(&s.db)
             .await?;
 
-    if sponsor_id.is_none() {
+    let Some(sid) = sponsor_id else {
         return Ok(Json(json!({
             "total_earned": "0",
             "by_schedule": [],
             "total_schedules": 0
         })));
-    }
-
-    let sid = sponsor_id.unwrap();
+    };
 
     let total: String = sqlx::query_scalar::<_, Option<rust_decimal::Decimal>>(
         r#"SELECT COALESCE(SUM(amount), 0) FROM ad_earnings WHERE sponsor_id = $1 AND status = 'paid'"#

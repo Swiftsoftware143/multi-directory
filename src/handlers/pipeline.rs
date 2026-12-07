@@ -151,7 +151,12 @@ async fn find_existing_by_name_city(
 
 fn merge_business(existing: &Value, incoming: &IngestBusiness) -> Value {
     let mut result = existing.clone();
-    let obj = result.as_object_mut().unwrap();
+    // `row_to_json` always yields an object for a live row, but merge_business is a general
+    // helper on a `Value` — a non-object must degrade to "keep the incoming record", never a
+    // panic that aborts the whole server (panic = "abort").
+    let Some(obj) = result.as_object_mut() else {
+        return result;
+    };
 
     if let Some(ref name) = incoming.name {
         if !name.is_empty() {

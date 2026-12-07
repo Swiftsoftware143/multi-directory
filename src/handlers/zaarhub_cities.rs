@@ -223,7 +223,11 @@ pub async fn list_city_listings(
             (rows, total)
         }
         (true, false) => {
-            let cat = params.category.as_ref().unwrap();
+            // `has_cat` true ⇒ `params.category` is Some — bind it, never unwrap, so a future
+            // mismatch between the boolean and the option degrades to a 400, not a server abort.
+            let cat = params.category.as_deref().ok_or_else(|| {
+                AppError::BadRequest("category required when filtering by category".to_string())
+            })?;
             let count = sqlx::query("SELECT COUNT(*) AS cnt FROM business_listings WHERE city_page_id = $1 AND category = $2")
                 .bind(city_page_id).bind(cat)
                 .fetch_one(&state.db).await?;
@@ -247,7 +251,9 @@ pub async fn list_city_listings(
             (rows, total)
         }
         (false, true) => {
-            let search = params.search.as_ref().unwrap();
+            let search = params.search.as_deref().ok_or_else(|| {
+                AppError::BadRequest("search required when searching".to_string())
+            })?;
             let count = sqlx::query("SELECT COUNT(*) AS cnt FROM business_listings WHERE city_page_id = $1 AND (business_name ILIKE '%' || $2 || '%' OR description ILIKE '%' || $2 || '%')")
                 .bind(city_page_id).bind(search)
                 .fetch_one(&state.db).await?;
@@ -271,8 +277,12 @@ pub async fn list_city_listings(
             (rows, total)
         }
         (true, true) => {
-            let cat = params.category.as_ref().unwrap();
-            let search = params.search.as_ref().unwrap();
+            let cat = params.category.as_deref().ok_or_else(|| {
+                AppError::BadRequest("category required when filtering".to_string())
+            })?;
+            let search = params.search.as_deref().ok_or_else(|| {
+                AppError::BadRequest("search required when searching".to_string())
+            })?;
             let count = sqlx::query("SELECT COUNT(*) AS cnt FROM business_listings WHERE city_page_id = $1 AND category = $2 AND (business_name ILIKE '%' || $3 || '%' OR description ILIKE '%' || $3 || '%')")
                 .bind(city_page_id).bind(cat).bind(search)
                 .fetch_one(&state.db).await?;
