@@ -224,6 +224,20 @@ pub async fn upsert_survey_config(
     .await
     .map_err(|e| AppError::Internal(format!("Could not save the survey: {e}")))?;
 
+    // Fleet D2: publishing cuts an immutable snapshot (same helper as the builder path).
+    if status == "published" {
+        let survey_id: Uuid = sqlx::query_scalar(
+            "SELECT id FROM directory_surveys WHERE directory_id = $1 AND audience = 'customer'",
+        )
+        .bind(directory_id)
+        .fetch_one(&s.db)
+        .await?;
+        crate::handlers::onboarding_questionnaire::snapshot_published_version(
+            &s.db, survey_id, &questions,
+        )
+        .await?;
+    }
+
     // Sync feature_config.onboarding_survey
     sync_feature_config(&s.db, directory_id, enabled).await?;
 
@@ -1012,11 +1026,15 @@ pub async fn public_submit_survey(
     }
 
     // ── Store the response. This is the step that must never fail silently. ──
+    // Fleet D2: record WHICH published version the respondent answered, so a later questionnaire
+    // edit cannot detach this row from the questions it saw (survey_version is the version the
+    // public widget was served; NULL only for rows written before versioning existed).
     let response = sqlx::query_as::<_, SurveyResponse>(
         r#"INSERT INTO survey_responses
             (survey_id, visitor_account_id, visitor_fingerprint, directory_id, answers,
-             applied_tags, audience)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
+             applied_tags, audience, survey_version)
+           VALUES ($1, $2, $3, $4, $5, $6, $7,
+                   (SELECT MAX(version) FROM directory_survey_versions WHERE survey_id = $1))
            RETURNING *"#,
     )
     .bind(config.id)

@@ -419,6 +419,47 @@ async fn assert_directory(db: &sqlx::PgPool, directory_id: &Uuid) -> Result<(), 
     Ok(())
 }
 
+/// Cut an immutable published snapshot into `directory_survey_versions` (fleet D2).
+///
+/// Publishing increments the version and stores the questions the public is about to be served.
+/// Responses record which version they answered; this row is what a historical answer resolves
+/// against even after a later edit rewrites `directory_surveys.questions`. No-op when the new
+/// questions are identical to the latest snapshot (a re-publish of an unchanged draft must not
+/// mint a new version).
+pub async fn snapshot_published_version(
+    db: &sqlx::PgPool,
+    survey_id: Uuid,
+    questions: &Value,
+) -> Result<(), AppError> {
+    let latest: Option<(i32, Value)> = sqlx::query_as(
+        r#"SELECT version, questions FROM directory_survey_versions
+            WHERE survey_id = $1 ORDER BY version DESC LIMIT 1"#,
+    )
+    .bind(survey_id)
+    .fetch_optional(db)
+    .await?;
+
+    if let Some((_, q)) = &latest {
+        if q == questions {
+            return Ok(());
+        }
+    }
+
+    let next = latest.map(|(v, _)| v + 1).unwrap_or(0);
+    sqlx::query(
+        r#"INSERT INTO directory_survey_versions (survey_id, version, questions)
+            VALUES ($1, $2, $3)
+            ON CONFLICT (survey_id, version) DO UPDATE SET questions = EXCLUDED.questions"#,
+    )
+    .bind(survey_id)
+    .bind(next)
+    .bind(questions)
+    .execute(db)
+    .await?;
+
+    Ok(())
+}
+
 // ── GET /api/v1/admin/onboarding/question-types ─────────────────────────────
 
 /// The builder's type picker is served from the backend constant, never hardcoded in the page.
@@ -719,6 +760,19 @@ pub async fn upsert_questionnaire(
     .execute(&s.db)
     .await
     .map_err(|e| AppError::Internal(format!("Could not save the questionnaire: {e}")))?;
+
+    // Fleet D2: publishing cuts an immutable snapshot into directory_survey_versions, so a later
+    // edit can never detach historical responses from the questions they actually answered.
+    if status == "published" {
+        let survey_id: Uuid = sqlx::query_scalar(
+            "SELECT id FROM directory_surveys WHERE directory_id = $1 AND audience = $2",
+        )
+        .bind(directory_id)
+        .bind(&audience)
+        .fetch_one(&s.db)
+        .await?;
+        snapshot_published_version(&s.db, survey_id, &questions).await?;
+    }
 
     // The public GET gates on feature_config.onboarding_survey too, so keep it in step.
     let current_config: Value = sqlx::query_scalar(
