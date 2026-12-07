@@ -12,3 +12,7 @@ pub mod email_addr;
 // Credential verification that answers "invalid credentials" — never a 500 — when the STORED hash
 // cannot be parsed (measured live 2026-10-30: a damaged row answered 500 at the login endpoint).
 pub mod password_check;
+
+// In-memory sliding-window rate limiting for the public auth + write surfaces (login brute-force
+// and form spam). Applied as route_layer on the specific public routes, not globally.
+pub mod rate_limit;

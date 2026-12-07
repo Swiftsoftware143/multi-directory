@@ -15,12 +15,37 @@ pub fn create_router(s: AppState) -> Router {
     // ??? Public API routes (no auth needed)
     let all_routes = Router::new()
         .route("/health", get(health_check))
-        .route("/auth/login", post(auth_handler::login))
-        .route("/auth/register", post(auth_handler::register))
-        .route("/auth/forgot-password", post(auth_handler::forgot_password))
-        .route("/auth/reset-password", post(auth_handler::reset_password))
+        .route(
+            "/auth/login",
+            post(auth_handler::login).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
+        .route(
+            "/auth/register",
+            post(auth_handler::register).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
+        .route(
+            "/auth/forgot-password",
+            post(auth_handler::forgot_password).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
+        .route(
+            "/auth/reset-password",
+            post(auth_handler::reset_password).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
         // ? SSO Role Switcher (Stage 5)
-        .route("/auth/switch-role", post(sso::switch_role))
+        .route(
+            "/auth/switch-role",
+            post(sso::switch_role).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
         .route("/auth/linked-accounts", get(sso::get_linked_accounts))
         .route(
             "/directories",
@@ -738,9 +763,12 @@ pub fn create_router(s: AppState) -> Router {
             "/directories/:slug/businesses/:business_id/deals",
             get(deals::list_business_deals),
         )
+        .route("/submissions", get(submissions::list_submissions))
         .route(
             "/submissions",
-            get(submissions::list_submissions).post(submissions::create_submission),
+            post(submissions::create_submission).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
         )
         .route(
             "/submissions/:id",
@@ -946,7 +974,12 @@ pub fn create_router(s: AppState) -> Router {
         .route("/b2b/co-op/deals/active", get(coop::active_deals))
         .route("/b2b/co-op/deals/:id/commit", post(coop::commit_to_deal))
         // B2B Marketplace (Phase 4 — BL23)
-        .route("/b2b/register", post(b2b::b2b_register))
+        .route(
+            "/b2b/register",
+            post(b2b::b2b_register).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
         // Supplier onboarding invite link (card B82) — the token is the credential, so these
         // sit in `is_public` (mail-client links have no session). The admin mint above stays
         // behind `operator_guard`.
@@ -1117,7 +1150,9 @@ pub fn create_router(s: AppState) -> Router {
         // ??? Onboarding survey public endpoints (MUST come before :slug routes)
         .route(
             "/public/directories/:slug/survey/respond",
-            post(onboarding_survey::public_submit_survey),
+            post(onboarding_survey::public_submit_survey).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
         )
         .route(
             "/public/directories/:slug/survey",
@@ -2029,8 +2064,18 @@ pub fn create_router(s: AppState) -> Router {
                 .route_layer(middleware::from_fn_with_state(s.clone(), operator_guard)),
         )
         // ? Visitor account routes (no auth — self-contained)
-        .route("/visitor/register", post(portal::visitor_register))
-        .route("/visitor/login", post(portal::visitor_login))
+        .route(
+            "/visitor/register",
+            post(portal::visitor_register).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
+        .route(
+            "/visitor/login",
+            post(portal::visitor_login).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
         .route(
             "/visitor/profile",
             get(portal::visitor_profile).put(portal::update_visitor_profile),
@@ -2252,11 +2297,26 @@ pub fn create_router(s: AppState) -> Router {
             get(portal::get_directory_features).put(portal::update_directory_features),
         )
         // ? Public endpoints (no auth required)
-        .route("/messages/:business_id", post(messaging::send_message))
+        .route(
+            "/messages/:business_id",
+            post(messaging::send_message).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
+        )
         // Card B90 (Thumbtack parity) — "get multiple quotes for one job": fan a quote request out
         // to the other pros matched by category and area. Public like a direct message.
-        .route("/quotes/broadcast", post(messaging::broadcast_quote))
-        .route("/businesses/:id/claim", post(visitors::claim_business))
+        .route(
+            "/quotes/broadcast",
+            post(messaging::broadcast_quote).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
+        )
+        .route(
+            "/businesses/:id/claim",
+            post(visitors::claim_business).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
+        )
         // The public business page's preferred reviews call (approved rows only, no reviewer
         // address). Registered here so that page stops paying a 404 before its fallback.
         .route(
@@ -2271,9 +2331,12 @@ pub fn create_router(s: AppState) -> Router {
                 .get(businesses::list_business_images)
                 .put(businesses::set_business_images),
         )
+        .route("/city-requests", get(visitors::get_city_requests))
         .route(
             "/city-requests",
-            get(visitors::get_city_requests).post(visitors::request_city),
+            post(visitors::request_city).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
         )
         // ??? ZaarHub community frontend API (non-overlapping legacy routes, others migrated to zaarhub_cities)
         .route("/zaarhub/activity", get(zaarhub::get_activity))
