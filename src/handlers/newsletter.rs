@@ -717,6 +717,16 @@ pub async fn add_subscriber(
     headers: HeaderMap,
     JsonBody(req): JsonBody<AddSubscriberRequest>,
 ) -> ApiResult<impl IntoResponse> {
+    // Lead-capture input contract v1: email judged server-side (422 with the fleet sentence),
+    // name optional but length-bounded; both stored normalised (email lower-cased).
+    let email = crate::lead_input::validate_email(&req.email).map_err(AppError::Validation)?;
+    let name = match req.name.as_deref() {
+        Some(n) if !n.trim().is_empty() => {
+            Some(crate::lead_input::validate_name(n).map_err(AppError::Validation)?)
+        }
+        _ => None,
+    };
+
     let dir = sqlx::query_as::<_, (Uuid,)>("SELECT id FROM directories WHERE slug = $1")
         .bind(&slug)
         .fetch_optional(&s.db)
@@ -731,8 +741,8 @@ pub async fn add_subscriber(
            RETURNING *"#
     )
     .bind(dir.0)
-    .bind(&req.email)
-    .bind(&req.name)
+    .bind(&email)
+    .bind(&name)
     .fetch_one(&s.db)
     .await?;
 
@@ -741,13 +751,13 @@ pub async fn add_subscriber(
     // fixture domain (or a harness marker) is fleet machinery, not a customer: neither the
     // CoreSwift contact nor the tag-sync list add may run.
     let probe = crate::probe_harness::from_headers(&headers);
-    let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &req.email);
+    let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &email);
     // Push to CoreSwift CRM with city tag (fire-and-forget, log on failure)
     if signup_origin.is_customer() {
         let db = s.db.clone();
         let dir_id = dir.0;
-        let email = req.email.clone();
-        let name = req.name.clone();
+        let email = email.clone();
+        let name = name.clone();
         tokio::spawn(async move {
             match crate::coreswift::push_newsletter_signup(&db, dir_id, &email, name.as_deref())
                 .await
@@ -827,6 +837,16 @@ pub async fn add_global_subscriber(
     headers: HeaderMap,
     JsonBody(req): JsonBody<AddSubscriberRequest>,
 ) -> ApiResult<impl IntoResponse> {
+    // Lead-capture input contract v1: same server-side email/name validation as the per-directory
+    // signup — the global signup is a lead capture too.
+    let email = crate::lead_input::validate_email(&req.email).map_err(AppError::Validation)?;
+    let name = match req.name.as_deref() {
+        Some(n) if !n.trim().is_empty() => {
+            Some(crate::lead_input::validate_name(n).map_err(AppError::Validation)?)
+        }
+        _ => None,
+    };
+
     // Resolve the "global" directory, or fall back to the first directory
     let dir_id = match sqlx::query_scalar::<_, Uuid>(
         "SELECT id FROM directories WHERE slug = 'zaarhub' OR slug = 'global' ORDER BY created_at ASC LIMIT 1"
@@ -854,8 +874,8 @@ pub async fn add_global_subscriber(
            RETURNING *"#
     )
     .bind(dir_id)
-    .bind(&req.email)
-    .bind(&req.name)
+    .bind(&email)
+    .bind(&name)
     .fetch_one(&s.db)
     .await?;
 
@@ -863,13 +883,13 @@ pub async fn add_global_subscriber(
     // `probe_harness::classify_claim` the claim path uses. Reserved fixture domain or harness
     // marker => fleet machinery: neither the CoreSwift contact nor the tag-sync list add runs.
     let probe = crate::probe_harness::from_headers(&headers);
-    let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &req.email);
+    let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &email);
     // Push to CoreSwift CRM with "Global" tag (fire-and-forget, log on failure)
     if signup_origin.is_customer() {
         let db = s.db.clone();
         let dir_id_clone = dir_id;
-        let email = req.email.clone();
-        let name = req.name.clone();
+        let email = email.clone();
+        let name = name.clone();
         tokio::spawn(async move {
             // Try the standard directory-based push first (it'll use whatever list is configured)
             if dir_id_clone != Uuid::nil() {

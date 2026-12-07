@@ -75,6 +75,19 @@ pub async fn send_message(
 ) -> Result<Json<MessageResponse>, AppError> {
     let db = &s.db;
 
+    // Lead-capture input contract v1 (fleet constant): the enquiry form's name and email are
+    // judged SERVER-side, not by the browser's `required`/`type="email"` hint. A guest (no
+    // visitor token) must supply both — they are the lead's identity and reply-to. A logged-in
+    // visitor's name/email come from their account (validated at signup) and win over the form.
+    let guest_name = match body.name.as_deref() {
+        Some(n) => Some(crate::lead_input::validate_name(n).map_err(AppError::Validation)?),
+        None => None,
+    };
+    let guest_email = match body.email.as_deref() {
+        Some(e) => Some(crate::lead_input::validate_email(e).map_err(AppError::Validation)?),
+        None => None,
+    };
+
     // Validate business exists and is active
     let biz_exists: (bool,) = sqlx::query_as(
         "SELECT EXISTS(SELECT 1 FROM businesses WHERE id = $1 AND is_active = true)",
@@ -99,10 +112,15 @@ pub async fn send_message(
 
         match user_info {
             Some((name, email)) => (Some(name), Some(email)),
-            None => (body.name.clone(), body.email.clone()),
+            None => (guest_name, guest_email),
         }
     } else {
-        (body.name.clone(), body.email.clone())
+        // Anonymous guest: name + email are the lead's identity — both required.
+        let name = guest_name
+            .ok_or_else(|| AppError::Validation(crate::lead_input::NAME_SENTENCE.to_string()))?;
+        let email = guest_email
+            .ok_or_else(|| AppError::Validation(crate::lead_input::EMAIL_SENTENCE.to_string()))?;
+        (Some(name), Some(email))
     };
 
     let msg_id: Uuid = sqlx::query_scalar(
@@ -334,6 +352,17 @@ pub async fn broadcast_quote(
 ) -> Result<Json<BroadcastQuoteResponse>, AppError> {
     let db = &s.db;
 
+    // Lead-capture input contract v1: same server-side name/email validation as the direct
+    // enquiry — the quote fan-out is a lead capture too, and the browser hint is bypassable.
+    let guest_name = match body.name.as_deref() {
+        Some(n) => Some(crate::lead_input::validate_name(n).map_err(AppError::Validation)?),
+        None => None,
+    };
+    let guest_email = match body.email.as_deref() {
+        Some(e) => Some(crate::lead_input::validate_email(e).map_err(AppError::Validation)?),
+        None => None,
+    };
+
     if body.message.trim().is_empty() {
         return Err(AppError::BadRequest("message is required".into()));
     }
@@ -395,10 +424,15 @@ pub async fn broadcast_quote(
         .await?;
         match user_info {
             Some((name, email)) => (Some(name), Some(email)),
-            None => (body.name.clone(), body.email.clone()),
+            None => (guest_name, guest_email),
         }
     } else {
-        (body.name.clone(), body.email.clone())
+        // Anonymous guest: name + email are the lead's identity — both required.
+        let name = guest_name
+            .ok_or_else(|| AppError::Validation(crate::lead_input::NAME_SENTENCE.to_string()))?;
+        let email = guest_email
+            .ok_or_else(|| AppError::Validation(crate::lead_input::EMAIL_SENTENCE.to_string()))?;
+        (Some(name), Some(email))
     };
 
     let mut sent = 0usize;

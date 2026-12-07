@@ -131,14 +131,20 @@ pub async fn create_booking(
     Path((slug, business_id_or_slug)): Path<(String, String)>,
     Json(req): Json<BookingRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    if req.contact_name.trim().is_empty() {
-        return Err(AppError::Validation("contact_name is required".to_string()));
-    }
-    if req.contact_email.trim().is_empty() {
-        return Err(AppError::Validation(
-            "contact_email is required".to_string(),
-        ));
-    }
+    // Lead-capture input contract v1 (fleet constant): the booking's name, email and phone are
+    // judged server-side with the fleet sentences and stored normalised. The phone is the surface
+    // that proves "a letter in the phone box is refused" and "+1 (813) 555-0197 is accepted and
+    // stored as +18135550197".
+    let contact_name =
+        crate::lead_input::validate_name(&req.contact_name).map_err(AppError::Validation)?;
+    let contact_email =
+        crate::lead_input::validate_email(&req.contact_email).map_err(AppError::Validation)?;
+    let contact_phone = match req.contact_phone.as_deref() {
+        Some(p) if !p.trim().is_empty() => {
+            Some(crate::lead_input::validate_phone(p).map_err(AppError::Validation)?)
+        }
+        _ => None,
+    };
     if req.preferred_date.trim().is_empty() {
         return Err(AppError::Validation(
             "preferred_date is required (YYYY-MM-DD)".to_string(),
@@ -194,9 +200,9 @@ pub async fn create_booking(
         "calendar_slug": &calendar_slug,
         "slot_name": "Appointment Booking",
         "business_name": &business_name,
-        "contact_name": &req.contact_name,
-        "contact_email": &req.contact_email,
-        "contact_phone": req.contact_phone,
+        "contact_name": &contact_name,
+        "contact_email": &contact_email,
+        "contact_phone": contact_phone,
         "start_date": &req.preferred_date,
         "start_time": req.preferred_time,
         "description": req.notes,

@@ -29,6 +29,7 @@ mod db;
 mod error;
 mod feeds;
 mod handlers;
+mod lead_input;
 mod mcp;
 mod merge_fields;
 mod models;
