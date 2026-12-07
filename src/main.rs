@@ -358,6 +358,11 @@ async fn main() {
     // events the database triggers record (imports included), not just the ones a handler sees.
     webhook_dispatch::start_webhook_dispatch(state.db.clone());
 
+    // Rebuild every publication RSS feed on a 15-minute timer, polled or not (zaarhub-feeds-watch,
+    // 2026-12-07). Without this the cache only moves when a request arrives, so a feed nobody polls
+    // freezes while still answering 200 — the failure mode the guard exists to catch.
+    feeds::start_feed_refresh_cron(state.db.clone());
+
     let app = routes::create_router(state.clone())
         .layer(TraceLayer::new_for_http())
         .layer(CorsLayer::permissive())

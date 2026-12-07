@@ -193,6 +193,24 @@ fn spawn_refresh(db: PgPool, publication: &'static Publication) {
     });
 }
 
+/// Start the periodic rebuild (kanban zaarhub-feeds-watch, 2026-12-07): every
+/// REFRESH_INTERVAL_SECS, rebuild EVERY publication in the background, whether or not anyone polls
+/// it. The per-request path above only schedules a rebuild when a poll arrives on a stale cache, so
+/// a feed nobody polls freezes forever while still answering 200 — measured: 9 of 10 publications
+/// untouched for 13.5 hours because nothing polled them. One pass runs immediately on boot, so a
+/// deploy also warms every feed.
+pub fn start_feed_refresh_cron(db: PgPool) {
+    tokio::spawn(async move {
+        let period = std::time::Duration::from_secs(REFRESH_INTERVAL_SECS as u64);
+        loop {
+            for publication in PUBLICATIONS.iter() {
+                spawn_refresh(db.clone(), publication);
+            }
+            tokio::time::sleep(period).await;
+        }
+    });
+}
+
 async fn load_cache(
     db: &PgPool,
     slug: &str,
