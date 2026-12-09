@@ -49,12 +49,19 @@ def check(label, ok, note=""):
 
 
 def db_password():
+    # kanban t_dd1da2d2: the OWNER connection for cleanup lives in MIGRATION_DATABASE_URL; the
+    # app role (DATABASE_URL) is not `swift` and would fail `psql -U swift` below.
     url = subprocess.run(
-        ["docker", "exec", "multidirectory", "printenv", "DATABASE_URL"],
+        ["docker", "exec", "multidirectory", "printenv", "MIGRATION_DATABASE_URL"],
         capture_output=True, text=True,
     ).stdout.strip()
     if not url:
-        sys.exit("could not read DATABASE_URL from the multidirectory container")
+        url = subprocess.run(
+            ["docker", "exec", "multidirectory", "printenv", "DATABASE_URL"],
+            capture_output=True, text=True,
+        ).stdout.strip()
+    if not url:
+        sys.exit("could not read MIGRATION_DATABASE_URL/DATABASE_URL from the multidirectory container")
     return url.split("://", 1)[1].split("@", 1)[0].split(":", 1)[1]
 
 

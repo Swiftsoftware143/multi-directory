@@ -10,9 +10,13 @@
 set -uo pipefail
 
 SCRATCH_DB="${VERIFY_SCRATCH_DB:-md_verify_scratch}"
-LIVE_URL="$(docker exec multidirectory printenv DATABASE_URL 2>/dev/null || true)"
+# kanban t_dd1da2d2: the app role (DATABASE_URL) cannot `createdb` and the `-U swift` owner
+# clients below need the OWNER's password, so read the owner URL (MIGRATION_DATABASE_URL). The
+# verifier boots the app as the owner against a scratch database — it proves boot+serve, not the
+# live RLS posture (that is proven by scripts/arch/cross-tenant-rls-test.sh).
+LIVE_URL="$(docker exec multidirectory printenv MIGRATION_DATABASE_URL 2>/dev/null || docker exec multidirectory printenv DATABASE_URL 2>/dev/null || true)"
 if [ -z "$LIVE_URL" ]; then
-  echo "verify-boot: could not read the live DATABASE_URL from the multidirectory container" >&2
+  echo "verify-boot: could not read MIGRATION_DATABASE_URL (or DATABASE_URL) from the multidirectory container" >&2
   exit 1
 fi
 
