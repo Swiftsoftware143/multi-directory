@@ -82,10 +82,20 @@ async fn apply_scope(conn: &mut PgConnection, always_service: bool) -> Result<()
 
 /// The REQUEST pool: as `app_multi_directory`, scoped per checkout from [`SCOPE`], fail-closed
 /// outside a scope.
+///
+/// The scope is registered on **`after_connect` AND `before_acquire`** — both are required.
+/// sqlx 0.8 runs `before_acquire` only from `check_idle_conn`, i.e. when an IDLE connection is
+/// checked out; `PoolInner::connect` runs `after_connect` and hands the NEW connection to the
+/// caller WITHOUT `before_acquire` (measured live on ADASwift 2026-12-09, kanban t_e063e2bc). A
+/// pool that registers only `before_acquire` therefore scopes reused connections and leaves every
+/// newly-created one fail-closed: `app.tenant_id` empty, `app.service` unset, so every RLS policy
+/// answers 0 rows. Pool growth, the first requests after boot, and concurrency all take that path —
+/// the bug is invisible at low load and silently empties the response under load.
 pub async fn connect_app(url: &str, max_connections: u32) -> Result<PgPool, sqlx::Error> {
     PgPoolOptions::new()
         .max_connections(max_connections)
         .min_connections(2)
+        .after_connect(|conn, _meta| Box::pin(async move { apply_scope(conn, false).await }))
         .before_acquire(|conn, _meta| {
             Box::pin(async move { apply_scope(conn, false).await.map(|()| true) })
         })
@@ -95,10 +105,15 @@ pub async fn connect_app(url: &str, max_connections: u32) -> Result<PgPool, sqlx
 
 /// The SYSTEM pool: same role, but every connection is always in the service scope. Used by the
 /// boot backfills, the background workers and the MCP door — the paths that have no tenant.
+///
+/// `after_connect` AND `before_acquire`, for the reason spelled out on [`connect_app`]: the worker
+/// and door pools grow on demand, so their new connections are exactly the ones an
+/// `before_acquire`-only registration would leave in the fail-closed state.
 pub async fn connect_service(url: &str, max_connections: u32) -> Result<PgPool, sqlx::Error> {
     PgPoolOptions::new()
         .max_connections(max_connections)
         .min_connections(1)
+        .after_connect(|conn, _meta| Box::pin(async move { apply_scope(conn, true).await }))
         .before_acquire(|conn, _meta| {
             Box::pin(async move { apply_scope(conn, true).await.map(|()| true) })
         })
