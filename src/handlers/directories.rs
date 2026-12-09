@@ -368,7 +368,7 @@ pub async fn create_directory(
             .await?;
 
         // For new networks, provision the network tenant + directory resources
-        let db2 = s.db.clone();
+        let db2 = s.service_db.clone();
         let dir_id2 = directory.id;
         // is_network=true, so `provision_tenant` writes the workspace id onto `networks` — the id
         // must therefore be the NETWORK's (kanban t_d4b8aad7). It used to be the directory's, so
@@ -411,7 +411,7 @@ pub async fn create_directory(
 
     // Provision CoreSwift tenant + all resources for standalone directories
     if network_mode == "standalone" {
-        let db = s.db.clone();
+        let db = s.service_db.clone();
         let dir_id = directory.id;
         let dir_name = req.name.clone();
         let dir_slug = slug.clone();
@@ -458,7 +458,7 @@ pub async fn create_directory(
     // page still needs its three listings). Background + non-fatal: a missing key, a refusal or
     // a slow Google must never delay or fail the create.
     {
-        let db2 = s.db.clone();
+        let db2 = s.service_db.clone();
         let dir_id2 = directory.id;
         let city2 = directory.city.clone().unwrap_or_default();
         let state2 = directory.state.clone();

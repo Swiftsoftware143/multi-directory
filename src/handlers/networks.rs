@@ -160,7 +160,7 @@ pub async fn create_network(
     .await?;
 
     // Provision CoreSwift tenant for this network
-    let db = s.db.clone();
+    let db = s.service_db.clone();
     let net_id = network.id;
     let net_name = req.name.clone();
     // The CANONICAL slug, never the raw request value: CoreSwift builds the workspace address as

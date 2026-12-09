@@ -144,7 +144,7 @@ pub async fn serve_feed(State(s): State<AppState>, Path(file): Path<String>) -> 
         Ok(Some((xml, refreshed_at))) => {
             let age = Utc::now().signed_duration_since(refreshed_at).num_seconds();
             if age >= REFRESH_INTERVAL_SECS {
-                spawn_refresh(s.db.clone(), publication);
+                spawn_refresh(s.service_db.clone(), publication);
             }
             feed_response(xml, refreshed_at)
         }

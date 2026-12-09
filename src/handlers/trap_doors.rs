@@ -876,7 +876,7 @@ pub async fn serve_trap_door_page(
         .unwrap_or_default();
 
     // Track impression asynchronously (fire-and-forget)
-    let db = s.db.clone();
+    let db = s.service_db.clone();
     let page_id_track = page_id;
     tokio::spawn(async move {
         let _ =

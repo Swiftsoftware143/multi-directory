@@ -433,7 +433,7 @@ pub async fn cron_refresh(State(s): State<AppState>) -> ApiResult<impl IntoRespo
     }
     let count = due.len();
     if count > 0 {
-        let state = s.clone();
+        let state = s.service();
         // One task, cities sequentially: a burst of parallel Google batches would burn the quota
         // and slow every other screen down.
         tokio::spawn(async move {

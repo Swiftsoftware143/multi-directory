@@ -3949,9 +3949,29 @@ pub fn create_router(s: AppState) -> Router {
         // kanban t_dd9d99c9 — OUTERMOST, so it sees every request before routing: the session
         // behind a presented bearer token is verified once, here, instead of at each of the 28
         // handlers that parse the header themselves (see `session_gate`).
-        .layer(middleware::from_fn_with_state(s, session_gate));
+        .layer(middleware::from_fn_with_state(s.clone(), session_gate))
+        // kanban t_dd1da2d2 — the DATABASE SCOPE of a request that has no session yet. Outermost,
+        // so every request starts in the SERVICE scope and the pre-auth identity lookups
+        // (session_gate, auth_guard's key/session/impersonation reads) and the public router can
+        // read cross-tenant. An authenticated tenant request gets its OWN nested scope inside
+        // auth_guard, and a nested scope wins.
+        .layer(middleware::from_fn(db_scope_middleware));
 
     app
+}
+
+/// The DATABASE SCOPE of a request that carries no session yet (kanban t_dd1da2d2; ARCHITECTURE
+/// D4 / rule 7). The app connects as `app_multi_directory` — a role that owns no table and has no
+/// BYPASSRLS — and every tenant table is ENABLE + FORCE ROW LEVEL SECURITY, so a connection whose
+/// `app.tenant_id`/`app.service` are unset sees NOTHING (fail closed). That is the right default
+/// for a customer request and the wrong one for the pre-auth and public paths, which run here in
+/// the service scope. An authenticated tenant request never stays in this scope — `auth_guard`
+/// nests a tenant scope over the handler, and a nested scope wins.
+async fn db_scope_middleware(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    crate::db::service_scope(next.run(req)).await
 }
 
 /// Auth guard middleware — requires JWT on all routes except public ones
@@ -4033,7 +4053,9 @@ async fn auth_guard(
             .insert(crate::auth::middleware::ViaApiKey);
 
         let method = req.method().to_string();
-        let resp = next.run(req).await;
+        // The handler runs in the key's tenant scope (service scope for a platform operator);
+        // the bookkeeping below runs back in the OUTER service scope after this unwinds.
+        let resp = crate::db::scoped(tenant_scope_for(&ident.claims), next.run(req)).await;
 
         // Best-effort bookkeeping — a request is never failed over an audit row. This is what
         // makes the screen's "Last used" column and per-key usage panel tell the truth.
@@ -4127,9 +4149,22 @@ async fn auth_guard(
     }
 
     // Insert claims into request extensions for handlers that need them
+    let scope = tenant_scope_for(&claims);
     req.extensions_mut().insert(claims);
 
-    Ok(next.run(req).await)
+    Ok(crate::db::scoped(scope, next.run(req)).await)
+}
+
+/// The database scope for an authenticated request (kanban t_dd1da2d2): the caller's tenant,
+/// except the platform operator (`super_admin`) runs in the SERVICE scope because it reads across
+/// tenants BY DESIGN (list all tenants, global email log, provider-key config, …). A tenant request
+/// is fail-closed on its tenant; a principal with no usable tenant id (a visitor, tid = nil) is
+/// fail-closed too — the nil uuid matches nothing.
+fn tenant_scope_for(claims: &crate::auth::models::Claims) -> Option<uuid::Uuid> {
+    if crate::handlers::tenant_scope::is_platform_operator(claims) {
+        return None;
+    }
+    Some(uuid::Uuid::parse_str(&claims.tid).unwrap_or(uuid::Uuid::nil()))
 }
 
 /// Marker: [`session_gate`] already proved this request's bearer token names a live account whose

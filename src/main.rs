@@ -79,12 +79,43 @@ async fn main() {
     }
 
     let config = config::AppConfig::from_env();
-    let pool = db::connect(
-        &config.database_url,
-        config.db_min_connections,
-        config.db_max_connections,
-    )
-    .await;
+
+    // ── Three pools, three jobs (kanban t_dd1da2d2; ARCHITECTURE D4 / rule 7) ───────────────────
+    //   request   — `DATABASE_URL`, the non-owner role `app_multi_directory`; every connection is
+    //               scoped at checkout from `db::SCOPE` and fail-closed outside a scope.
+    //   service   — the same role, always `app.service='on'`: boot backfills and background workers.
+    //   migration — `MIGRATION_DATABASE_URL`, the OWNING role: `db::run_migrations` + boot DDL.
+    // The split is the whole point (§6 trap #3): an app role that owned the tables it queries
+    // would bypass ROW LEVEL SECURITY, so the role that runs customer queries owns nothing.
+    let app_pool = match db::connect_app(&config.database_url, config.db_max_connections).await {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::error!(error = %e, role = %db::role_of(&config.database_url),
+                "cannot connect as the APP role — refusing to serve");
+            std::process::exit(1);
+        }
+    };
+    let service_pool = match db::connect_service(&config.database_url, 8).await {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::error!(error = %e, role = %db::role_of(&config.database_url),
+                "cannot connect the SERVICE pool — refusing to serve");
+            std::process::exit(1);
+        }
+    };
+    let migration_pool = match db::connect_owner(&config.migration_database_url).await {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::error!(error = %e, role = %db::role_of(&config.migration_database_url),
+                "cannot connect the MIGRATION pool — refusing to serve");
+            std::process::exit(1);
+        }
+    };
+    tracing::info!(
+        app_role = %db::role_of(&config.database_url),
+        migration_role = %db::role_of(&config.migration_database_url),
+        "database roles: customer queries run as the non-owner app role; migrations run as the owner"
+    );
 
     // There is deliberately NO second database connection here. Multi-Directory used to
     // require IS_DATABASE_URL and open a live PgPool into the IncentiveSwift database for
@@ -93,9 +124,18 @@ async fn main() {
     // only external integration, reached over HTTP. A buyer's install therefore boots with
     // DATABASE_URL alone.
 
-    // Run migrations
+    // Run migrations ON THE OWNING ROLE — the app role cannot run DDL and must not (an app role
+    // that owned the tables it queries would bypass RLS).
     tracing::info!("Running database migrations...");
-    db::run_migrations(&pool).await;
+    db::run_migrations(&migration_pool).await;
+
+    // Boot gate: every tenant table must be ENABLE + FORCE RLS with the tenant_isolation policy
+    // (kanban t_dd1da2d2). A table that lost its policy, or one created without it, refuses boot
+    // rather than serving a tenant table with no database backstop.
+    if let Err(why) = db::verify_rls_posture(&migration_pool).await {
+        tracing::error!(reason = %why, "tenant isolation posture broken — refusing to serve");
+        std::process::exit(1);
+    }
 
     // BYOK credentials (provider_keys.api_key) are encrypted at rest under an env-only master
     // key. Say the posture out loud at boot: a missing key means provider-key writes fail
@@ -112,7 +152,7 @@ async fn main() {
     // Kanban t_7863696b: every account that exists today holds a key it can view. One-time (a
     // `fleet_data_backfills` marker gates it) so an account whose keys were deliberately revoked is
     // never re-minted behind their back.
-    match crate::handlers::api_key_auto::backfill_missing_keys(&pool).await {
+    match crate::handlers::api_key_auto::backfill_missing_keys(&service_pool).await {
         Ok(n) => tracing::info!(minted = n, "account API keys: backfill complete"),
         Err(e) => tracing::warn!(error = %e, "account API keys: backfill skipped"),
     }
@@ -124,7 +164,7 @@ async fn main() {
             .get(2)
             .and_then(|n| n.parse::<i64>().ok())
             .unwrap_or(200);
-        match walk_scores::refresh_due(&pool, limit).await {
+        match walk_scores::refresh_due(&service_pool, limit).await {
             Ok(r) => {
                 println!(
                     "walk-scores: attempted={} stored={} failed={} unconfigured={}",
@@ -145,7 +185,7 @@ async fn main() {
     // owner-written copy is never touched.
     if cli.get(1).map(String::as_str) == Some("refresh-copy") {
         let (rewritten, current, not_ours) =
-            crate::utils::business_copy::refresh_machine_copy(&pool).await;
+            crate::utils::business_copy::refresh_machine_copy(&service_pool).await;
         println!(
             "refresh-copy: rewritten={rewritten} already_current={current} not_ours={not_ours}"
         );
@@ -157,7 +197,7 @@ async fn main() {
     // reports the plan, so what is about to change can be read before anything moves.
     if cli.get(1).map(String::as_str) == Some("audit-categories") {
         let apply = cli.iter().any(|a| a == "--apply");
-        match crate::utils::category_backfill::run(&pool, apply).await {
+        match crate::utils::category_backfill::run(&service_pool, apply).await {
             Ok((r, changes)) => {
                 for c in &changes {
                     println!("{}", c.line());
@@ -199,7 +239,7 @@ async fn main() {
     if cli.get(1).map(String::as_str) == Some("retire-undecided") {
         let apply = cli.iter().any(|a| a == "--apply");
         let list = cli.iter().any(|a| a == "--list");
-        match crate::utils::category_backfill::retire_undecided(&pool, apply).await {
+        match crate::utils::category_backfill::retire_undecided(&service_pool, apply).await {
             Ok((r, retired)) => {
                 if list {
                     for c in &retired {
@@ -242,7 +282,7 @@ async fn main() {
     // only, matched by exact place id or by normalised name + street + the listing's own city.
     if cli.get(1).map(String::as_str) == Some("fill-contact") {
         let apply = cli.iter().any(|a| a == "--apply");
-        match crate::utils::contact_backfill::run(&pool, apply).await {
+        match crate::utils::contact_backfill::run(&service_pool, apply).await {
             Ok((r, changes)) => {
                 for c in &changes {
                     println!("{}", c.line());
@@ -281,12 +321,12 @@ async fn main() {
         }
     }
 
-    let state = AppState::new(pool, config.clone());
+    let state = AppState::new(app_pool, service_pool, config.clone());
 
     // kanban t_0b3cce4d — the brand host of every directory comes from DATA
     // (`networks.root_domain`), never from a constant: load it at boot and keep it
     // fresh, so a newly created directory is its own brand the moment the row is set.
-    crate::seo_canonical::start_brand_host_refresh(state.db.clone());
+    crate::seo_canonical::start_brand_host_refresh(state.service_db.clone());
 
     // Say the inbound body bound out loud at boot (kanban t_52b9f3c7): a client that sends a
     // request head with a declared body and then stops is answered 408 at this bound instead of
@@ -301,7 +341,7 @@ async fn main() {
     // (that directory can then not be reached at `/<slug>`). Silent when clean;
     // also queryable at GET /api/v1/seo/subfolder-clashes.
     {
-        let clashes = handlers::subfolder::find_clashes(&state.db).await;
+        let clashes = handlers::subfolder::find_clashes(&state.service_db).await;
         for (slug, against) in &clashes {
             tracing::warn!(
                 "SUBFOLDER CLASH: directory slug '{}' is shadowed by the top-level '{}' route — \
@@ -318,11 +358,11 @@ async fn main() {
     }
 
     // Start background reminder cron
-    reminders::start_reminder_cron(state.db.clone());
+    reminders::start_reminder_cron(state.service_db.clone());
 
     // Listing descriptions: fill blanks from each row's own facts at boot and every 30 minutes
     // (kanban t_6b831daa — 4,099 of 4,100 live detail pages shipped with no description at all).
-    utils::business_copy::start_description_backfill(state.db.clone());
+    utils::business_copy::start_description_backfill(state.service_db.clone());
 
     // Photo cache: seed the served-from-disk map from the cache directory so a restart does not
     // make a fully warmed city look cold (which would spend a page's cold-miss budget on photos
@@ -331,25 +371,25 @@ async fn main() {
 
     // Walk Score / Bike Score: quarterly refresh, batched hourly. A page view NEVER calls the
     // vendor — the detail endpoint only reads `business_walk_scores`.
-    walk_scores::start_walk_score_cron(state.db.clone());
+    walk_scores::start_walk_score_cron(state.service_db.clone());
 
     // Start the enrichment cycle scheduler (T4) — the rotating re-enrichment that
     // was previously only a comment. It checks every 5 minutes for a due
     // enrichment_settings row and runs it; disabled settings are never touched.
-    handlers::enrichment::start_enrichment_scheduler(state.db.clone());
+    handlers::enrichment::start_enrichment_scheduler(state.service_db.clone());
 
     // Start the settlement scheduler (Round 14 / T1) — the monthly settlement and the
     // configured point-expiry policy driven by each network's own cycle_day, instead
     // of a button somebody has to remember to press. It calls the same
     // `settlement::execute_settlement` the manual endpoint does, and idempotency is
     // enforced by the database, so a scheduled run and a manual run cannot double-bill.
-    handlers::settlement::start_settlement_scheduler(state.db.clone());
+    handlers::settlement::start_settlement_scheduler(state.service_db.clone());
 
     // Start the sitemap-submission scheduler (B91/B117 gap #10) — daily (cadence
     // is admin-editable) regeneration + search-engine submission of the sitemap.
     // Disabled settings are never touched; nothing is hardwired.
     handlers::seo_submission::start_submission_scheduler(
-        state.db.clone(),
+        state.service_db.clone(),
         state.config.base_domain.clone(),
         format!("http://{}:{}", state.config.host, state.config.port),
     );
@@ -357,12 +397,12 @@ async fn main() {
     // Start the webhook delivery drain — the ONE place a recorded event is handed to the
     // subscribers an operator registered on the admin "API Access & Webhooks" screen. Covers the
     // events the database triggers record (imports included), not just the ones a handler sees.
-    webhook_dispatch::start_webhook_dispatch(state.db.clone());
+    webhook_dispatch::start_webhook_dispatch(state.service_db.clone());
 
     // Rebuild every publication RSS feed on a 15-minute timer, polled or not (zaarhub-feeds-watch,
     // 2026-12-07). Without this the cache only moves when a request arrives, so a feed nobody polls
     // freezes while still answering 200 — the failure mode the guard exists to catch.
-    feeds::start_feed_refresh_cron(state.db.clone());
+    feeds::start_feed_refresh_cron(state.service_db.clone());
 
     let app = routes::create_router(state.clone())
         .layer(TraceLayer::new_for_http())

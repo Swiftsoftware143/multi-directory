@@ -188,7 +188,7 @@ pub async fn create_submission(
     // manual button. Fire-and-forget and fully decoupled: no CoreSwift key, or a
     // dead hub, never fails the enquiry the visitor just submitted.
     {
-        let cs_db = s.db.clone();
+        let cs_db = s.service_db.clone();
         let lead_tenant: Option<Uuid> = None;
         let lead_dir = submission.directory_id;
         let mut fields = serde_json::Map::new();

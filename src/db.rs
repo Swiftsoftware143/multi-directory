@@ -14,17 +14,157 @@
 //!      *retryable* on the next boot.
 
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
+use uuid::Uuid;
 
-pub async fn connect(database_url: &str, min_connections: u32, max_connections: u32) -> PgPool {
-    let options: PgConnectOptions = database_url.parse().expect("Invalid DATABASE_URL format");
+// ── TENANT SCOPE (kanban t_dd1da2d2; ARCHITECTURE.md D4 / rule 7) ──────────────────────────────
+// Defence-in-depth needs the DATABASE to know whose request it is serving. The app connects as
+// `app_multi_directory` — a role that does NOT own the tables and has NO `BYPASSRLS` — and every
+// tenant table carries ENABLE + FORCE ROW LEVEL SECURITY with one policy (migration 221):
+//
+//     tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+//       OR current_setting('app.service', true) = 'on'
+//
+// `app.tenant_id` is set on EVERY connection checkout from the scope of the task that is asking
+// (`SCOPE` below), so a query can never run on a connection left holding another request's tenant.
+// Outside a scope the GUC is empty and the policy matches nothing — fail CLOSED. `app.service` is
+// set only for system contexts (boot backfills, background workers, the public/anonymous router,
+// the internal routes, the MCP door, the platform-admin surface) which are cross-tenant by nature.
 
+tokio::task_local! {
+    /// The database scope of the work running in THIS task.
+    ///
+    /// `Some(tenant)` — one customer's request: only that tenant's rows are visible.
+    /// `None` — the service scope (system work): every row is visible, no tenant is assumed.
+    /// No scope at all — fail closed: the policy matches nothing.
+    ///
+    /// A task-local, not a request extension, because the connection hook has no access to the
+    /// request: sqlx calls it at checkout, inside the task that awaits it.
+    static SCOPE: Option<Uuid>;
+}
+
+/// Run `fut` with the database scope `tenant` (`None` = service scope). See [`SCOPE`].
+pub async fn scoped<F: std::future::Future>(tenant: Option<Uuid>, fut: F) -> F::Output {
+    SCOPE.scope(tenant, fut).await
+}
+
+/// Run `fut` in the SERVICE scope — cross-tenant system work (boot backfills, workers, the
+/// public/anonymous router, the internal routes, the MCP door, the platform-admin surface).
+/// Never wrap a customer request in this.
+pub async fn service_scope<F: std::future::Future>(fut: F) -> F::Output {
+    SCOPE.scope(None, fut).await
+}
+
+/// Push this task's scope onto one connection, at checkout. One round trip, colocated with the
+/// query it protects — and it runs on EVERY checkout, so a pooled connection can never carry a
+/// previous request's tenant into this one.
+async fn apply_scope(conn: &mut PgConnection, always_service: bool) -> Result<(), sqlx::Error> {
+    let (tenant_id, service) = match SCOPE.try_with(|s| *s) {
+        Ok(Some(id)) => (id.to_string(), "off"),
+        Ok(None) => (String::new(), "on"),
+        // No scope at all: not a customer request and not declared system work — show nothing.
+        Err(_) => (String::new(), "off"),
+    };
+    let (tenant_id, service) = if always_service {
+        (String::new(), "on")
+    } else {
+        (tenant_id, service)
+    };
+    sqlx::query(
+        "SELECT set_config('app.tenant_id', $1, false), set_config('app.service', $2, false)",
+    )
+    .bind(tenant_id)
+    .bind(service)
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// The REQUEST pool: as `app_multi_directory`, scoped per checkout from [`SCOPE`], fail-closed
+/// outside a scope.
+pub async fn connect_app(url: &str, max_connections: u32) -> Result<PgPool, sqlx::Error> {
     PgPoolOptions::new()
-        .min_connections(min_connections)
         .max_connections(max_connections)
-        .connect_with(options)
+        .min_connections(2)
+        .before_acquire(|conn, _meta| {
+            Box::pin(async move { apply_scope(conn, false).await.map(|()| true) })
+        })
+        .connect_with(url.parse::<PgConnectOptions>()?)
         .await
-        .expect("Failed to connect to database")
+}
+
+/// The SYSTEM pool: same role, but every connection is always in the service scope. Used by the
+/// boot backfills, the background workers and the MCP door — the paths that have no tenant.
+pub async fn connect_service(url: &str, max_connections: u32) -> Result<PgPool, sqlx::Error> {
+    PgPoolOptions::new()
+        .max_connections(max_connections)
+        .min_connections(1)
+        .before_acquire(|conn, _meta| {
+            Box::pin(async move { apply_scope(conn, true).await.map(|()| true) })
+        })
+        .connect_with(url.parse::<PgConnectOptions>()?)
+        .await
+}
+
+/// The MIGRATION pool: the OWNING role (`MIGRATION_DATABASE_URL`). `db::run_migrations` and the
+/// boot DDL guards run here; the app role deliberately cannot run DDL (and must not — an app role
+/// that owned the tables it queries would bypass RLS).
+pub async fn connect_owner(url: &str) -> Result<PgPool, sqlx::Error> {
+    PgPoolOptions::new()
+        .max_connections(2)
+        .min_connections(1)
+        .connect_with(url.parse::<PgConnectOptions>()?)
+        .await
+}
+
+/// The role name carried by a connection URL, for the boot log. Never the password.
+pub fn role_of(url: &str) -> String {
+    url.split("://")
+        .nth(1)
+        .and_then(|rest| rest.split(':').next())
+        .unwrap_or("?")
+        .to_string()
+}
+
+/// The boot gate for tenant isolation (kanban t_dd1da2d2): refuse to serve if any table that
+/// carries a `tenant_id` is missing ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY, or the
+/// `tenant_isolation` policy. This is what turns "the migration ran" into "the guarantee is in
+/// force" — a table created later without the policy, or a policy somebody dropped, stops the boot
+/// instead of silently serving a tenant table with no backstop. Runs on the MIGRATION pool (the
+/// owning role can read every table's flags).
+pub async fn verify_rls_posture(pool: &PgPool) -> Result<(), String> {
+    let violations: Vec<String> = sqlx::query_scalar(
+        "SELECT c.relname
+           FROM pg_class c
+           JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = 'public'
+            AND c.relkind = 'r'
+            AND c.relname NOT IN ('_migrations', '_sqlx_migrations')
+            AND EXISTS (SELECT 1 FROM information_schema.columns ic
+                         WHERE ic.table_schema = 'public'
+                           AND ic.table_name = c.relname
+                           AND ic.column_name = 'tenant_id')
+            AND (NOT c.relrowsecurity
+                 OR NOT c.relforcerowsecurity
+                 OR NOT EXISTS (SELECT 1 FROM pg_policies p
+                                 WHERE p.schemaname = 'public'
+                                   AND p.tablename = c.relname
+                                   AND p.policyname = 'tenant_isolation'))
+          ORDER BY c.relname",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+
+    if violations.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "RLS posture broken on {} table(s): {}",
+            violations.len(),
+            violations.join(", ")
+        ))
+    }
 }
 
 /// Split a migration file into individually executable statements.

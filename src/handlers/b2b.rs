@@ -343,7 +343,7 @@ pub async fn b2b_register(
     let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &visitor.email);
     // Fire tag sync in background
     if signup_origin.is_customer() {
-        let ts_db = s.db.clone();
+        let ts_db = s.service_db.clone();
         let ts_email = visitor.email.clone();
         let ts_name = visitor.name.clone();
         let ts_phone = visitor.phone.clone();
@@ -390,7 +390,7 @@ pub async fn b2b_register(
     // A supplier registers network-wide (no city), so the award resolves the active network
     // programme's directory itself. Best-effort: never fails the registration.
     {
-        let db = s.db.clone();
+        let db = s.service_db.clone();
         let vid = visitor.id;
         tokio::spawn(async move {
             match crate::handlers::loyalty_native::award_signup_reward(&db, None, &vid, "supplier")

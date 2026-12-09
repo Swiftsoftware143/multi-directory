@@ -754,7 +754,7 @@ pub async fn add_subscriber(
     let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &email);
     // Push to CoreSwift CRM with city tag (fire-and-forget, log on failure)
     if signup_origin.is_customer() {
-        let db = s.db.clone();
+        let db = s.service_db.clone();
         let dir_id = dir.0;
         let email = email.clone();
         let name = name.clone();
@@ -772,7 +772,7 @@ pub async fn add_subscriber(
         });
 
         // Fire cross-platform tag sync (fire-and-forget) — Subscriber tag for IncentiveSwift
-        let ts_db = s.db.clone();
+        let ts_db = s.service_db.clone();
         let ts_email = sub.email.clone();
         let ts_name = sub.name.clone();
         let ts_dir_id = dir.0;
@@ -886,7 +886,7 @@ pub async fn add_global_subscriber(
     let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &email);
     // Push to CoreSwift CRM with "Global" tag (fire-and-forget, log on failure)
     if signup_origin.is_customer() {
-        let db = s.db.clone();
+        let db = s.service_db.clone();
         let dir_id_clone = dir_id;
         let email = email.clone();
         let name = name.clone();
@@ -912,7 +912,7 @@ pub async fn add_global_subscriber(
         });
 
         // Fire cross-platform tag sync (fire-and-forget) — Global Subscriber tag
-        let ts_db = s.db.clone();
+        let ts_db = s.service_db.clone();
         let ts_email = sub.email.clone();
         let ts_name = sub.name.clone();
         let ts_dir_id = dir_id;

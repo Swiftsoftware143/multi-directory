@@ -559,7 +559,7 @@ pub async fn create_service_booking(
     // single home for it. Pushed on the real capture event, fire-and-forget:
     // not connected (or hub down) never fails the booking the visitor just made.
     {
-        let cs_db = s.db.clone();
+        let cs_db = s.service_db.clone();
         let lead_tenant = Some(Uuid::parse_str(&claims.tid).unwrap_or_else(|_| Uuid::nil()));
         let lead_dir = Some(directory_id);
         let biz_name: Option<String> =

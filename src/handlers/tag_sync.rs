@@ -183,7 +183,7 @@ pub async fn sync_tag_across_platforms(
     // the body — the same `from_headers` read every signup door uses.
     body.probe_harness = crate::probe_harness::from_headers(&headers);
     // Spawn the sync work so the HTTP response returns immediately
-    let db = s.db.clone();
+    let db = s.service_db.clone();
     tokio::spawn(async move {
         perform_tag_sync(&db, body).await;
     });
@@ -260,9 +260,11 @@ pub fn fire_tag_sync(
     };
 
     let db = db.clone();
-    tokio::spawn(async move {
+    // Fire-and-forget sync runs in the SERVICE scope — no tenant behind a spawned task
+    // (kanban t_dd1da2d2).
+    tokio::spawn(crate::db::service_scope(async move {
         perform_tag_sync(&db, event).await;
-    });
+    }));
 }
 
 // NOTE (2026-09-21): register_member_in_is() is gone. It POSTed every signup to

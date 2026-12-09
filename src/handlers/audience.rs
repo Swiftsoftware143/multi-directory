@@ -528,7 +528,7 @@ pub async fn move_to_sponsors(
     let business_id: Uuid = row.try_get("business_id")?;
 
     // Fire-and-forget: the CRM push must not gate the admin action (same shape as loyalty enroll).
-    spawn_sponsor_push(s.db.clone(), listing_id, business_id);
+    spawn_sponsor_push(s.service_db.clone(), listing_id, business_id);
 
     Ok((
         StatusCode::CREATED,

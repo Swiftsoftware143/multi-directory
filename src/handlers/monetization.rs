@@ -971,7 +971,7 @@ RETURNING id, directory_id, business_id, slot_position, start_date, end_date, is
     // business to the directory's CoreSwift Sponsors list (list 3 of 3) fire-and-forget, and stamp
     // crm_pushed_at only when the push succeeded. The enquiry must not wait on the CRM.
     if listing.is_active.unwrap_or(true) {
-        spawn_sponsor_push(s.db.clone(), listing.id, listing.business_id);
+        spawn_sponsor_push(s.service_db.clone(), listing.id, listing.business_id);
     }
 
     Ok((StatusCode::CREATED, Json(json!(listing))))
@@ -1066,7 +1066,7 @@ RETURNING id, directory_id, business_id, slot_position, start_date, end_date, is
     // kanban t_63ffc2de: (re)activating a sponsorship is the same "upgraded to sponsor" event as
     // creating one — an expired or paused sponsorship turned back on must land in the Sponsors list.
     if listing.is_active.unwrap_or(false) && existing.is_active != Some(true) {
-        spawn_sponsor_push(s.db.clone(), listing.id, listing.business_id);
+        spawn_sponsor_push(s.service_db.clone(), listing.id, listing.business_id);
     }
 
     Ok(Json(json!(listing)))

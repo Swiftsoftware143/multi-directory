@@ -1010,7 +1010,7 @@ pub async fn enroll_member(
     let member_id = find_or_create_member(&state.db, &program_id, &body.visitor_account_id).await?;
 
     // Drill down into CoreSwift CRM (fire-and-forget)
-    let db = state.db.clone();
+    let db = state.service_db.clone();
     let dir = directory_id;
     let mid = member_id;
     tokio::spawn(async move {
@@ -1067,7 +1067,7 @@ pub async fn checkin(
     let milestone_units = award_qualified_milestones(&state.db, &program, &member_id).await?;
 
     // Drill down into CoreSwift CRM (fire-and-forget)
-    let db = state.db.clone();
+    let db = state.service_db.clone();
     let dir = directory_id;
     let mid = member_id;
     tokio::spawn(async move {

@@ -1334,7 +1334,7 @@ pub async fn claim_business(
     // Push to CoreSwift CRM (fire-and-forget, log on failure) — CUSTOMER claims only. This is the
     // mirror that leaked: a fixture claim created a contact on the directory's CoreSwift tenant,
     // and nothing in multi_directory's own teardown could reach it.
-    let db = s.db.clone();
+    let db = s.service_db.clone();
     let biz_id = business_id;
     let email = owner_email.clone();
     let name = req.owner_name.clone();
@@ -1364,7 +1364,7 @@ pub async fn claim_business(
 
     // Fire cross-platform tag sync (fire-and-forget)
     // Look up business city + directory slug, then fire the tag sync
-    let ts_db = s.db.clone();
+    let ts_db = s.service_db.clone();
     let ts_biz_id = business_id;
     let ts_email = owner_email.clone();
     let ts_name = req.owner_name.clone();
@@ -1451,7 +1451,7 @@ pub async fn claim_business(
     }
 
     // Auto-fetch business images from Google Places (fire-and-forget)
-    let db_fetch = s.db.clone();
+    let db_fetch = s.service_db.clone();
     let biz_id_fetch = business_id;
     tokio::spawn(async move {
         match fetch_business_images_on_claim(&db_fetch, biz_id_fetch).await {
@@ -1637,7 +1637,7 @@ pub async fn claim_business(
             .flatten();
 
     {
-        let email_db = s.db.clone();
+        let email_db = s.service_db.clone();
         let to = owner_email.clone();
         let bn = biz_name_final.clone();
         let link = verify_link.clone();
@@ -1670,7 +1670,7 @@ pub async fn claim_business(
     // and skip with a log when there is none — never mail a domain that cannot receive.
     if !auto_approved {
         let configured = s.config.admin_email.clone();
-        let notice_db = s.db.clone();
+        let notice_db = s.service_db.clone();
         let bn = biz_name_final.clone();
         let claimant = owner_email.clone();
         let link = admin_link.clone();

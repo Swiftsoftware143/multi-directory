@@ -594,7 +594,7 @@ pub async fn serve_article(
         .flatten();
 
     // Track impression asynchronously
-    let db = s.db.clone();
+    let db = s.service_db.clone();
     let aid = article_id;
     tokio::spawn(async move {
         let _ =

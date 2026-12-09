@@ -516,7 +516,7 @@ pub async fn visitor_register(
     let signup_origin = crate::probe_harness::classify_claim(probe.as_deref(), &visitor.email);
     // Fire cross-platform tag sync for visitor signup (fire-and-forget)
     if signup_origin.is_customer() {
-        let ts_db = s.db.clone();
+        let ts_db = s.service_db.clone();
         let ts_email = visitor.email.clone();
         let ts_name = visitor.name.clone();
         let ts_phone = visitor.phone.clone();
@@ -572,7 +572,7 @@ pub async fn visitor_register(
     // (This replaces a call into IncentiveSwift at a hardcoded localhost:8083. Loyalty is now ours;
     // the only external seam left is the onboarding/IQS survey proxy.)
     {
-        let db = s.db.clone();
+        let db = s.service_db.clone();
         let vid = visitor.id;
         tokio::spawn(async move {
             crate::handlers::loyalty_native::enroll_visitor_in_network_loyalty(&db, &vid).await;
@@ -582,7 +582,7 @@ pub async fn visitor_register(
     // Card B49 — award the directory's CUSTOMER signup reward (once, only if the admin has
     // switched it on). Best-effort: a failure is logged and can never fail the signup.
     {
-        let db = s.db.clone();
+        let db = s.service_db.clone();
         let vid = visitor.id;
         let dir = visitor.directory_id;
         tokio::spawn(async move {

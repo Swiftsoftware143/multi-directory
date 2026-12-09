@@ -5,10 +5,14 @@ pub struct AppConfig {
     pub host: String,
     pub port: u16,
     pub database_url: String,
+    /// The OWNING role's connection (kanban t_dd1da2d2): `sqlx`/boot DDL and `db::run_migrations`
+    /// run here while customer queries run on the non-owner `database_url`. Falls back to
+    /// `DATABASE_URL` when unset, so a host still on the split-less configuration boots — the boot
+    /// log names both roles, so the missing split is visible instead of guessed at.
+    pub migration_database_url: String,
     pub jwt_secret: String,
     pub jwt_access_expiry: i64,
     pub jwt_refresh_expiry: i64,
-    pub db_min_connections: u32,
     pub db_max_connections: u32,
     pub template_dir: String,
     pub base_domain: String,
@@ -33,6 +37,11 @@ impl AppConfig {
         let database_url =
             std::env::var("DATABASE_URL").expect("DATABASE_URL environment variable is required");
 
+        let migration_database_url = match std::env::var("MIGRATION_DATABASE_URL") {
+            Ok(url) if !url.trim().is_empty() => url,
+            _ => database_url.clone(),
+        };
+
         let jwt_secret =
             std::env::var("JWT_SECRET").expect("JWT_SECRET environment variable is required");
 
@@ -45,11 +54,6 @@ impl AppConfig {
             .unwrap_or_else(|_| "2592000".to_string())
             .parse::<i64>()
             .expect("Invalid JWT_REFRESH_TOKEN_EXPIRY");
-
-        let db_min_connections = std::env::var("DB_MIN_CONNECTIONS")
-            .unwrap_or_else(|_| "2".to_string())
-            .parse::<u32>()
-            .expect("Invalid DB_MIN_CONNECTIONS");
 
         let db_max_connections = std::env::var("DB_MAX_CONNECTIONS")
             .unwrap_or_else(|_| "10".to_string())
@@ -77,10 +81,10 @@ impl AppConfig {
             host,
             port,
             database_url,
+            migration_database_url,
             jwt_secret,
             jwt_access_expiry,
             jwt_refresh_expiry,
-            db_min_connections,
             db_max_connections,
             template_dir,
             base_domain,

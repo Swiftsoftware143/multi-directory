@@ -625,7 +625,9 @@ pub async fn dispatch_webhook_event(
         let payload = full_payload.clone();
         let db_write = db.clone();
 
-        tokio::spawn(async move {
+        // Fire-and-forget delivery runs in the SERVICE scope: it updates `webhooks` (an RLS
+        // tenant table) after the request has gone, with no tenant behind it (kanban t_dd1da2d2).
+        tokio::spawn(crate::db::service_scope(async move {
             let mut last_error: Option<String> = None;
             let mut attempt = 0i32;
 
@@ -740,7 +742,7 @@ pub async fn dispatch_webhook_event(
             .bind(WEBHOOK_MAX_CONSECUTIVE_FAILURES)
             .execute(&db_write)
             .await;
-        });
+        }));
     }
 
     // Update last_triggered_at

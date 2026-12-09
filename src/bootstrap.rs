@@ -129,14 +129,23 @@ pub fn usage() {
     );
 }
 
-/// Resolve the database URL: --database-url, else $DATABASE_URL (after loading `.env`).
+/// Resolve the database URL for OWNER work (`migrate` / `create-admin`): `--database-url`, else
+/// `$MIGRATION_DATABASE_URL` (the owning role), else `$DATABASE_URL` (after loading `.env`).
+/// The app role (`DATABASE_URL`) cannot run DDL, so the CLI owner commands prefer the migration
+/// URL (kanban t_dd1da2d2).
 fn database_url(cli: &Args) -> Result<String, String> {
     if let Some(u) = cli.database_url.as_ref() {
         return Ok(u.clone());
     }
     let _ = dotenvy::dotenv();
+    if let Ok(u) = std::env::var("MIGRATION_DATABASE_URL") {
+        if !u.trim().is_empty() {
+            return Ok(u);
+        }
+    }
     std::env::var("DATABASE_URL").map_err(|_| {
-        "no database: pass --database-url or set DATABASE_URL (or put it in ./.env)".to_string()
+        "no database: pass --database-url or set MIGRATION_DATABASE_URL/DATABASE_URL (or put it in ./.env)"
+            .to_string()
     })
 }
 
