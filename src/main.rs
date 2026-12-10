@@ -80,6 +80,44 @@ async fn main() {
 
     let config = config::AppConfig::from_env();
 
+    // -- DEPLOY GATE: prove the ROUTER GRAPH with NO database (fleet boot-proof contract) -----
+    //   multi-directory check-routes
+    //
+    // An overlapping mount compiles clean and panics while axum CONSTRUCTS the router
+    // ("Overlapping method route. Handler for GET /... already exists") — the container then
+    // restart-loops and answers 502 with every cargo gate green. This mode builds the exact graph
+    // the server would serve and exits: no listener, no background worker, no outbound tick, NO
+    // QUERY. It sits BEFORE the first `db::connect_*` and before `run_migrations`, and builds the
+    // state through `AppState::dbfree_for_route_proof` (lazy pools that dial nothing), so a probe
+    // run can NEVER advance the live schema. `rules/bootproof/multi-directory.sh` carries
+    // `# BOOTPROOF-CONTRACT: dbfree` and proves it with `DATABASE_URL` pointed at an unreachable
+    // endpoint.
+    if std::env::args().nth(1).as_deref() == Some("check-routes") {
+        // POSITIVE CONTROL, on demand: mount the same path+method TWICE in a throwaway router and
+        // let axum refuse it. `rules/bootproof/multi-directory.sh` runs this first and requires a
+        // NON-ZERO exit: if axum ever stopped panicking on an overlap, the real-graph check below
+        // would be a vacuous green. Nothing reaches here without the explicit flag, so the server
+        // path is untouched.
+        if std::env::args().any(|a| a == "--self-test-overlap") {
+            // A STATIC path (no `:id`/`{id}` capture), so this cannot die on a path-syntax
+            // difference across axum versions — it must die on the ONE overlap this exists to
+            // prove ("Overlapping method route. Handler for GET /... already exists").
+            let _overlap = axum::Router::<()>::new()
+                .route("/bootproof-selftest", axum::routing::get(|| async { "a" }))
+                .route("/bootproof-selftest", axum::routing::get(|| async { "b" }));
+            println!("SELFTEST-DID-NOT-PANIC");
+            std::process::exit(0);
+        }
+        // THE REAL GRAPH of the artifact about to be baked, built from a state that cannot reach
+        // a socket: lazy pools (no dial until acquired, and nothing is acquired). A panic here is
+        // an unwind out of `main`, so the process exits non-zero with the overlap on stderr — what
+        // deploy step 0f refuses.
+        let proof_state = AppState::dbfree_for_route_proof(&config);
+        let _graph = routes::create_router(proof_state);
+        println!("ROUTES-OK");
+        std::process::exit(0);
+    }
+
     // ── Three pools, three jobs (kanban t_dd1da2d2; ARCHITECTURE D4 / rule 7) ───────────────────
     //   request   — `DATABASE_URL`, the non-owner role `app_multi_directory`; every connection is
     //               scoped at checkout from `db::SCOPE` and fail-closed outside a scope.

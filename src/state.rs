@@ -41,6 +41,34 @@ impl AppState {
         }
     }
 
+    /// The state the ROUTE PROOF builds the graph with (fleet boot-proof contract).
+    ///
+    /// Real config, LAZY pools (sqlx dials nothing until the first acquire, and `create_router`
+    /// acquires nothing), and the SAME MCP door + template engine the server builds. Constructing
+    /// the graph through this state runs no query and opens no listener, which is what lets
+    /// `bin/deploy-app.sh` step 0f run the boot proof with `DATABASE_URL` pointed at an
+    /// UNREACHABLE endpoint: a graph that panics is refused BEFORE any migration has touched the
+    /// live schema, so the previous image can still start (the rollback path this keeps open).
+    pub fn dbfree_for_route_proof(config: &AppConfig) -> Self {
+        let db = crate::db::lazy_pool(&config.database_url, config.db_max_connections, false);
+        let service_db = crate::db::lazy_pool(&config.database_url, 8, true);
+        // The same construct-only door + template engine as `new`: the door's resolver queries
+        // only on a request, and every template is `include_str!`-baked at compile time.
+        let mut engine = TemplateEngine::new();
+        engine.load_all();
+        let mcp_door = std::sync::Arc::new(
+            crate::mcp::build_door(service_db.clone())
+                .expect("MCP door registry is invalid — refusing to start"),
+        );
+        Self {
+            db,
+            service_db,
+            config: config.clone(),
+            template_engine: std::sync::Arc::new(std::sync::Mutex::new(engine)),
+            mcp_door,
+        }
+    }
+
     /// This state as the system context: `db` replaced by the service pool. For work with no
     /// request behind it (background sweeps started from a cloned `AppState`).
     pub fn service(&self) -> Self {

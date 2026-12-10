@@ -121,6 +121,26 @@ pub async fn connect_service(url: &str, max_connections: u32) -> Result<PgPool, 
         .await
 }
 
+/// The DB-FREE pool shape (fleet boot-proof contract): the same connect options and the same
+/// per-checkout scope hooks as [`connect_app`]/[`connect_service`], but `connect_lazy_with` dials
+/// NOTHING until a connection is first acquired. Used only by `AppState::dbfree_for_route_proof`,
+/// so the route proof can construct the whole router graph — the step that panics on an
+/// overlapping mount — with `DATABASE_URL` pointed at an UNREACHABLE endpoint. A deploy whose
+/// router cannot be built must never reach the database.
+pub fn lazy_pool(url: &str, max_connections: u32, always_service: bool) -> PgPool {
+    let options: PgConnectOptions = url.parse().expect("Invalid DATABASE_URL format");
+    PgPoolOptions::new()
+        .max_connections(max_connections.max(1))
+        .min_connections(0)
+        .after_connect(move |conn, _meta| {
+            Box::pin(async move { apply_scope(conn, always_service).await })
+        })
+        .before_acquire(move |conn, _meta| {
+            Box::pin(async move { apply_scope(conn, always_service).await.map(|()| true) })
+        })
+        .connect_lazy_with(options)
+}
+
 /// The MIGRATION pool: the OWNING role (`MIGRATION_DATABASE_URL`). `db::run_migrations` and the
 /// boot DDL guards run here; the app role deliberately cannot run DDL (and must not — an app role
 /// that owned the tables it queries would bypass RLS).
