@@ -283,36 +283,46 @@ pub async fn login(
     // before the normalisation existed still resolve (t_01f183b1).
     let email_key = crate::security::email_addr::lookup_key(&req.email);
 
-    let row = sqlx::query(
-        "SELECT id, tenant_id, email, password_hash, name, role, is_active, last_login_at, created_at, updated_at FROM users WHERE lower(email) = $1"
-    )
-    .bind(&email_key)
-    .fetch_optional(&s.db)
-    .await?;
-
-    let (user, is_visitor) = if let Some(r) = row {
-        (
-            User {
-                id: r.try_get("id")?,
-                tenant_id: r.try_get("tenant_id")?,
-                email: r.try_get("email")?,
-                password_hash: r.try_get("password_hash")?,
-                name: r.try_get("name")?,
-                role: r.try_get("role")?,
-                is_active: r.try_get("is_active")?,
-                last_login_at: r.try_get("last_login_at")?,
-                created_at: r.try_get("created_at")?,
-                updated_at: r.try_get("updated_at")?,
-            },
-            false,
+    // ── RESOLVE THE CREDENTIAL ROW (cross-tenant, SERVICE scope) ──────────────────────────────
+    // `users` is ENABLE + FORCE ROW LEVEL SECURITY (migration 221): a lookup keyed on email alone —
+    // with no tenant yet known — is invisible to every scope except the service scope, so this read
+    // MUST run cross-tenant. It is the ONLY read the login path makes before it has proven an
+    // identity; everything after is narrowed to the resolved user's tenant. `visitor_accounts`
+    // carries no `tenant_id` and no RLS, so its fallback is unaffected either way, but it lives in
+    // the same block so the boundary is one place. (t_7fcda037)
+    let db = s.db.clone();
+    let (user, is_visitor) = crate::db::service_scope(async {
+        let row = sqlx::query(
+            "SELECT id, tenant_id, email, password_hash, name, role, is_active, last_login_at, created_at, updated_at FROM users WHERE lower(email) = $1"
         )
-    } else {
+        .bind(&email_key)
+        .fetch_optional(&db)
+        .await?;
+
+        if let Some(r) = row {
+            return Ok::<_, AppError>((
+                User {
+                    id: r.try_get("id")?,
+                    tenant_id: r.try_get("tenant_id")?,
+                    email: r.try_get("email")?,
+                    password_hash: r.try_get("password_hash")?,
+                    name: r.try_get("name")?,
+                    role: r.try_get("role")?,
+                    is_active: r.try_get("is_active")?,
+                    last_login_at: r.try_get("last_login_at")?,
+                    created_at: r.try_get("created_at")?,
+                    updated_at: r.try_get("updated_at")?,
+                },
+                false,
+            ));
+        }
+
         // Fall back to visitor_accounts (ZaarHub business portal users)
         let vrow = sqlx::query(
             "SELECT id, email, password_hash, name, is_active FROM visitor_accounts WHERE lower(email) = $1"
         )
         .bind(&email_key)
-        .fetch_optional(&s.db)
+        .fetch_optional(&db)
         .await?
         .ok_or_else(|| {
             tracing::warn!("Login failed: user not found for {}", &req.email);
@@ -325,14 +335,14 @@ pub async fn login(
             return Err(AppError::Forbidden("Account is deactivated".to_string()));
         }
 
-        (
+        Ok::<_, AppError>((
             User {
                 id: vrow.try_get("id")?,
                 // kanban W50 — a visitor account is NOT a tenant principal. This used to carry the
                 // SwiftSoftware platform tenant (where the OPERATOR lives) plus `company_admin`, so
                 // an owner's bearer passed `tenant_guard` and every tenant-scoped query answered
                 // with the operator's own data. The documented shape (what `POST /visitor/login`
-                // mints) is the nil tenant and the `visitor` role; `auth::middleware::
+                // mints) is the nil tenant and the `visitor` role; `auth::middleware::`
                 // visitor_normalized_claims` enforces the same at the boundary.
                 tenant_id: Uuid::nil(),
                 email: vrow.try_get("email")?,
@@ -345,8 +355,9 @@ pub async fn login(
                 updated_at: chrono::Utc::now(),
             },
             true,
-        )
-    };
+        ))
+    })
+    .await?;
 
     if !user.is_active {
         tracing::warn!("Login failed: account deactivated for {}", &user.email);
@@ -361,6 +372,10 @@ pub async fn login(
         return Err(AppError::InvalidCredentials);
     }
 
+    // ── EVERYTHING AFTER RESOLUTION is narrowed to the resolved tenant ─────────────────────────
+    // (t_7fcda037) The identity is now proven: the last_login write and the tenant read run under
+    // the user's OWN tenant scope, not the service scope the credential lookup needed. For a
+    // visitor the nil tenant is harmless — `visitor_accounts` and `tenants` carry no RLS.
     // Update last_login. `table` is one of two hardcoded names, so the statement is one of two
     // COMPLETE compile-time literals — no statement text is built at run time (gate rule 5d).
     const TOUCH_LAST_LOGIN_USERS: &str = "UPDATE users SET last_login_at = NOW() WHERE id = \x241";
@@ -371,19 +386,19 @@ pub async fn login(
     } else {
         TOUCH_LAST_LOGIN_USERS
     };
-    sqlx::query(update_query)
-        .bind(user.id)
-        .execute(&s.db)
-        .await?;
+    let user_id = user.id;
+    let user_tenant_id = user.tenant_id;
+    let tenant = crate::db::scoped(Some(user_tenant_id), async {
+        sqlx::query(update_query).bind(user_id).execute(&db).await?;
 
-    // Get tenant info (skip for visitors — use a placeholder)
-    let tenant = if is_visitor {
-        None
-    } else {
+        // Get tenant info (skip for visitors — use a placeholder)
+        if is_visitor {
+            return Ok::<_, AppError>(None);
+        }
         let tenant_row =
             sqlx::query("SELECT id, name, slug, is_active FROM tenants WHERE id = \x241")
-                .bind(user.tenant_id)
-                .fetch_optional(&s.db)
+                .bind(user_tenant_id)
+                .fetch_optional(&db)
                 .await?;
         tenant_row
             .map(|r| -> Result<TenantResponse, sqlx::Error> {
@@ -394,8 +409,10 @@ pub async fn login(
                     is_active: r.try_get("is_active")?,
                 })
             })
-            .transpose()?
-    };
+            .transpose()
+            .map_err(AppError::from)
+    })
+    .await?;
 
     // Generate JWT
     let now_ts = Utc::now().timestamp() as usize;
