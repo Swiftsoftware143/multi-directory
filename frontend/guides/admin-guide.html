@@ -168,10 +168,10 @@ a:hover{text-decoration:underline}
   </ul>
   <p>When auto-approved:</p>
   <ul>
-    <li>A <strong>visitor account</strong> is created with <code>business_type = 'merchant'</code> and a random temp password</li>
-    <li>A <strong>business verification record</strong> is created with <code>method = 'auto_domain'</code></li>
+    <li>A <strong>visitor account</strong> is created for them, with a random temporary password</li>
+    <li>A <strong>business verification record</strong> is created</li>
     <li>The claimant sees their temp password on screen and can log in immediately at <strong>/portal</strong></li>
-    <li>Their JWT role is set to <code>company_admin</code> — they see the business dashboard</li>
+    <li>They are signed in as a business admin, so they see the business dashboard</li>
   </ul>
 
   <div class="tip-box">
@@ -189,8 +189,8 @@ a:hover{text-decoration:underline}
   </ol>
   <p>When manually approved via admin panel:</p>
   <ul>
-    <li>The Node.js API creates a <code>visitor_accounts</code> row with <code>business_type = 'merchant'</code></li>
-    <li>A temp password is generated and sent via email (requires Mailgun configured)</li>
+    <li>A visitor account is created for them</li>
+    <li>A temporary password is generated and sent by email</li>
     <li>The approval syncs to CoreSwift CRM</li>
   </ul>
 
@@ -384,7 +384,7 @@ a:hover{text-decoration:underline}
 <!-- 12. Loyalty Program Architecture (NEW) -->
 <div class="card">
   <h3><span class="emoji">🏆</span> 12. Native Loyalty &amp; Clearinghouse Architecture</h3>
-  <p>The ZaarHub Loyalty Program is <strong>native to the Multi-Directory platform</strong>. Loyalty capability is built into every directory — there is no separate IncentiveSwift engine. Each directory admin creates and configures their own loyalty programmes, and members are <code>visitor_accounts</code> of the directory. The native <strong>clearinghouse</strong> handles ZaarCash billing, reimbursement, and expiry.</p>
+  <p>The ZaarHub Loyalty Program is <strong>native to the Multi-Directory platform</strong>. Loyalty capability is built into every directory — there is no separate IncentiveSwift engine. Each directory admin creates and configures their own loyalty programmes, and members are the directory's visitor accounts. The native <strong>clearinghouse</strong> handles ZaarCash billing, reimbursement, and expiry.</p>
 
   <p><strong>The programme rules the guides state as fact (ZaarHub's current settings):</strong></p>
   <ul>
@@ -412,64 +412,13 @@ a:hover{text-decoration:underline}
     <p style="margin:0;color:#7f1d1d;font-size:0.88rem;line-height:1.65;">The platform stores and applies your settings; it does not decide them, does not reimburse redeemed value, and gives no warranty that a particular configuration is lawful or profitable in your jurisdiction.</p>
   </div>
 
-  <p><strong>Loyalty Programs (per-directory):</strong></p>
-  <ul>
-    <li><code>GET /api/v1/directories/:slug/loyalty/programs</code> — list programs</li>
-    <li><code>POST /api/v1/directories/:slug/loyalty/programs</code> — create a program (name, <code>points_per_checkin</code>, <code>max_checkins_per_day</code>=1, <code>points_expire_days</code>=365, currency name/icon/color, tier/milestone/streak/referral/birthday/social bonuses, is_active)</li>
-    <li><code>GET /api/v1/directories/:slug/loyalty/programs/:program_id</code> — program detail</li>
-    <li><code>PUT /api/v1/directories/:slug/loyalty/programs/:program_id</code> — update program</li>
-    <li><code>DELETE /api/v1/directories/:slug/loyalty/programs/:program_id</code> — delete program</li>
-    <li><code>POST /api/v1/directories/:slug/loyalty/programs/:program_id/enroll</code> — enroll a member (visitor)</li>
-    <li><code>POST /api/v1/directories/:slug/loyalty/programs/:program_id/checkin</code> — daily check-in (awards <code>points_per_checkin</code>; daily cap enforced)</li>
-    <li><code>GET /api/v1/directories/:slug/loyalty/members/:visitor_account_id</code> — member profile</li>
-  </ul>
+    <p><strong>Where you manage all of this:</strong> the <strong>⭐ Loyalty Programmes</strong> card in the admin panel. From there you create a programme, set its earn rate, cap and minimum balance, add membership tiers, build the reward catalogue, and approve pending redemptions.</p>
 
-  <p><strong>Tiers (membership levels):</strong></p>
-  <ul>
-    <li><code>GET/POST /api/v1/directories/:slug/loyalty/programs/:program_id/tiers</code> — list / create a tier (name, <code>min_points</code>, color, perks, <code>multiplier</code>)</li>
-    <li><code>PUT/DELETE /api/v1/directories/:slug/loyalty/programs/:program_id/tiers/:tier_id</code> — edit a tier (name, <code>min_points</code>, color, perks, <code>multiplier</code>; omitted fields keep their value) / delete a tier</li>
-  </ul>
+  <p><strong>The scanner:</strong> a participating business uses a phone camera to scan a customer's QR code and record a check-in, a purchase (which earns ZaarCash on the paid amount) or a redemption. It works offline and stores nothing on the phone.</p>
 
-  <p><strong>Rewards (catalog + earn + approval):</strong></p>
-  <ul>
-    <li><code>GET/POST /api/v1/directories/:slug/loyalty/programs/:program_id/rewards</code> — list / create a reward (<code>points_required</code>, <code>requires_approval</code>, <code>reward_tag</code>, sort_order)</li>
-    <li><code>DELETE /api/v1/directories/:slug/loyalty/programs/:program_id/rewards/:reward_id</code> — delete a reward</li>
-    <li><code>POST /api/v1/directories/:slug/loyalty/programs/:program_id/rewards/earn</code> — member redeems a reward (deducts ZaarCash, creates an earned record)</li>
-    <li><code>GET /api/v1/directories/:slug/loyalty/members/:member_id/rewards</code> — member's earned rewards</li>
-    <li><code>POST /api/v1/directories/:slug/loyalty/rewards/earned/:earned_id/approve</code> — admin approves a pending earned reward</li>
-  </ul>
+  <p><strong>What a customer sees:</strong> on every business page, a signed-in member sees their tier badge, their ZaarCash balance and their own scannable QR code. A visitor who hasn't joined yet sees a <strong>Join</strong> button.</p>
 
-  <p><strong>Milestones (trigger-based bonuses):</strong></p>
-  <ul>
-    <li><code>GET/POST /api/v1/directories/:slug/loyalty/programs/:program_id/milestones</code> — list / create a milestone (trigger_type, trigger_value, bonus_points, once_per_member)</li>
-  </ul>
-
-  <p><strong>Clearinghouse (ZaarCash billing, <code>/networks/:slug/clear</code>):</strong></p>
-  <ul>
-    <li><code>POST /networks/:slug/clear/scan</code> — process a scan (check-in/purchase/redeem) through the clearinghouse</li>
-    <li><code>GET /networks/:slug/clear/treasury</code> — treasury summary</li>
-    <li><code>GET /networks/:slug/clear/ledgers</code> — business ledgers</li>
-    <li><code>GET /networks/:slug/clear/caps</code>, <code>PUT /networks/:slug/clear/caps</code> — redemption caps (max % of a bill payable with ZaarCash; 10% default)</li>
-    <li><code>POST /networks/:slug/clear/expire</code> — run ZaarCash expiry (365-day rolling)</li>
-    <li><code>GET /networks/:slug/clear/logs</code> — clearing logs</li>
-  </ul>
-
-  <p><strong>Scanner PWA (<code>/scanner</code>):</strong></p>
-  <ul>
-    <li>Camera-based QR scanning using a decoder bundled with the app (250ms interval; works offline)</li>
-    <li>Three scan types: Check-in (<code>points_per_checkin</code>), Purchase (earn rate × amount), Redeem (deduction with caps)</li>
-    <li>Business auth via existing login/register → JWT stored in localStorage</li>
-    <li>PWA: standalone mode, manifest, service worker for offline caching</li>
-    <li>URLs: <code>/scanner</code>, <code>/scanner-manifest.json</code>, <code>/sw-scanner.js</code></li>
-  </ul>
-
-  <p><strong>Business Profile Loyalty Section:</strong> Every business detail page (<code>/biz/:slug/:id</code>) fetches program &amp; tier data and, if the visitor is logged in, displays their personal tier badge, ZaarCash balance, and scannable QR code. Non-enrolled visitors see a <strong>Join</strong> button that calls <code>POST .../loyalty/programs/:program_id/enroll</code>.</p>
-
-  <p><strong>Per-Directory Feature Toggle:</strong> The <code>feature_config</code> JSONB column on directories controls whether loyalty features render. Set <code>{"loyalty_enabled": true}</code> to enable the loyalty section on business profiles for a given directory.</p>
-
-  <div class="tip-box">
-    <strong>💡 Tip:</strong> All loyalty &amp; clearinghouse endpoints require auth (JWT). Test with a valid token from <code>POST /auth/login</code> using the <code>Authorization: Bearer &lt;token&gt;</code> header. Bad tokens return 401. Loyalty program defaults: <code>max_checkins_per_day=1</code>, <code>points_per_checkin=10</code>, <code>points_expire_days=365</code>.
-  </div>
+  <p><strong>Per-directory switch:</strong> loyalty can be turned on or off for each directory from the panel, so a directory that isn't ready simply doesn't show loyalty to its visitors.</p>
 </div>
 
 <!-- 13. Integration CTA Slots -->
@@ -1092,13 +1041,10 @@ a:hover{text-decoration:underline}
       <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Decide the canonical CoreSwift account for the ZaarHub network, and connect it.</strong> <span style="color:#d97706;font-weight:700">⏳ PENDING — not yet a screen in the panel</span></label><br>
       <strong>Decision (do this now):</strong> from the candidates in the audit, choose the <strong>one</strong>
       CoreSwift account the ZaarHub network should own its leads in.<br>
-      <strong>Connect (wait for the screen):</strong> the server already exposes the connection endpoints
-      (<code>/api/v1/integrations/coreswift/connection</code>, <code>…/connection/targets</code>,
-      <code>…/connection/test</code>) but there is <strong>no admin screen for them yet</strong> — the
-      "Integration settings →" button on the panel leads to a section that does not exist. Until that screen
-      ships, the connection <strong>cannot be made from the panel</strong>. This is written down here as
-      <strong>pending</strong> rather than sending you to a screen that is not there; an endpoint with no UI
-      control is a defect to close, and this line is the reminder.</p>
+      <strong>Connect (wait for the screen):</strong> the connection is <strong>not yet available from the
+      panel</strong> — the "Integration settings →" button leads to a section that does not exist. Until that
+      screen ships, the connection <strong>cannot be made from the panel</strong>. This is written down here
+      as <strong>pending</strong> rather than sending you to a screen that is not there.</p>
     </div>
   </div>
 
@@ -1176,9 +1122,6 @@ a:hover{text-decoration:underline}
     from supplied facts — a draft is never published on its own.
   </div>
 
-  <h4>For developers</h4>
-  <p><span class="badge get">GET</span> <code>/api/v1/admin/directories/:id/blog-guides</code> — the guide posts a
-     supporting article can be filed under.</p>
 </div>
 
 
@@ -1199,10 +1142,6 @@ a:hover{text-decoration:underline}
   <h3><span class="emoji">🤖</span> 26. MCP / Bot Access</h3>
   <p>Multi-Directory is administered by bots over two doors. The admin panel's <strong>🤖 MCP / Bot Access</strong> tab
      shows both addresses, and <strong>🧩 API Access &amp; Webhooks</strong> is where a directory key is issued and replaced.</p>
-  <ul>
-    <li><strong>Read — MCP endpoint:</strong> <code>https://hooks.mcontrol.fyi/mcp</code></li>
-    <li><strong>Write — API endpoint:</strong> <code>https://zaarhub.com/api/v1</code></li>
-  </ul>
   <p>The <strong>MCP / Bot Access</strong> tab shows a <strong>key card at the top</strong>: pick a directory and its key is
      listed by prefix only, with <strong>View</strong> (shows the full key — one click, and every view is recorded) and
      <strong>Copy</strong> (puts it on your clipboard without showing it on screen). That card never rotates a key. To
@@ -1293,7 +1232,7 @@ a:hover{text-decoration:underline}
 <h3 id="mod-trust">Trust & Guarantee</h3><p>Guarantee copy, cost guides and per-directory local notices.</p>
 <h3 id="mod-api-keys">Integration Center / API keys</h3><p>Provider keys and per-directory API keys for the MCP door.</p>
 <h3 id="mod-settings">Directory details, domains & networks</h3><p>The canonical identity record, subdomains, networks and directory events.</p><p><b>Event provider feeds (2026-12-02).</b> Under Directory Events, pick a directory, press <b>Load feeds</b>, then re-point a feed (city, state, radius) and press <b>Save</b>, or press <b>Delete</b> to remove it. The sync schedule is unchanged; only the feed definition moves.</p>
-<h3 id="mod-plans">Plans, subscriptions & payment gateways</h3><p>Tiers, subscriptions, Stripe/PayPal credentials, clearinghouse and pricing.</p><p><b>Plan subscriptions (2026-12-02).</b> Each row in Plan Subscriptions has <b>Save</b> and <b>Remove</b>; both calls now go to the canonical <code>/api/v1/monetization/subscriptions/:id</code> route (the older <code>/subscriptions/:id</code> spelling stays live for compatibility).</p>
+<h3 id="mod-plans">Plans, subscriptions & payment gateways</h3><p>Tiers, subscriptions, Stripe/PayPal credentials, clearinghouse and pricing.</p><p><b>Plan subscriptions.</b> Each row in Plan Subscriptions has <b>Save</b> and <b>Remove</b>.</p>
 <h3 id="mod-email">Email, templates & audience</h3><p>Sending identity, templates, campaigns, subscribers and audience lists.</p>
 <h3 id="mod-analytics">Demand analytics & calls</h3><p>Demand curves, rollups, exports and call logs.</p>
 <h3 id="mod-ads">Ad zones, revenue, bookings & polls</h3><p>The six ad slots per directory, earnings, bookings and polls.</p><p><b>Sponsored listings (2026-12-02).</b> The Sponsored Listings card lists every paid slot. <b>Pause</b> takes a sponsorship down without deleting it, <b>Activate</b> puts it back, and <b>Delete</b> removes the paid slot record once the run is over.</p>
