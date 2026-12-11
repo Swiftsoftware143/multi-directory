@@ -536,7 +536,7 @@ pub async fn change_password(
 
     let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)?;
 
-    let row = sqlx::query("SELECT password_hash FROM users WHERE id = \x241")
+    let row = sqlx::query("SELECT password_hash, role FROM users WHERE id = \x241")
         .bind(user_id)
         .fetch_optional(&s.db)
         .await?
@@ -544,6 +544,18 @@ pub async fn change_password(
 
     use sqlx::Row;
     let password_hash: String = row.try_get("password_hash")?;
+    let role: String = row.try_get("role")?;
+
+    // The platform's own super_admin credential is fleet-managed: signin-watch checks it against
+    // /root/.swift_admin_pw on every app. A self-service change here would drift it off the fleet
+    // password and lock the console out — the exact failure measured on 2026-12-11 (t_06523445).
+    // The only door is `multidirectory create-admin --operator --force`.
+    if role == "super_admin" {
+        return Err(AppError::Forbidden(
+            "super_admin credentials are fleet-managed; change them with `multidirectory create-admin --operator`"
+                .to_string(),
+        ));
+    }
 
     // Verify current password. A stored hash that cannot be parsed is a refusal, not a 500.
     if !crate::security::password_check::matches(&password_hash, &req.current_password) {
@@ -678,6 +690,22 @@ pub async fn reset_password(
     use sqlx::Row;
     let reset_id: Uuid = reset_row.try_get("id")?;
     let reset_user_id: Uuid = reset_row.try_get("user_id")?;
+
+    // Same fleet-managed guard as change_password (t_06523445): a reset token must never
+    // re-point a super_admin's password off the fleet credential.
+    let role_row = sqlx::query("SELECT role FROM users WHERE id = \x241")
+        .bind(reset_user_id)
+        .fetch_optional(&s.db)
+        .await?;
+    if let Some(r) = role_row {
+        let target_role: String = r.try_get("role")?;
+        if target_role == "super_admin" {
+            return Err(AppError::Forbidden(
+                "super_admin credentials are fleet-managed; change them with `multidirectory create-admin --operator`"
+                    .to_string(),
+            ));
+        }
+    }
 
     let salt = SaltString::generate(&mut OsRng);
     let new_hash = Argon2::default()

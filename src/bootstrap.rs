@@ -14,6 +14,7 @@
 //!
 //! Deliberate properties:
 //! * never resets an existing account's password — re-running needs `--force`;
+//! * a `super_admin` is fleet-managed — re-pointing its password needs `--operator` AND `--force`;
 //! * the tenant is resolved BY SLUG (`swiftsoftware`, seeded by migration 001), never a
 //!   hardcoded UUID (gate 5a);
 //! * no `.unwrap()`/`.expect()` on any runtime value — every failure is a printed message and
@@ -38,6 +39,7 @@ struct Args {
     tenant_slug: String,
     database_url: Option<String>,
     force: bool,
+    operator: bool,
     dry_run: bool,
 }
 
@@ -51,6 +53,7 @@ impl Default for Args {
             tenant_slug: DEFAULT_TENANT_SLUG.to_string(),
             database_url: None,
             force: false,
+            operator: false,
             dry_run: false,
         }
     }
@@ -96,6 +99,10 @@ fn parse(args: &[String]) -> Result<Args, String> {
                 out.force = true;
                 i += 1;
             }
+            "--operator" => {
+                out.operator = true;
+                i += 1;
+            }
             "--dry-run" => {
                 out.dry_run = true;
                 i += 1;
@@ -123,6 +130,7 @@ pub fn usage() {
          \x20 --tenant SLUG          tenant to attach the account to (default: {DEFAULT_TENANT_SLUG})\n\
          \x20 --database-url URL     overrides $DATABASE_URL\n\
          \x20 --force                allow re-pointing an existing account's password\n\
+         \x20 --operator             confirm re-pointing a super_admin's password (with --force)\n\
          \x20 --dry-run              print what would happen, change nothing\n\
          \n\
          DATABASE_URL is read from the environment or a .env beside the binary."
@@ -343,6 +351,16 @@ pub async fn run_create_admin(args: &[String]) -> i32 {
     };
 
     if let Some((id, old_role)) = existing {
+        // A super_admin is the platform's own fleet-managed credential (signin-watch checks it
+        // against /root/.swift_admin_pw). Re-pointing it by accident locks the console out —
+        // the exact failure measured on 2026-12-11 (t_06523445). Require an explicit `--operator`.
+        if old_role == "super_admin" && !cli.operator {
+            eprintln!(
+                "error: {email} is a super_admin — refusing to re-point its password. \
+                 Re-run with --operator (and --force) to confirm."
+            );
+            return EXIT_FAIL;
+        }
         if !cli.force {
             eprintln!(
                 "error: {email} already exists (role '{old_role}'). Nothing was changed. \
