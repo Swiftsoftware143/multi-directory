@@ -19,6 +19,8 @@
   <meta charset="UTF-8">
   <meta name="robots" content="noindex,follow">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="alternate icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Multi-Directory Admin — SwiftSoftware</title>
   <meta name="theme-color" content="#12121a">
@@ -111,6 +113,10 @@
       font-size: 1rem;
     }
     .header-brand svg { color: var(--accent); }
+    .brand-logo { height: 26px; width: auto; display: block; }
+    .brand-logo-light { display: none; }
+    html[data-theme="light"] .brand-logo-dark { display: none; }
+    html[data-theme="light"] .brand-logo-light { display: block; }
     .header-actions {
       display: flex;
       align-items: center;
@@ -546,12 +552,8 @@
     <header class="header">
       <div class="header-inner">
         <a href="#" class="header-brand" onclick="event.preventDefault()">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/>
-            <path d="M2 12h20"/>
-          </svg>
-          Multi-Directory Admin
+          <img class="brand-logo brand-logo-dark" src="/logo-dark.svg" alt="Multi Directory" height="26">
+          <img class="brand-logo brand-logo-light" src="/logo.svg" alt="Multi Directory" height="26">
         </a>
         <div class="header-actions">
           <span class="header-user" id="header-user">admin&#64;example.com</span>

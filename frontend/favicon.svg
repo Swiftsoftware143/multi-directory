@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#2b3255"/>
-  <text x="32" y="44" font-family="Arial, sans-serif" font-size="38" font-weight="bold" fill="#f27f2f" text-anchor="middle">Z</text>
-  <circle cx="48" cy="16" r="8" fill="#f27f2f"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#16181D"/>
+<g transform="translate(21.06,21.06) scale(2.93675)">
+  <g id="stacked-cards-mark">
+    <rect x="15" y="14" width="86" height="106" rx="14" fill="#0F766E"/>
+    <rect x="37" y="27" width="86" height="106" rx="14" fill="#14B8A6"/>
+    <rect x="59" y="40" width="86" height="106" rx="14" fill="#0F172A"/>
+    <path d="M 102.00,118.00 C 89.65,100.15 83.00,90.65 83.00,84.00 A 19.00,19.00 0 1,1 121.00,84.00 C 121.00,90.65 114.35,100.15 102.00,118.00 Z" fill="#A3E635"/>
+    <circle cx="102.00" cy="84.00" r="7.20" fill="#0F172A"/>
+  </g>
+</g>
 </svg>
