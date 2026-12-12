@@ -175,6 +175,17 @@ async fn main() {
         std::process::exit(1);
     }
 
+    // Boot gate: every super_admin password_hash must carry THIS app's argon2 parameters
+    // (argon2id v=19 m=19456,t=2,p=1 — `Argon2::default()`). A foreign set is the signature of an
+    // out-of-tree hasher (Node `argon2`/Python `argon2-cffi` defaults are m=65536,t=3,p=4) that
+    // re-pointed the fleet credential directly, bypassing `create-admin` (measured 2026-12-11
+    // 23:01:45Z). Refuse to serve rather than run with a console credential the fleet password
+    // file cannot reproduce.
+    if let Err(why) = security::password_guard::verify(&service_pool).await {
+        tracing::error!(reason = %why, "super_admin password hash posture broken — refusing to serve");
+        std::process::exit(1);
+    }
+
     // BYOK credentials (provider_keys.api_key) are encrypted at rest under an env-only master
     // key. Say the posture out loud at boot: a missing key means provider-key writes fail
     // closed (never a plaintext write), and reads report the provider as unconfigured.
@@ -359,6 +370,23 @@ async fn main() {
         }
     }
 
+    // One-shot check of the super_admin password-hash guard (operator/verification path) — the
+    // same function the boot gate refuses on. Exits 0 when every super_admin hash carries the
+    // app's own argon2 parameters, 1 when one is foreign (with the offending email + field on
+    // stdout). Lets an operator prove the guard fires without taking the server down.
+    if cli.get(1).map(String::as_str) == Some("verify-superadmin-hash") {
+        match security::password_guard::verify(&service_pool).await {
+            Ok(()) => {
+                println!("superadmin-hash: OK (every super_admin hash carries the app's argon2 parameters)");
+                std::process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("superadmin-hash: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+
     let state = AppState::new(app_pool, service_pool, config.clone());
 
     // kanban t_0b3cce4d — the brand host of every directory comes from DATA
@@ -441,6 +469,11 @@ async fn main() {
     // 2026-12-07). Without this the cache only moves when a request arrives, so a feed nobody polls
     // freezes while still answering 200 — the failure mode the guard exists to catch.
     feeds::start_feed_refresh_cron(state.service_db.clone());
+
+    // super_admin password-hash guard: re-check every 30 s while serving, so an out-of-tree write
+    // that lands AFTER boot (the 2026-12-11 23:01:45Z overwrite) is alerted immediately instead of
+    // waiting for the next signin-watch poll or a restart.
+    security::password_guard::start(state.service_db.clone());
 
     let app = routes::create_router(state.clone())
         .layer(TraceLayer::new_for_http())

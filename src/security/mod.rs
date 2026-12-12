@@ -13,6 +13,11 @@ pub mod email_addr;
 // cannot be parsed (measured live 2026-10-30: a damaged row answered 500 at the login endpoint).
 pub mod password_check;
 
+// Guard: a super_admin password_hash must carry THIS app's argon2 parameters (m=19456,t=2,p=1);
+// a foreign set proves an out-of-tree script/psql re-pointed the fleet credential (measured live
+// 2026-12-11 23:01:45Z). Boot gate + 30 s background alert.
+pub mod password_guard;
+
 // In-memory sliding-window rate limiting for the public auth + write surfaces (login brute-force
 // and form spam). Applied as route_layer on the specific public routes, not globally.
 pub mod rate_limit;
