@@ -97,7 +97,6 @@ pub struct BusinessSubscriptionInfo {
 #[derive(Debug, Deserialize)]
 pub struct VisitorRegisterRequest {
     pub email: String,
-    pub password: String,
     pub name: Option<String>,
     pub phone: Option<String>,
     pub directory_id: Option<Uuid>,
@@ -355,15 +354,8 @@ pub async fn visitor_register(
     headers: HeaderMap,
     Json(req): Json<VisitorRegisterRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    if req.email.is_empty() || req.password.is_empty() {
-        return Err(AppError::Validation(
-            "Email and password are required".to_string(),
-        ));
-    }
-    if req.password.len() < 6 {
-        return Err(AppError::Validation(
-            "Password must be at least 6 characters".to_string(),
-        ));
+    if req.email.is_empty() {
+        return Err(AppError::Validation("Email is required".to_string()));
     }
 
     // Trim + lowercase + refuse anything that is not an address, BEFORE the first SELECT: this is
@@ -385,17 +377,9 @@ pub async fn visitor_register(
         ));
     }
 
-    // Hash password with argon2
-    use argon2::{
-        password_hash::{rand_core::OsRng, SaltString},
-        Argon2, PasswordHasher,
-    };
-    let salt = SaltString::generate(&mut OsRng);
-    let argon2 = Argon2::default();
-    let password_hash = argon2
-        .hash_password(req.password.as_bytes(), &salt)
-        .map_err(|e| AppError::Hash(e.to_string()))?
-        .to_string();
+    // David's sign-up rule: NO password is collected and the caller is NOT logged in. The account
+    // is created with the pending sentinel; the single-use "set your password" link (mailed below)
+    // is the only door that turns it into a usable login.
 
     // If directory_id is provided, validate it exists
     if let Some(dir_id) = req.directory_id {
@@ -421,19 +405,13 @@ pub async fn visitor_register(
         "INSERT INTO visitor_accounts (email, password_hash, name, phone, directory_id, probe_harness) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *"
     )
     .bind(&email)
-    .bind(&password_hash)
+    .bind(crate::auth::PENDING_PASSWORD_HASH)
     .bind(&req.name)
     .bind(&req.phone)
     .bind(req.directory_id)
     .bind(&probe)
     .fetch_one(&s.db)
     .await?;
-
-    // Update last_login
-    sqlx::query("UPDATE visitor_accounts SET last_login_at = NOW() WHERE id = $1")
-        .bind(visitor.id)
-        .execute(&s.db)
-        .await?;
 
     // Card B48 — attach a referral when the signup carried a code. The code's own row is
     // adopted first; once that is used, each further signup writes its own referral row, so a
@@ -600,26 +578,27 @@ pub async fn visitor_register(
         });
     }
 
-    // Generate JWT with role=visitor
-    let now_ts = Utc::now().timestamp() as usize;
-    let claims = Claims {
-        sub: visitor.id.to_string(),
-        tid: Uuid::nil().to_string(),
-        role: "visitor".to_string(),
-        exp: now_ts + s.config.jwt_access_expiry as usize,
-        iat: now_ts,
-        aud: Some("multidirectory-api".to_string()),
-        iss: Some("multidirectory".to_string()),
-        impersonating: None,
-    };
-    let token = create_token(&claims, &s.config.jwt_secret)?;
+    // Mint the single-use "set your password" token and mail it. No auto-login: the caller is
+    // directed to their inbox, and the account stays unusable until the link is followed.
+    let setup_token =
+        crate::auth::mint_set_password_token(&s.db, &email, Some(visitor.id), None).await?;
+
+    if let Err(e) = crate::email::send_set_password_email(
+        &s.db,
+        visitor.directory_id,
+        &email,
+        visitor.name.as_deref(),
+        &setup_token,
+    )
+    .await
+    {
+        tracing::warn!("[signup] set-password email not delivered to {email}: {e}");
+    }
 
     Ok((
         StatusCode::CREATED,
         Json(json!({
-            "access_token": token,
-            "token_type": "Bearer",
-            "expires_in": s.config.jwt_access_expiry,
+            "message": "Account created — check your email to set your password",
             "visitor": VisitorAccountResponse {
                 id: visitor.id,
                 email: visitor.email,

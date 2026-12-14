@@ -275,7 +275,7 @@ pub async fn approve_claim(
         ));
     }
 
-    let temp_password = crate::handlers::visitors::grant_claim_ownership(
+    let new_owner_account = crate::handlers::visitors::grant_claim_ownership(
         &s.db,
         claim_id,
         business_id,
@@ -300,24 +300,31 @@ pub async fn approve_claim(
                  submit it again with an address they can receive mail at."
             ))
         }
-        crate::handlers::visitors::ClaimGrantError::Internal(m) => AppError::Internal(m),
         crate::handlers::visitors::ClaimGrantError::Db(e) => AppError::Database(e),
     })?;
 
-    // Tell the owner — approval they are never told about is a listing they cannot use.
-    let signin = match temp_password.as_deref() {
-        Some(p) => format!(
+    // David's sign-up rule: a password is never emailed. A newly created owner account gets its
+    // own single-use "set your password" link (mailed separately below); an account that already
+    // existed keeps the password its owner set. The approval mail just tells them the listing is
+    // theirs.
+    let setup_token = match new_owner_account {
+        Some(aid) => crate::auth::mint_set_password_token(&s.db, &owner_email, Some(aid), None)
+            .await
+            .ok(),
+        None => None,
+    };
+
+    let signin = if new_owner_account.is_some() {
+        format!(
             "<p style=\"color:#1e293b;font-size:14px;\">Your listing <b>{biz_name}</b> is now yours. \
-             Sign in to the business portal with <b>{owner_email}</b> and this temporary password, \
-             then change it after your first login:</p>\
-             <div style=\"background:#fff;border:2px dashed #6366f1;border-radius:8px;padding:12px 20px;\
-             display:inline-block;margin:8px 0 16px;\"><code style=\"font-size:20px;font-weight:700;\
-             color:#6366f1;\">{p}</code></div>"
-        ),
-        None => format!(
+             We just emailed you a link to set your password — open it, choose a password, then \
+             sign in to the business portal with <b>{owner_email}</b>.</p>"
+        )
+    } else {
+        format!(
             "<p style=\"color:#1e293b;font-size:14px;\">Your listing <b>{biz_name}</b> is now yours. \
              Sign in to the business portal with <b>{owner_email}</b> and the password you already use.</p>"
-        ),
+        )
     };
     let html = format!(
         "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head>\
@@ -330,21 +337,22 @@ color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:
 </div></body></html>",
         biz_name_marker = format!("<p style=\"color:#64748b;font-size:14px;margin:0 0 16px;\">{biz_name}</p>")
     );
-    let text = match temp_password.as_deref() {
-        Some(p) => format!(
-            "Your listing {biz_name} is approved.\nSign in at https://zaarhub.com/business-portal.html \
-             with {owner_email} / {p}\nChange the password after your first login."
-        ),
-        None => format!(
+    let text = if new_owner_account.is_some() {
+        format!(
+            "Your listing {biz_name} is approved.\nWe just emailed you a link to set your password. \
+             Choose one, then sign in at https://zaarhub.com/business-portal.html with {owner_email}."
+        )
+    } else {
+        format!(
             "Your listing {biz_name} is approved.\nSign in at https://zaarhub.com/business-portal.html \
              with {owner_email} and the password you already use."
-        ),
+        )
     };
     let db = s.db.clone();
     let to = owner_email.clone();
     // Await the send so the operator's screen can say whether the sign-in actually left. A
     // fire-and-forget send reported "approved" whether the owner was told or not, and an owner who
-    // is never told their temporary password cannot sign in at all.
+    // is never told cannot sign in at all.
     let send_result = crate::email::send_rendered_email_for_directory(
         &db,
         directory_id,
@@ -366,23 +374,40 @@ color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:
         }
     };
     let email_sent = email_error.is_none();
-    // Only hand the temporary password back to the operator when the email could NOT be sent —
-    // otherwise the owner has it in their inbox and the credential stays out of the response.
-    let relay_password = if !email_sent {
-        temp_password.clone()
-    } else {
-        None
-    };
+
+    // The set-password link, when a new account was created, goes in its OWN mail (never a
+    // password in the approval mail). Report its delivery separately so the operator can see
+    // whether the owner was handed the way to set their credential.
+    let mut setup_email_sent = setup_token.is_none();
+    if let Some(tok) = setup_token {
+        match crate::email::send_set_password_email(
+            &db,
+            directory_id,
+            &to,
+            owner_name.as_deref(),
+            &tok,
+        )
+        .await
+        {
+            Ok(()) => {
+                tracing::info!("[claim] set-password email sent to {to}");
+                setup_email_sent = true;
+            }
+            Err(e) => {
+                tracing::warn!("[claim] set-password email NOT sent to {to}: {e}");
+            }
+        }
+    }
 
     Ok(Json(json!({
         "ok": true,
         "business_id": business_id,
         "owner_email": owner_email,
         "already_approved": false,
-        "account_created": temp_password.is_some(),
+        "account_created": new_owner_account.is_some(),
         "email_sent": email_sent,
         "email_error": email_error,
-        "temp_password": relay_password,
+        "setup_email_sent": setup_email_sent,
     })))
 }
 

@@ -327,7 +327,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Ar
       <form id="registerForm" style="display:none" onsubmit="handleRegister(event)">
         <div class="form-group"><label>Business Name</label><input type="text" id="regName" required></div>
         <div class="form-group"><label>Email</label><input type="email" id="regEmail" required></div>
-        <div class="form-group"><label>Password</label><input type="password" id="regPassword" required minlength="6"></div>
         <div class="form-group"><label>Business Type</label>
           <select id="regType" required>
             <option value="">Select type...</option>
@@ -795,23 +794,18 @@ async function handleRegister(e){
   e.preventDefault();
   const name = document.getElementById('regName').value.trim();
   const email = document.getElementById('regEmail').value.trim();
-  const password = document.getElementById('regPassword').value;
   const business_type = document.getElementById('regType').value;
   try {
     const resp = await fetch('/api/v1/b2b/register', {
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name,email,password,business_type})
+      body:JSON.stringify({name,email,business_type})
     });
     const data = await resp.json();
     if(!resp.ok) throw new Error(data.message||'Registration failed');
-    authToken = data.access_token || '';
-    authUser = data.visitor || {name,email};
-    localStorage.setItem('b2b_token', authToken);
-    localStorage.setItem('b2b_user', JSON.stringify(authUser));
-    updateAuthUI();
+    // No auto-login: the single-use set-password link is emailed, then the supplier signs in.
     closeAuthModal();
-    showToast('Account created! You can now place orders.','');
+    showToast('Account created — check your email to set your password.','');
   } catch(err){
     const el = document.getElementById('authError');
     el.textContent = err.message;

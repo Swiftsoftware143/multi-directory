@@ -223,10 +223,6 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
         <input type="email" id="regEmail" placeholder="your@business.com">
       </div>
       <div class="form-group">
-        <label>Password</label>
-        <input type="password" id="regPassword" placeholder="At least 6 characters">
-      </div>
-      <div class="form-group">
         <label>Phone</label>
         <input type="tel" id="regPhone" placeholder="+1 (555) 123-4567">
       </div>
@@ -950,32 +946,23 @@ async function doLogin() {
 async function doRegister() {
   var name = $('regName').value.trim() || undefined;
   var email = $('regEmail').value.trim();
-  var password = $('regPassword').value;
   var phone = $('regPhone').value.trim() || undefined;
   var businessType = $('regBusinessType').value;
 
-  if (!email || !password || !businessType) {
-    showAuthError('Email, password, and business type are required');
+  if (!email || !businessType) {
+    showAuthError('Email and business type are required');
     return;
   }
-  if (password.length < 6) { showAuthError('Password must be at least 6 characters'); return; }
   hideAuthMessages();
   try {
     var r = await po('/api/v1/b2b/register', {
       email: email,
-      password: password,
       name: name,
       phone: phone,
       business_type: businessType
     });
-    localStorage.setItem('supplierToken', r.access_token);
-    localStorage.setItem('distributorInfo', JSON.stringify(r.visitor || {}));
-    // Card B58: same session on the marketplace surface.
-    localStorage.setItem('b2b_token', r.access_token);
-    localStorage.setItem('b2b_user', JSON.stringify(r.visitor || {}));
-    showAuthSuccess('Account created! Loading your dashboard...');
-    toast('Welcome to the ZaarHub Supplier Network!', 'success');
-    setTimeout(loadDashboard, 500);
+    // No auto-login: the single-use set-password link is emailed, then the supplier signs in.
+    showAuthSuccess('Account created — check your email to set your password.');
   } catch(e) {
     showAuthError(e.message);
   }

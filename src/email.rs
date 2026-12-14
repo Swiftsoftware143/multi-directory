@@ -97,6 +97,87 @@ pub async fn send_reset_email(db: &PgPool, to: &str, token: &str) -> Result<(), 
     send_rendered_email(to, &subject, &html_body, text_body.as_deref()).await
 }
 
+/// The single-use "set your password" link a signup/join emails (David's sign-up rule, 2026-12-14).
+///
+/// `token` is the value from `mint_set_password_token`; the link targets the served
+/// `set-password` page. Uses the DB template `set_password` when the admin has configured one,
+/// otherwise an inline fallback. Fails gracefully — the caller logs an Err and the token stays
+/// valid for a retry.
+pub async fn send_set_password_email(
+    db: &PgPool,
+    directory_id: Option<Uuid>,
+    to: &str,
+    name: Option<&str>,
+    token: &str,
+) -> Result<(), String> {
+    let (subject, html, text) = match crate::handlers::email::resolve_system_template(
+        db,
+        "set_password",
+        None,
+    )
+    .await
+    {
+        Some((subj, html_src, text_src)) => {
+            let mut ctx = crate::merge_fields::MergeContext::for_network(db).await;
+            ctx.set("token", token);
+            ctx.set("code", token);
+            ctx.set("email", to);
+            ctx.set_opt("name", name.map(str::to_string));
+            let base = ctx
+                .get("site_url")
+                .unwrap_or("https://zaarhub.com")
+                .to_string();
+            ctx.set(
+                "set_password_link",
+                format!(
+                    "{}/set-password.html?token={}",
+                    base.trim_end_matches('/'),
+                    token
+                ),
+            );
+            let r_subject = crate::merge_fields::render(&subj, &ctx);
+            let r_html = crate::merge_fields::render(&html_src, &ctx);
+            let r_text = text_src.map(|t| crate::merge_fields::render(&t, &ctx).text);
+            (r_subject.text, r_html.text, r_text)
+        }
+        None => {
+            let base = crate::merge_fields::MergeContext::for_network(db)
+                .await
+                .get("site_url")
+                .unwrap_or("https://zaarhub.com")
+                .to_string();
+            let link = format!(
+                "{}/set-password.html?token={}",
+                base.trim_end_matches('/'),
+                token
+            );
+            let greeting = match name.map(str::trim) {
+                Some(n) if !n.is_empty() => format!("Hi {},", n),
+                _ => "Hi,".to_string(),
+            };
+            let subject = "Set your password".to_string();
+            let html = format!(
+                r#"<!DOCTYPE html><html><head><meta charset="utf-8"></head>
+<body style="font-family:Arial,sans-serif;max-width:480px;margin:40px auto;padding:20px;">
+<div style="background:#f8f9fa;border-radius:12px;padding:32px;text-align:center;">
+  <h1 style="color:#1e293b;margin:0 0 8px;">Set your password</h1>
+  <p style="color:#64748b;font-size:14px;margin:0 0 16px;">{greeting} Your account is ready. Choose a password with the button below — this link works once and expires in 24 hours.</p>
+  <p style="margin:24px 0;"><a href="{link}" style="background:#6366f1;color:#fff;text-decoration:none;padding:12px 24px;border-radius:8px;font-weight:600;">Set your password</a></p>
+  <p style="color:#94a3b8;font-size:12px;word-break:break-all;">{link}</p>
+</div>
+<p style="text-align:center;color:#94a3b8;font-size:11px;margin-top:16px;">Multi-Directory — Powered by SwiftSoftware</p>
+</body></html>"#
+            );
+            let text = format!(
+                "Set your password\n\n{greeting} Your account is ready. Choose a password here:\n{link}\n\nThis link works once and expires in 24 hours.\n\n- Multi-Directory"
+            );
+            (subject, html, Some(text))
+        }
+    };
+
+    send_rendered_email_for_directory(db, directory_id, to, &subject, &html, text.as_deref()).await
+}
+
 /// Could a SYSTEM message leave right now? Configuration only — no mail is sent.
 ///
 /// Mirrors the in-house email service's SYSTEM-default rule (its `resolve_default_settings` plus

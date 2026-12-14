@@ -134,6 +134,7 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     ("POST", "/auth/login", "auth"),
     ("POST", "/auth/register", "auth"),
     ("POST", "/auth/reset-password", "auth"),
+    ("POST", "/auth/set-password", "auth"),
     ("POST", "/auth/switch-role", "switch-role"),
     // --- /b2b --------------------------------------------------------
     ("GET", "/b2b/co-op/deals/active", "coop-deals"),
@@ -812,10 +813,12 @@ mod tests {
         // routes were removed, so their allowlist entries went with them and the count drops 175→171.
         // plus the publication RSS feeds (GET /feeds/:file — ten public feeds, one per ZaarHub
         // publication, read-only and cache-backed; kanban t_f199b266).
+        // plus the set-password door (POST /auth/set-password — the single-use link a signup/join
+        // emails; it must answer an anonymous caller who has only the emailed token).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            172,
-            "allowlist size moved off the measured 165 (+1 IndexNow key file, +1 B187 api-key verify, +1 blog RSS self url, +1 public article read, +1 directory branding, +1 public business reviews, +1 zaarhub company footer, +1 public listing photo proxy, +1 photo cache stats, +5 sitemap section children, +1 admin MCP door, -4 dead routes 909df28 bookmarks×3 + zaarhub/featured, +1 publication RSS feeds t_f199b266)"
+            173,
+            "allowlist size moved off the measured 165 (+1 IndexNow key file, +1 B187 api-key verify, +1 blog RSS self url, +1 public article read, +1 directory branding, +1 public business reviews, +1 zaarhub company footer, +1 public listing photo proxy, +1 photo cache stats, +5 sitemap section children, +1 admin MCP door, -4 dead routes 909df28 bookmarks×3 + zaarhub/featured, +1 publication RSS feeds t_f199b266, +1 auth/set-password signup link)"
         );
     }
 }

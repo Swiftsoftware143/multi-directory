@@ -1495,7 +1495,7 @@ pub async fn claim_business(
         .or(biz_website.as_deref());
 
     let mut auto_approved = false;
-    let mut temp_password: Option<String> = None;
+    let mut new_owner_account: Option<Uuid> = None;
     let no_website = submitted_website.is_none();
 
     // Check business email field match
@@ -1587,7 +1587,8 @@ pub async fn claim_business(
         )
         .await
         {
-            Ok(pwd) => temp_password = pwd,
+            Ok(Some(aid)) => new_owner_account = Some(aid),
+            Ok(None) => {}
             Err(e) => tracing::warn!(
                 "[claim] could not grant ownership of business {business_id} to {owner_email}: {e}"
             ),
@@ -1636,16 +1637,22 @@ pub async fn claim_business(
             .await?
             .flatten();
 
+    // A new owner account (auto-approved domain match) gets its own single-use "set your
+    // password" link. The verification email below no longer carries a password — a password is
+    // never emailed (David's sign-up rule).
+    let setup_token = match new_owner_account {
+        Some(aid) => crate::auth::mint_set_password_token(&s.db, &owner_email, Some(aid), None)
+            .await
+            .ok(),
+        None => None,
+    };
+
     {
         let email_db = s.service_db.clone();
         let to = owner_email.clone();
         let bn = biz_name_final.clone();
         let link = verify_link.clone();
-        let pwd = if auto_approved {
-            temp_password.clone()
-        } else {
-            None
-        };
+        let setup_token = setup_token.clone();
         tokio::spawn(async move {
             match crate::email::send_claim_verification_email(
                 &email_db,
@@ -1653,12 +1660,27 @@ pub async fn claim_business(
                 &to,
                 &bn,
                 &link,
-                pwd.as_deref(),
+                None,
             )
             .await
             {
                 Ok(()) => tracing::info!("[claim] verification email sent to {to}"),
                 Err(e) => tracing::warn!("[claim] verification email NOT sent to {to}: {e}"),
+            }
+
+            if let Some(tok) = setup_token {
+                match crate::email::send_set_password_email(
+                    &email_db,
+                    claim_directory_id,
+                    &to,
+                    None,
+                    &tok,
+                )
+                .await
+                {
+                    Ok(()) => tracing::info!("[claim] set-password email sent to {to}"),
+                    Err(e) => tracing::warn!("[claim] set-password email NOT sent to {to}: {e}"),
+                }
             }
         });
     }
@@ -1713,10 +1735,9 @@ pub async fn claim_business(
             "is_active": auto_approved,
             "created_at": cb.created_at,
             "auto_approved": auto_approved,
-            "temp_password": if auto_approved { temp_password.clone() } else { None },
             "no_website": if auto_approved { false } else { no_website },
             "message": if auto_approved {
-                "Your business has been verified! We just emailed you a confirmation link with your login credentials."
+                "Your business has been verified! We just emailed you a link to set your password."
             } else if no_website {
                 "A website URL is required to claim a listing. Please provide your website."
             } else {
@@ -1734,7 +1755,6 @@ pub async fn claim_business(
 #[derive(Debug)]
 pub enum ClaimGrantError {
     InvalidEmail(String),
-    Internal(String),
     Db(sqlx::Error),
 }
 
@@ -1742,7 +1762,6 @@ impl std::fmt::Display for ClaimGrantError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ClaimGrantError::InvalidEmail(m) => write!(f, "unusable claim email: {m}"),
-            ClaimGrantError::Internal(m) => write!(f, "{m}"),
             ClaimGrantError::Db(e) => write!(f, "{e}"),
         }
     }
@@ -1763,7 +1782,7 @@ impl From<sqlx::Error> for ClaimGrantError {
 ///
 /// Confirming the emailed link proves only that the ADDRESS belongs to the claimant, so it never
 /// calls this: a claim pending review is stored with `is_active = false` and every ownership
-/// resolver ignores it. Returns the temporary password when a new login was created (`None` when
+/// resolver ignores it. Returns the new owner account id when a NEW login was created (`None` when
 /// the claimant already had an account, whose password this must not overwrite).
 pub async fn grant_claim_ownership(
     db: &sqlx::PgPool,
@@ -1774,7 +1793,7 @@ pub async fn grant_claim_ownership(
     owner_name: Option<&str>,
     owner_phone: Option<&str>,
     method: &str,
-) -> Result<Option<String>, ClaimGrantError> {
+) -> Result<Option<Uuid>, ClaimGrantError> {
     // The claim's address BECOMES the owner's login identity, so it must be an address before a
     // single row changes. This used to be checked nowhere on this path: the listing was published
     // and the claim made effective first, then `visitor_accounts_email_format_check` refused the
@@ -1835,59 +1854,62 @@ pub async fn grant_claim_ownership(
         return Ok(None);
     }
 
-    use argon2::password_hash::SaltString;
-    use argon2::{Argon2, PasswordHasher};
-    use rand::rngs::OsRng;
-    use rand::RngCore;
-    let mut bytes = [0u8; 6];
-    OsRng.fill_bytes(&mut bytes);
-    let temp_password = hex::encode(bytes);
-    let salt = SaltString::generate(&mut OsRng);
-    let password_hash = Argon2::default()
-        .hash_password(temp_password.as_bytes(), &salt)
-        .map(|h| h.to_string())
-        .map_err(|e| {
-            ClaimGrantError::Internal(format!("could not create the owner's login: {e}"))
-        })?;
-    sqlx::query(
+    // David's sign-up rule: the new owner account is created WITHOUT a password — the single-use
+    // "set your password" link (minted and mailed by the caller) is the only door that gives it a
+    // credential. `PENDING_PASSWORD_HASH` is not an argon2 hash, so the login path refuses it.
+    let account_id: Option<Uuid> = sqlx::query_scalar(
         r#"INSERT INTO visitor_accounts (email, password_hash, name, phone, directory_id, is_active, business_type)
            VALUES ($1, $2, $3, $4, $5, true, 'merchant')
-           ON CONFLICT (email) DO NOTHING"#,
+           ON CONFLICT (email) DO NOTHING
+           RETURNING id"#,
     )
     .bind(&owner_email)
-    .bind(&password_hash)
+    .bind(crate::auth::PENDING_PASSWORD_HASH)
     .bind(owner_name.unwrap_or(""))
     .bind(owner_phone.unwrap_or(""))
     .bind(directory_id)
-    .execute(&mut *tx)
+    .fetch_optional(&mut *tx)
     .await?;
+
+    // A concurrent claim may have created the account between the existence check and this
+    // INSERT; in that case RETURNING handed back nothing, so resolve the id it just has.
+    let account_id = match account_id {
+        Some(id) => id,
+        None => sqlx::query_scalar(
+            "SELECT id FROM visitor_accounts WHERE lower(email) = lower($1) ORDER BY created_at LIMIT 1",
+        )
+        .bind(owner_email)
+        .fetch_one(&mut *tx)
+        .await?,
+    };
 
     tx.commit().await?;
 
     // 5. Card B49 — the directory's BUSINESS signup reward once the login exists. Best-effort.
-    if let Some(aid) = sqlx::query_scalar::<_, Uuid>(
-        "SELECT id FROM visitor_accounts WHERE lower(email) = lower($1) ORDER BY created_at LIMIT 1",
-    )
-    .bind(owner_email)
-    .fetch_optional(db)
-    .await?
     {
-        match crate::handlers::loyalty_native::award_signup_reward(db, directory_id, &aid, "business")
-            .await
+        match crate::handlers::loyalty_native::award_signup_reward(
+            db,
+            directory_id,
+            &account_id,
+            "business",
+        )
+        .await
         {
             Ok(Some(a)) if a.units > 0 => tracing::info!(
-                "[loyalty] business signup reward: credited {} {} to account {aid}",
+                "[loyalty] business signup reward: credited {} {} to account {account_id}",
                 a.units,
                 a.currency_name
             ),
             Ok(_) => {}
             Err(e) => {
-                tracing::warn!("[loyalty] business signup reward failed for account {aid}: {e}")
+                tracing::warn!(
+                    "[loyalty] business signup reward failed for account {account_id}: {e}"
+                )
             }
         }
     }
 
-    Ok(Some(temp_password))
+    Ok(Some(account_id))
 }
 
 /// GET /api/v1/claims/verify/:token — step two of a business claim (card B76).

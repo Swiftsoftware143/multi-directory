@@ -39,6 +39,12 @@ pub fn create_router(s: AppState) -> Router {
                 crate::security::rate_limit::login_rate_limit,
             )),
         )
+        .route(
+            "/auth/set-password",
+            post(auth_handler::set_password).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
         // ? SSO Role Switcher (Stage 5)
         .route(
             "/auth/switch-role",

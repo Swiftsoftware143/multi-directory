@@ -88,12 +88,8 @@
         <label for="f-description">Description</label>
         <textarea id="f-description" name="description" maxlength="4000"></textarea>
 
-        <label for="f-password">Choose a password</label>
-        <input id="f-password" name="password" type="password" required minlength="6" autocomplete="new-password">
-        <div class="note">At least 6 characters. This is your supplier login.</div>
-
         <button type="submit" id="cl-submit">Complete my listing</button>
-        <div class="note">Completing this publishes your listing and links your account to it.</div>
+        <div class="note">Completing this publishes your listing and links your account to it. We'll email you a one-time link to set your password.</div>
       </form>
     </div>
 
@@ -142,7 +138,6 @@
     ev.preventDefault();
     var f = ev.target;
     var body = {
-      password: f.password.value,
       contact_name: f.contact_name.value.trim() || null,
       email: f.email.value.trim() || null,
       phone: f.phone.value.trim() || null,
@@ -170,6 +165,7 @@
         try {
           if (res.d.access_token) localStorage.setItem('md_visitor_token', res.d.access_token);
         } catch (e) {}
+        // No auto-login on a fresh account: the one-time set-password link is emailed.
         hide(['form-wrap'], ['done-wrap']);
       })
       .catch(function () {

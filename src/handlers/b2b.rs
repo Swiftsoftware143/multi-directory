@@ -16,8 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::auth::middleware::{create_token, verify_token};
-use crate::auth::models::Claims;
+use crate::auth::middleware::verify_token;
 use crate::error::{ApiResult, AppError};
 use crate::AppState;
 
@@ -153,7 +152,6 @@ pub struct SupplierProduct {
 #[derive(Debug, Deserialize)]
 pub struct B2bRegisterRequest {
     pub email: String,
-    pub password: String,
     pub name: Option<String>,
     pub phone: Option<String>,
     pub business_type: String,
@@ -168,14 +166,9 @@ pub async fn b2b_register(
     headers: HeaderMap,
     Json(req): Json<B2bRegisterRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    if req.email.is_empty() || req.password.is_empty() || req.business_type.is_empty() {
+    if req.email.is_empty() || req.business_type.is_empty() {
         return Err(AppError::Validation(
-            "Email, password, and business type are required".to_string(),
-        ));
-    }
-    if req.password.len() < 6 {
-        return Err(AppError::Validation(
-            "Password must be at least 6 characters".to_string(),
+            "Email and business type are required".to_string(),
         ));
     }
 
@@ -212,17 +205,9 @@ pub async fn b2b_register(
         ));
     }
 
-    // Hash password
-    use argon2::{
-        password_hash::{rand_core::OsRng, SaltString},
-        Argon2, PasswordHasher,
-    };
-    let salt = SaltString::generate(&mut OsRng);
-    let argon2 = Argon2::default();
-    let password_hash = argon2
-        .hash_password(req.password.as_bytes(), &salt)
-        .map_err(|e| AppError::Hash(e.to_string()))?
-        .to_string();
+    // David's sign-up rule: NO password is collected and the caller is NOT logged in. The account
+    // is created with the pending sentinel; the single-use "set your password" link (mailed below)
+    // is the only door that turns it into a usable login.
 
     // ── Atomic registration (card B53) ───────────────────────────────────────────────
     // Everything below runs in ONE transaction. Previously the visitor_accounts row was
@@ -303,7 +288,7 @@ pub async fn b2b_register(
          VALUES ($1, $2, $3, $4, NULL, $5, $6) RETURNING *"
     )
     .bind(&email)
-    .bind(&password_hash)
+    .bind(crate::auth::PENDING_PASSWORD_HASH)
     .bind(&req.name)
     .bind(&req.phone)
     .bind(&bt_lower)
@@ -325,12 +310,6 @@ pub async fn b2b_register(
     .bind(&probe)
     .execute(&mut *tx)
     .await?;
-
-    // Update last_login
-    sqlx::query("UPDATE visitor_accounts SET last_login_at = NOW() WHERE id = $1")
-        .bind(visitor.id)
-        .execute(&mut *tx)
-        .await?;
 
     tx.commit()
         .await
@@ -409,26 +388,27 @@ pub async fn b2b_register(
         });
     }
 
-    // Generate JWT
-    let now_ts = Utc::now().timestamp() as usize;
-    let claims = Claims {
-        sub: visitor.id.to_string(),
-        tid: Uuid::nil().to_string(),
-        role: "visitor".to_string(),
-        exp: now_ts + s.config.jwt_access_expiry as usize,
-        iat: now_ts,
-        aud: Some("multidirectory-api".to_string()),
-        iss: Some("multidirectory".to_string()),
-        impersonating: None,
-    };
-    let token = create_token(&claims, &s.config.jwt_secret)?;
+    // Mint the single-use "set your password" token and mail it. No auto-login: the supplier is
+    // directed to their inbox, and the account stays unusable until the link is followed.
+    let setup_token =
+        crate::auth::mint_set_password_token(&s.db, &email, Some(visitor.id), None).await?;
+
+    if let Err(e) = crate::email::send_set_password_email(
+        &s.db,
+        None, // supplier registers network-wide (no city)
+        &email,
+        visitor.name.as_deref(),
+        &setup_token,
+    )
+    .await
+    {
+        tracing::warn!("[b2b] set-password email not delivered to {email}: {e}");
+    }
 
     Ok((
         StatusCode::CREATED,
         Json(json!({
-            "access_token": token,
-            "token_type": "Bearer",
-            "expires_in": s.config.jwt_access_expiry,
+            "message": "Account created — check your email to set your password",
             "visitor": {
                 "id": visitor.id,
                 "email": visitor.email,

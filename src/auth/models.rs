@@ -130,3 +130,12 @@ pub struct ResetPasswordRequest {
     pub token: String,
     pub new_password: String,
 }
+
+/// `POST /api/v1/auth/set-password` — the single-use link a signup/join emails. The caller
+/// presents the token from the mail and their chosen password; the account gains a real
+/// credential and the token is burned.
+#[derive(Debug, Deserialize)]
+pub struct SetPasswordRequest {
+    pub token: String,
+    pub password: String,
+}

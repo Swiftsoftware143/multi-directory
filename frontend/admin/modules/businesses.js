@@ -819,14 +819,12 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
         // The note is queued for the reload that follows, which would otherwise blank it.
         if (action === 'approve') {
           if (r.email_sent === false) {
-            bzNote = { html: 'Approved, but the sign-in email could NOT be sent to ' +
-              esc(r.owner_email || 'the owner') + '. ' +
-              (r.temp_password
-                ? 'Give the owner this temporary password by hand: <b>' + esc(r.temp_password) +
-                  '</b> — they must change it after they sign in.'
-                : 'Ask the owner to use “Forgot password” on the business portal.') };
+            bzNote = { html: 'Approved, but the approval email could NOT be sent to ' +
+              esc(r.owner_email || 'the owner') + '. Ask the owner to use “Forgot password” on the business portal.' };
           } else {
-            bzNote = { text: 'Approved. Sign-in details emailed to ' + (r.owner_email || 'the owner') + '.' };
+            bzNote = { text: (r.setup_email_sent
+              ? 'Approved. A one-time set-password link was emailed to ' + (r.owner_email || 'the owner') + '.'
+              : 'Approved — the owner can sign in with their existing password.') };
           }
         } else {
           bzNote = { text: r.email_sent === false

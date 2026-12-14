@@ -52,6 +52,7 @@ pub const KNOWN_PLACEHOLDERS: &[(&str, &str)] = &[
     ("code", "One-time code (password reset, verification)"),
     ("token", "One-time token / reset link token"),
     ("reset_link", "Full password-reset URL"),
+    ("set_password_link", "Set-password URL (signup/join link)"),
     ("name", "Recipient's display name"),
     ("email", "Recipient's email address"),
     ("business_name", "Business name"),

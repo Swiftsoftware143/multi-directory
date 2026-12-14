@@ -141,10 +141,6 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
         <input type="email" id="regEmail" placeholder="your@email.com">
       </div>
       <div class="form-group">
-        <label>Password</label>
-        <input type="password" id="regPassword" placeholder="At least 6 characters">
-      </div>
-      <div class="form-group">
         <label>Phone (optional)</label>
         <input type="tel" id="regPhone" placeholder="+1 (555) 123-4567">
       </div>
@@ -376,17 +372,13 @@ async function doLogin() {
 async function doRegister() {
   var name = $('regName').value.trim() || undefined;
   var email = $('regEmail').value.trim();
-  var password = $('regPassword').value;
   var phone = $('regPhone').value.trim() || undefined;
-  if (!email || !password) { showError('Email and password are required'); return; }
-  if (password.length < 6) { showError('Password must be at least 6 characters'); return; }
+  if (!email) { showError('Email is required'); return; }
   hide('authError');
   try {
-    var r = await po('/visitor/register', { email, password, name, phone });
-    localStorage.setItem('visitorToken', r.access_token);
-    localStorage.setItem('visitorInfo', JSON.stringify(r.visitor));
-    showSuccess('Account created! Loading your profile...');
-    setTimeout(loadDashboard, 500);
+    var r = await po('/visitor/register', { email, name, phone });
+    showSuccess('Account created — check your email to set your password.');
+    // No auto-login: the single-use link in the email sets the password, then the visitor signs in.
   } catch(e) {
     showError(e.message);
   }

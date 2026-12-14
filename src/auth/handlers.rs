@@ -735,3 +735,135 @@ pub async fn reset_password(
         Json(json!({"message": "Password has been reset successfully"})),
     ))
 }
+
+/// The stored credential for an account that has NOT yet set a password.
+///
+/// A signup/join creates the row but does NOT take a password; the single-use "set your
+/// password" link is the only door that replaces this sentinel. `password_check::matches`
+/// refuses any input against it (an unparseable hash is "not this password"), so an account
+/// whose owner never opened the mail can never be used to sign in — the "unverified address
+/// is not a usable login" half of the rule. `"!"` is deliberately NOT an argon2 hash so the
+/// pending state is visible in the data (`password_hash = '!'` = no credential yet).
+pub const PENDING_PASSWORD_HASH: &str = "!";
+
+/// Mint a single-use "set your password" token for an account, returning the token string.
+///
+/// The caller then emails the token inside a `set-password` link. Exactly one of
+/// `visitor_account_id` / `user_id` must be `Some` — the same invariant the table's CHECK
+/// enforces — and `email` records the address the token was minted for. Expires in 24 hours.
+pub async fn mint_set_password_token(
+    db: &sqlx::PgPool,
+    email: &str,
+    visitor_account_id: Option<Uuid>,
+    user_id: Option<Uuid>,
+) -> Result<String, AppError> {
+    let token = Uuid::new_v4().to_string();
+    let expires_at = Utc::now() + chrono::Duration::hours(24);
+    sqlx::query(
+        "INSERT INTO set_password_tokens (email, user_id, visitor_account_id, token, expires_at) \
+         VALUES ($1, $2, $3, $4, $5)",
+    )
+    .bind(email)
+    .bind(user_id)
+    .bind(visitor_account_id)
+    .bind(&token)
+    .bind(expires_at)
+    .execute(db)
+    .await
+    .map_err(AppError::Database)?;
+    Ok(token)
+}
+
+/// POST /api/v1/auth/set-password — the single-use link from a signup/join.
+///
+/// Presents the token and a chosen password; the account behind the token gains a real
+/// credential and the token is burned. A second use is refused because the token row is
+/// `used = true` by then, and an expired token is refused too. Never auto-logs the caller in:
+/// once the password is set they sign in through the normal login door.
+pub async fn set_password(
+    State(s): State<AppState>,
+    Json(req): Json<SetPasswordRequest>,
+) -> ApiResult<impl IntoResponse> {
+    use argon2::{
+        password_hash::{rand_core::OsRng, SaltString},
+        Argon2, PasswordHasher,
+    };
+
+    if req.password.len() < 6 {
+        return Err(AppError::Validation(
+            "Password must be at least 6 characters".to_string(),
+        ));
+    }
+
+    let row = sqlx::query(
+        "SELECT id, user_id, visitor_account_id FROM set_password_tokens \
+         WHERE token = \x241 AND used = false AND expires_at > NOW()",
+    )
+    .bind(&req.token)
+    .fetch_optional(&s.db)
+    .await?
+    .ok_or_else(|| AppError::BadRequest("Invalid or expired set-password link".to_string()))?;
+
+    use sqlx::Row;
+    let setup_id: Uuid = row.try_get("id")?;
+    let user_id: Option<Uuid> = row.try_get("user_id")?;
+    let visitor_account_id: Option<Uuid> = row.try_get("visitor_account_id")?;
+
+    let salt = SaltString::generate(&mut OsRng);
+    let new_hash = Argon2::default()
+        .hash_password(req.password.as_bytes(), &salt)
+        .map_err(|e| AppError::Hash(e.to_string()))?
+        .to_string();
+
+    match (user_id, visitor_account_id) {
+        (Some(uid), None) => {
+            // super_admin credentials are fleet-managed — never re-point them off the
+            // managed credential (same guard as change_password / reset_password).
+            let role: Option<String> =
+                sqlx::query_scalar("SELECT role FROM users WHERE id = \x241")
+                    .bind(uid)
+                    .fetch_optional(&s.db)
+                    .await?;
+            if role.as_deref() == Some("super_admin") {
+                return Err(AppError::Forbidden(
+                    "super_admin credentials are fleet-managed; change them with `multidirectory create-admin --operator`"
+                        .to_string(),
+                ));
+            }
+            sqlx::query(
+                "UPDATE users SET password_hash = \x241, sessions_valid_from = NOW(), updated_at = NOW() \
+                 WHERE id = \x242",
+            )
+            .bind(&new_hash)
+            .bind(uid)
+            .execute(&s.db)
+            .await?;
+        }
+        (None, Some(vid)) => {
+            sqlx::query(
+                "UPDATE visitor_accounts SET password_hash = \x241, updated_at = NOW() WHERE id = \x242",
+            )
+            .bind(&new_hash)
+            .bind(vid)
+            .execute(&s.db)
+            .await?;
+        }
+        _ => {
+            return Err(AppError::BadRequest(
+                "Invalid set-password link".to_string(),
+            ));
+        }
+    }
+
+    // Burn the token AFTER the credential is written, so a mid-flight failure leaves the link
+    // usable for a retry rather than stranding the account with no password and a dead token.
+    sqlx::query("UPDATE set_password_tokens SET used = true, used_at = NOW() WHERE id = \x241")
+        .bind(setup_id)
+        .execute(&s.db)
+        .await?;
+
+    Ok((
+        StatusCode::OK,
+        Json(json!({"message": "Password set — you can now sign in"})),
+    ))
+}

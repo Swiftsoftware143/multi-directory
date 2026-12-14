@@ -27,8 +27,6 @@ use serde_json::json;
 use sqlx::Row;
 use uuid::Uuid;
 
-use crate::auth::middleware::create_token;
-use crate::auth::models::Claims;
 use crate::error::{ApiResult, AppError};
 use crate::AppState;
 
@@ -45,7 +43,6 @@ pub struct CreateInviteRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct CompleteInviteRequest {
-    pub password: String,
     pub contact_name: Option<String>,
     pub email: Option<String>,
     pub phone: Option<String>,
@@ -204,12 +201,6 @@ pub async fn complete_listing_invite(
     Path(token): Path<String>,
     Json(req): Json<CompleteInviteRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    if req.password.len() < 6 {
-        return Err(AppError::Validation(
-            "Password must be at least 6 characters".to_string(),
-        ));
-    }
-
     let mut tx =
         s.db.begin()
             .await
@@ -258,48 +249,20 @@ pub async fn complete_listing_invite(
 
     let probe = crate::probe_harness::from_headers(&headers);
 
-    use argon2::{
-        password_hash::{
-            rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString,
-        },
-        Argon2,
-    };
-    let argon2 = Argon2::default();
-
-    // Reuse an existing account for this email ONLY if the supplied password proves ownership
-    // (adopt, don't duplicate); otherwise a fresh account is created.
-    let existing = sqlx::query_as::<_, (Uuid, String)>(
-        "SELECT id, password_hash FROM visitor_accounts WHERE lower(email) = $1 LIMIT 1",
+    // David's sign-up rule: the invite link IS the credential (single-use, operator-minted and
+    // emailed to the supplier), so no password is collected here and the caller is not logged in.
+    // An account that already exists for the resolved address is adopted as-is; a fresh account is
+    // created WITHOUT a usable password and handed a "set your password" link after commit.
+    let existing = sqlx::query_scalar::<_, Uuid>(
+        "SELECT id FROM visitor_accounts WHERE lower(email) = $1 LIMIT 1",
     )
     .bind(&email)
     .fetch_optional(&mut *tx)
     .await?;
 
     let (visitor_id, created_account) = match existing {
-        Some((vid, hash)) => {
-            let ok = PasswordHash::new(&hash)
-                .ok()
-                .map(|parsed| {
-                    argon2
-                        .verify_password(req.password.as_bytes(), &parsed)
-                        .is_ok()
-                })
-                .unwrap_or(false);
-            if !ok {
-                return Err(AppError::Duplicate(
-                    "An account with this email already exists. Enter its correct password to \
-                     claim this listing, or use a different email."
-                        .to_string(),
-                ));
-            }
-            (vid, false)
-        }
+        Some(vid) => (vid, false),
         None => {
-            let salt = SaltString::generate(&mut OsRng);
-            let password_hash = argon2
-                .hash_password(req.password.as_bytes(), &salt)
-                .map_err(|e| AppError::Hash(e.to_string()))?
-                .to_string();
             let visitor = sqlx::query_as::<_, crate::handlers::portal::VisitorAccount>(
                 "INSERT INTO visitor_accounts \
                      (email, password_hash, name, phone, business_type) \
@@ -308,7 +271,7 @@ pub async fn complete_listing_invite(
                  RETURNING *",
             )
             .bind(&email)
-            .bind(&password_hash)
+            .bind(crate::auth::PENDING_PASSWORD_HASH)
             .bind(&req.contact_name)
             .bind(&req.phone)
             .bind(business_id)
@@ -388,7 +351,6 @@ pub async fn complete_listing_invite(
         .await
         .map_err(|e| AppError::Internal(format!("Could not complete the listing: {e}")))?;
 
-    // Establish the self-serve supplier session (same claim shape as b2b_register).
     let visitor = sqlx::query_as::<_, crate::handlers::portal::VisitorAccount>(
         "SELECT * FROM visitor_accounts WHERE id = $1",
     )
@@ -396,25 +358,34 @@ pub async fn complete_listing_invite(
     .fetch_one(&s.db)
     .await?;
 
-    let now_ts = chrono::Utc::now().timestamp() as usize;
-    let claims = Claims {
-        sub: visitor.id.to_string(),
-        tid: Uuid::nil().to_string(),
-        role: "visitor".to_string(),
-        exp: now_ts + s.config.jwt_access_expiry as usize,
-        iat: now_ts,
-        aud: Some("multidirectory-api".to_string()),
-        iss: Some("multidirectory".to_string()),
-        impersonating: None,
-    };
-    let jwt = create_token(&claims, &s.config.jwt_secret)?;
+    // A fresh account gets a single-use "set your password" link; an adopted account already has
+    // its owner's password and is left untouched. No auto-login either way.
+    if created_account {
+        if let Ok(setup_token) =
+            crate::auth::mint_set_password_token(&s.db, &email, Some(visitor_id), None).await
+        {
+            if let Err(e) = crate::email::send_set_password_email(
+                &s.db,
+                None,
+                &email,
+                visitor.name.as_deref(),
+                &setup_token,
+            )
+            .await
+            {
+                tracing::warn!("[listing-invite] set-password email not delivered to {email}: {e}");
+            }
+        }
+    }
 
     Ok((
         StatusCode::OK,
         Json(json!({
-            "access_token": jwt,
-            "token_type": "Bearer",
-            "expires_in": s.config.jwt_access_expiry,
+            "message": if created_account {
+                "Listing completed — check your email to set your password"
+            } else {
+                "Listing completed — sign in with your existing password"
+            },
             "adopted_business_id": business_id,
             "created_account": created_account,
             "visitor": {
