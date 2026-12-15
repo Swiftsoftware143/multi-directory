@@ -21,6 +21,9 @@ pub fn create_router(s: AppState) -> Router {
                 crate::security::rate_limit::login_rate_limit,
             )),
         )
+        // Fleet single sign-on (kanban t_c0c153f8): nginx verified the shared mcontrol.fyi
+        // session and forwards X-SSO-Email; this trades it for the console's own JWT.
+        .route("/auth/sso", post(auth_handler::sso_login))
         .route(
             "/auth/register",
             post(auth_handler::register).route_layer(middleware::from_fn(

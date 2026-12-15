@@ -867,3 +867,102 @@ pub async fn set_password(
         Json(json!({"message": "Password set — you can now sign in"})),
     ))
 }
+
+/// POST /api/v1/auth/sso — fleet single sign-on for the operator console (kanban t_c0c153f8).
+///
+/// The operator console lives under mcontrol.fyi/directory. nginx verifies the ONE fleet cookie
+/// (mc_session, issued by Mission Control) on every /directory/ request and forwards the signed-in
+/// identity as the `X-SSO-Email` header (nginx always overwrites that header, so a public client
+/// cannot forge it). This route trades that header for the console's own JWT so the admin SPA
+/// never asks for a password a second time. It reads ONLY an active staff row in `users` (never a
+/// visitor account) and mints the same claims /auth/login mints for that row.
+pub async fn sso_login(
+    State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> ApiResult<impl IntoResponse> {
+    let email = headers
+        .get("x-sso-email")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.trim().to_string())
+        .unwrap_or_default();
+    let email_key = crate::security::email_addr::lookup_key(&email);
+    if email_key.is_empty() {
+        return Err(AppError::Unauthorized);
+    }
+
+    let db = s.db.clone();
+    // `users` is FORCE ROW LEVEL SECURITY: an email lookup with no tenant yet known must run in
+    // the service scope (the same rule /auth/login follows).
+    let user: User = crate::db::service_scope(async {
+        use sqlx::Row;
+        let row = sqlx::query(
+            "SELECT id, tenant_id, email, password_hash, name, role, is_active, last_login_at, created_at, updated_at FROM users WHERE lower(email) = $1",
+        )
+        .bind(&email_key)
+        .fetch_optional(&db)
+        .await?
+        .ok_or(AppError::Unauthorized)?;
+        Ok::<_, AppError>(User {
+            id: row.try_get("id")?,
+            tenant_id: row.try_get("tenant_id")?,
+            email: row.try_get("email")?,
+            password_hash: row.try_get("password_hash")?,
+            name: row.try_get("name")?,
+            role: row.try_get("role")?,
+            is_active: row.try_get("is_active")?,
+            last_login_at: row.try_get("last_login_at")?,
+            created_at: row.try_get("created_at")?,
+            updated_at: row.try_get("updated_at")?,
+        })
+    })
+    .await?;
+    if !user.is_active {
+        return Err(AppError::Unauthorized);
+    }
+
+    let now_ts = Utc::now().timestamp() as usize;
+    let claims = Claims {
+        sub: user.id.to_string(),
+        tid: user.tenant_id.to_string(),
+        role: user.role.clone(),
+        exp: now_ts + s.config.jwt_access_expiry as usize,
+        iat: now_ts,
+        aud: Some("multidirectory-api".to_string()),
+        iss: Some("multidirectory".to_string()),
+        impersonating: None,
+    };
+    let token = create_token(&claims, &s.config.jwt_secret)?;
+    let refresh_claims = Claims {
+        exp: now_ts + s.config.jwt_refresh_expiry as usize,
+        ..claims.clone()
+    };
+    let refresh_token = create_token(&refresh_claims, &s.config.jwt_secret)?;
+
+    let tenant_id = user.tenant_id;
+    let tenant = crate::db::service_scope(async {
+        use sqlx::Row;
+        let row = sqlx::query("SELECT id, name, slug, is_active FROM tenants WHERE id = $1")
+            .bind(tenant_id)
+            .fetch_optional(&s.db)
+            .await?;
+        Ok::<_, AppError>(match row {
+            Some(r) => Some(TenantResponse {
+                id: r.try_get("id")?,
+                name: r.try_get("name")?,
+                slug: r.try_get("slug")?,
+                is_active: r.try_get("is_active")?,
+            }),
+            None => None,
+        })
+    })
+    .await?;
+
+    Ok(Json(json!(LoginResponse {
+        access_token: token,
+        refresh_token,
+        token_type: "Bearer".to_string(),
+        expires_in: s.config.jwt_access_expiry,
+        user: user.into(),
+        tenant,
+    })))
+}

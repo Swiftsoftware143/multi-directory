@@ -171,6 +171,16 @@ function clearAuth() {
       localStorage.removeItem('md_admin_user');
     }
 
+// Fleet single sign-on (kanban t_c0c153f8): nginx verified the shared mcontrol.fyi session for
+// this request and forwards the identity; trade it for this console's own token.
+function trySsoLogin() {
+      return apiFetch('POST', '/auth/sso').then(function (data) {
+        setAuth(data.token || data.access_token, data.user || {});
+        showDashboard();
+        return true;
+      }).catch(function () { return false; });
+    }
+
 function showLogin() {
       loginPage.classList.remove('hidden');
       dashPage.classList.add('hidden');
