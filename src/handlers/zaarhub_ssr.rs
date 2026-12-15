@@ -1,5 +1,5 @@
 /// SSR handlers for ZaarHub city landing pages
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::IntoResponse;
 use sqlx::Row;
 use uuid::Uuid;
@@ -801,42 +801,77 @@ footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{c
     .into_response()
 }
 
-/// SSR — render a legal page (public)
+#[derive(serde::Deserialize)]
+pub struct LegalPageQuery {
+    pub directory_id: Option<Uuid>,
+}
+
+/// SSR — render a legal page (public). A `directory_id` query names the account whose default
+/// this page resolves (directory → brand → empty); without it the page serves the brand default.
 pub async fn render_legal_page(
     Path(slug): Path<String>,
+    Query(q): Query<LegalPageQuery>,
     State(state): State<AppState>,
 ) -> impl axum::response::IntoResponse {
-    let row = sqlx::query(
-        "SELECT title, content FROM zaarhub_legal_pages \
-         WHERE slug = $1 AND tenant_id = $2 AND is_published = true",
-    )
-    .bind(&slug)
-    .bind(crate::system_tenant::system_tenant_uuid())
-    .fetch_optional(&state.db)
-    .await
-    .unwrap_or(None);
+    let doc_key = crate::handlers::legal_library::slug_to_doc_key(&slug);
 
-    let (title, content) = match row {
-        Some(r) => (
-            r.try_get::<String, _>("title").unwrap_or_default(),
-            r.try_get::<String, _>("content").unwrap_or_default(),
-        ),
-        None => {
-            // A legal slug that does not exist is a REAL 404. It used to answer 200 with a
-            // "Page Not Found" body, which is a soft 404: Google keeps the URL and crawls it
-            // forever. One line, no soft 404s from this route again.
-            return (
-                axum::http::StatusCode::NOT_FOUND,
-                axum::response::Html("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Page Not Found | ZaarHub</title><style>body{font-family:system-ui,sans-serif;background:#f8f9fc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}h1{font-size:48px;color:#2b3255}a{color:#f27f2f}</style></head><body><div style=\"text-align:center\"><h1>404</h1><p>Page not found.</p><a href=\"/zaarhub\">← Back to ZaarHub</a></div></body></html>".to_string()));
+    // The admin/portfolio shared page links to ONE page per doc kind and resolves through the
+    // SAME `resolve` the point-of-use pop-up calls, so both surfaces always show the same text.
+    let (title, content, already_rendered) = if let Some(dir) = q.directory_id {
+        let r = crate::handlers::legal_library::resolve(&state.db, dir, doc_key, None)
+            .await
+            .unwrap_or_else(|_| crate::handlers::legal_library::ResolvedLegal::empty(doc_key));
+        (r.title, r.body, true)
+    } else {
+        let row = sqlx::query(
+            "SELECT title, content FROM zaarhub_legal_pages \
+             WHERE slug = $1 AND tenant_id = $2 AND is_published = true",
+        )
+        .bind(&slug)
+        .bind(crate::system_tenant::system_tenant_uuid())
+        .fetch_optional(&state.db)
+        .await
+        .unwrap_or(None);
+        match row {
+            Some(r) => (
+                r.try_get::<String, _>("title").unwrap_or_default(),
+                r.try_get::<String, _>("content").unwrap_or_default(),
+                false,
+            ),
+            None => {
+                // A known legal doc kind is a real page whose text simply isn't set yet — 200,
+                // never a soft 404. Any other slug that does not exist is a REAL 404.
+                if crate::handlers::legal_library::DOC_KEYS.contains(&doc_key) {
+                    (
+                        crate::handlers::legal_library::default_title(doc_key).to_string(),
+                        String::new(),
+                        false,
+                    )
+                } else {
+                    return (
+                        axum::http::StatusCode::NOT_FOUND,
+                        axum::response::Html("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Page Not Found | ZaarHub</title><style>body{font-family:system-ui,sans-serif;background:#f8f9fc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}h1{font-size:48px;color:#2b3255}a{color:#f27f2f}</style></head><body><div style=\"text-align:center\"><h1>404</h1><p>Page not found.</p><a href=\"/zaarhub\">← Back to ZaarHub</a></div></body></html>".to_string()));
+                }
+            }
         }
     };
 
     // B119: resolve merge fields at render time, per directory/city, so ONE template serves
     // many cities. Network-scoped (system tenant) pages inherit the platform identity.
-    // `render()` never lets an unresolved token reach the visitor as raw braces.
+    // `render()` never lets an unresolved token reach the visitor as raw braces. The
+    // directory-resolved arm above is already rendered inside `resolve`; only the brand arm
+    // still needs it here.
     let ctx = crate::merge_fields::MergeContext::for_network(&state.db).await;
-    let title = crate::merge_fields::render(&title, &ctx).text;
-    let content = crate::merge_fields::render(&content, &ctx).text;
+    let title = if already_rendered {
+        title
+    } else {
+        crate::merge_fields::render(&title, &ctx).text
+    };
+    let content = if already_rendered {
+        content
+    } else {
+        crate::merge_fields::render(&content, &ctx).text
+    };
 
     // Card W36: onward links for a legal page — never back to itself.
     let mut legal_links: Vec<(&str, &str)> = vec![("All cities", "/zaarhub"), ("Home", "/")];

@@ -1,5 +1,5 @@
-//! Multi-Directory's MCP door: nine read-only tools, one admin/operator credential + per-directory
-//! credentials (kanban t_6a165e41).
+//! Multi-Directory's MCP door: twelve tools (eleven read + one legal-library write), one
+//! admin/operator credential + per-directory credentials (kanban t_6a165e41).
 //!
 //! Credential: `api_keys` (`md_…` keys). Two shapes, one resolver:
 //!   * the OPERATOR key — `directory_id IS NULL` and the owning user is `super_admin` — sees every
@@ -11,10 +11,12 @@
 //! (`tenants.id`), never a directory. The directory a key is bound to lives in the NEW
 //! `api_keys.directory_id` column (migration 209), which is the single id every tool filters on.
 //!
-//! Read tools only. A foreign business id answers `not_found` (never `forbidden`) via
-//! `Scope::require`; the operator's "see all" is an explicit `is_admin` branch, never an empty
-//! scope widened to mean "everything". A directory key's query is filtered by its directory_id
-//! INSIDE the statement (`WHERE ($1::uuid IS NULL OR directory_id = $1)`), fully parameterized.
+//! Read tools only, except `md_set_legal_document` (the fleet-standard legal library write, which
+//! an operator or a directory key may call against its own directory). A foreign business id
+//! answers `not_found` (never `forbidden`) via `Scope::require`; the operator's "see all" is an
+//! explicit `is_admin` branch, never an empty scope widened to mean "everything". A directory
+//! key's query is filtered by its directory_id INSIDE the statement
+//! (`WHERE ($1::uuid IS NULL OR directory_id = $1)`), fully parameterized.
 
 use std::sync::Arc;
 
@@ -741,6 +743,149 @@ fn registry(pool: PgPool) -> Registry {
         );
     }
 
+    // 10 ── md_list_legal_documents ──────────────────────────────────────────
+    {
+        let pool = pool.clone();
+        reg = reg.with_fn(
+            ToolSpec::read(
+                "md_list_legal_documents",
+                "List a directory's legal library (privacy_policy, terms_of_service, listing_rules) \
+                 with title, acknowledgement line and version. Body text is omitted from the list — \
+                 fetch one document for the text. An operator may pass `directory_id`; a directory \
+                 key sees only its own.",
+            ),
+            move |ctx, args| {
+                let pool = pool.clone();
+                Box::pin(async move {
+                    let dir = list_directory(&ctx, &args)?;
+                    let rows = sqlx::query(
+                        "SELECT account_id, doc_key, title, ack_line, version, updated_at \
+                           FROM legal_documents \
+                          WHERE ($1::uuid IS NULL OR account_id = $1) \
+                          ORDER BY account_id, doc_key",
+                    )
+                    .bind(dir)
+                    .fetch_all(&pool)
+                    .await
+                    .map_err(db_err)?;
+                    let items: Vec<Value> = rows
+                        .iter()
+                        .map(|r| {
+                            json!({
+                                "account_id": r.get::<Uuid, _>("account_id"),
+                                "doc_key": r.get::<String, _>("doc_key"),
+                                "title": r.get::<String, _>("title"),
+                                "ack_line": r.get::<Option<String>, _>("ack_line"),
+                                "version": r.get::<i32, _>("version"),
+                                "updated_at": r.get::<Option<DateTime<Utc>>, _>("updated_at"),
+                            })
+                        })
+                        .collect();
+                    Ok(json!({ "count": items.len(), "items": items }))
+                })
+            },
+        );
+    }
+
+    // 11 ── md_get_legal_document ─────────────────────────────────────────────
+    {
+        let pool = pool.clone();
+        reg = reg.with_fn(
+            ToolSpec::read(
+                "md_get_legal_document",
+                "Fetch one RESOLVED legal document (title, body, ack line) for a directory and doc \
+                 key. `source` is account_default | brand_default | empty, so the caller can tell \
+                 whose text it is reading. Requires `directory_id` and `doc_key`.",
+            ),
+            move |ctx, args| {
+                let pool = pool.clone();
+                Box::pin(async move {
+                    let directory_id = ctx.uuid_arg(&args, "directory_id")?;
+                    require_directory(&ctx, directory_id)?;
+                    let doc_key = ctx.str_arg(&args, "doc_key")?.to_string();
+                    let resolved =
+                        crate::handlers::legal_library::resolve(&pool, directory_id, &doc_key, None)
+                            .await
+                            .map_err(|e| ToolError::Unavailable(e.to_string()))?;
+                    Ok(json!({
+                        "directory_id": directory_id.to_string(),
+                        "doc_key": resolved.doc_key,
+                        "slug": resolved.slug,
+                        "title": resolved.title,
+                        "body": resolved.body,
+                        "ack_line": resolved.ack_line,
+                        "source": resolved.source,
+                        "version": resolved.version,
+                    }))
+                })
+            },
+        );
+    }
+
+    // 12 ── md_set_legal_document ─────────────────────────────────────────────
+    {
+        let pool = pool.clone();
+        reg = reg.with_fn(
+            ToolSpec::write(
+                "md_set_legal_document",
+                "Create or update one legal document in a directory's legal library. `doc_key` is \
+                 one of privacy_policy | terms_of_service | listing_rules. Upserts, so `version` \
+                 increments and every item inheriting the default reflects the change at once. An \
+                 operator may pass any directory_id; a directory key only its own.",
+            )
+            .idempotent(),
+            move |ctx, args| {
+                let pool = pool.clone();
+                Box::pin(async move {
+                    let directory_id = ctx.uuid_arg(&args, "directory_id")?;
+                    require_directory(&ctx, directory_id)?;
+                    let doc_key = ctx.str_arg(&args, "doc_key")?.to_string();
+                    if !crate::handlers::legal_library::DOC_KEYS.contains(&doc_key.as_str()) {
+                        return Err(ToolError::Invalid(format!(
+                            "`doc_key` must be one of {}",
+                            crate::handlers::legal_library::DOC_KEYS.join(", ")
+                        )));
+                    }
+                    let title = ctx.str_arg(&args, "title")?.to_string();
+                    let body = args
+                        .get("body")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_string();
+                    let ack_line = args
+                        .get("ack_line")
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string());
+                    let row = sqlx::query(
+                        "INSERT INTO legal_documents (account_id, doc_key, title, body, ack_line, version) \
+                         VALUES ($1, $2, $3, $4, $5, 1) \
+                         ON CONFLICT (account_id, doc_key) DO UPDATE SET \
+                            title = EXCLUDED.title, body = EXCLUDED.body, ack_line = EXCLUDED.ack_line, \
+                            version = legal_documents.version + 1, updated_at = now() \
+                         RETURNING version, updated_at",
+                    )
+                    .bind(directory_id)
+                    .bind(&doc_key)
+                    .bind(&title)
+                    .bind(&body)
+                    .bind(&ack_line)
+                    .fetch_one(&pool)
+                    .await
+                    .map_err(db_err)?;
+                    Ok(json!({
+                        "directory_id": directory_id.to_string(),
+                        "doc_key": doc_key,
+                        "title": title,
+                        "body": body,
+                        "ack_line": ack_line,
+                        "version": row.get::<i32, _>("version"),
+                        "updated_at": row.get::<Option<DateTime<Utc>>, _>("updated_at"),
+                    }))
+                })
+            },
+        );
+    }
+
     reg
 }
 
@@ -758,9 +903,10 @@ pub fn build_door(pool: PgPool) -> Result<Door, mcp_door::transport::DoorError> 
     )
     .audit(AUDIT_PATH)
     .instructions(
-        "Read-only access to the ZaarHub directory network. An operator credential sees every \
-         directory; a per-directory credential sees only its own directory's listings, sponsors, \
-         ads, submissions, reviews and categories.",
+        "Access to the ZaarHub directory network. An operator credential sees every directory; a \
+         per-directory credential sees only its own directory's listings, sponsors, ads, \
+         submissions, reviews, categories and legal library. Read tools plus one legal-library \
+         write (`md_set_legal_document`) scoped to the caller's own directory.",
     )
     .build()
 }

@@ -450,6 +450,11 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     ("GET", "/zaarhub/offers/:id", "zaarhub-public"),
     ("GET", "/zaarhub/search", "zaarhub-public"),
     ("POST", "/zaarhub/offers/:id/claim", "zaarhub-public"),
+    // Per-account Legal Library — resolved legal text for the point-of-use pop-up. Public so an
+    // anonymous visitor (and a crawler) can read a directory's published privacy/terms/listing
+    // rules without a credential; the handler serves published text only.
+    ("GET", "/zaarhub/legal/resolved", "zaarhub-public"),
+    ("GET", "/zaarhub/legal/business/:id", "zaarhub-public"),
     // --- /zaarhub-robots.txt -----------------------------------------
     ("GET", "/zaarhub-robots.txt", "outer-ssr"),
     // --- /zaarhub-sitemap.xml ----------------------------------------
@@ -598,6 +603,8 @@ mod tests {
             "/l/abc123",
             "/zaarhub-sitemap.xml",
             "/directories/palm-bay/businesses/12345678-1234-1234-1234-123456789012/reviews",
+            "/zaarhub/legal/resolved",
+            "/zaarhub/legal/business/12345678-1234-1234-1234-123456789012",
         ] {
             assert!(pub_route("GET", p), "{} must be public", p);
         }
@@ -821,9 +828,12 @@ mod tests {
         // emails; it must answer an anonymous caller who has only the emailed token).
         // plus the fleet SSO exchange (POST /auth/sso — the handler requires the nginx-verified
         // X-SSO-Email header and answers 401 without it; kanban t_c0c153f8).
+        // plus the legal-library resolved reads (GET /zaarhub/legal/resolved and
+        // GET /zaarhub/legal/business/:id — the point-of-use pop-up reads a directory's published
+        // privacy/terms/listing rules anonymously; fleet standard 2026-12-15).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            174,
+            176,
             "allowlist size moved off the measured 165 (+1 IndexNow key file, +1 B187 api-key verify, +1 blog RSS self url, +1 public article read, +1 directory branding, +1 public business reviews, +1 zaarhub company footer, +1 public listing photo proxy, +1 photo cache stats, +5 sitemap section children, +1 admin MCP door, -4 dead routes 909df28 bookmarks×3 + zaarhub/featured, +1 publication RSS feeds t_f199b266, +1 auth/set-password signup link)"
         );
     }

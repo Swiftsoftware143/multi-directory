@@ -54,6 +54,7 @@ fn listing_json(r: &sqlx::postgres::PgRow) -> Value {
     json!({
         "id": r.try_get::<Uuid, _>("id").map(|v| v.to_string()).unwrap_or_default(),
         "city_page_id": r.try_get::<Uuid, _>("city_page_id").map(|v| v.to_string()).unwrap_or_default(),
+        "directory_id": r.try_get::<Option<Uuid>, _>("directory_id").ok().flatten().map(|v| v.to_string()),
         "business_name": r.try_get::<String, _>("business_name").unwrap_or_default(),
         "category": r.try_get::<Option<String>, _>("category").unwrap_or_default(),
         "subcategory": r.try_get::<Option<String>, _>("subcategory").unwrap_or_default(),
@@ -334,11 +335,16 @@ pub async fn get_listing(
     let listing_uuid =
         Uuid::parse_str(&id).map_err(|_| AppError::BadRequest("Invalid listing ID".into()))?;
 
-    let row = sqlx::query("SELECT bl.* FROM business_listings bl WHERE bl.id = $1")
-        .bind(listing_uuid)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or_else(|| AppError::NotFound(format!("Listing not found: {}", id)))?;
+    let row = sqlx::query(
+        "SELECT bl.*, b.directory_id AS directory_id \
+         FROM business_listings bl \
+         LEFT JOIN businesses b ON b.id = bl.business_id \
+         WHERE bl.id = $1",
+    )
+    .bind(listing_uuid)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or_else(|| AppError::NotFound(format!("Listing not found: {}", id)))?;
 
     Ok(Json(json!({"listing": listing_json(&row)})))
 }

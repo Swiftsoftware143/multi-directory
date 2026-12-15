@@ -21,6 +21,7 @@ pub mod homepage_config;
 pub mod impersonate;
 pub mod import_export;
 pub mod legal;
+pub mod legal_library;
 pub mod loyalty_messaging;
 pub mod monetization;
 pub mod newsletter_admin;

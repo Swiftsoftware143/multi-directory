@@ -2422,6 +2422,16 @@ pub fn create_router(s: AppState) -> Router {
             "/zaarhub/claims/:visitor_id",
             get(zaarhub_cities::visitor_claims),
         )
+        // Per-account Legal Library — public read of the resolved legal text (pop-up at the
+        // point of use). Serves published text only, never another account's draft.
+        .route(
+            "/zaarhub/legal/resolved",
+            get(legal_library::resolved_legal),
+        )
+        .route(
+            "/zaarhub/legal/business/:id",
+            get(legal_library::resolved_business_legal),
+        )
         // ??? ZaarHub Analytics (public read-only)
         .route(
             "/zaarhub/analytics/overview",
@@ -2478,6 +2488,18 @@ pub fn create_router(s: AppState) -> Router {
             get(zaarhub_admin::get_legal_page)
                 .delete(zaarhub_admin::delete_legal_page)
                 .route_layer(middleware::from_fn_with_state(s.clone(), operator_guard)),
+        )
+        // Per-account Legal Library (fleet standard 2026-12-15). The handlers read the caller's
+        // claims themselves (`resolve_admin_directory`: the operator may pass any directory_id, a
+        // tenant-scoped admin only its own), so no route_layer guard — `auth_guard` alone keeps
+        // the route private, and the API-key arm exchanges an `md_…` key for a session JWT.
+        .route(
+            "/zaarhub/admin/legal-library",
+            get(legal_library::list_legal_library),
+        )
+        .route(
+            "/zaarhub/admin/legal-library/:doc_key",
+            put(legal_library::set_legal_document),
         )
         // B119: shared merge-field vocabulary + real-value preview for every editor.
         .route(

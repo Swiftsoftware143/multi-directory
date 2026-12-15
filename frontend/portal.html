@@ -133,9 +133,9 @@ var CP='dashboard';
 var DIRS=[];
 var CUR_DIR=null;
 var __seoCodeLoaded=false;
-var PAGES=['dashboard','listings','categories','reviews','deals','branding','domains','webhooks','datacompany','monetization','crm','analytics','seo','blog','legals'];
-var PAGE_ICONS={'dashboard':'📊','listings':'📋','categories':'🏷️','reviews':'⭐','deals':'🏆','branding':'🎨','domains':'🌐','webhooks':'🔗','datacompany':'📁','monetization':'💰','crm':'👥','analytics':'📈','seo':'🔍','blog':'✍️','legals':'⚖️'};
-var PAGE_TITLES={'dashboard':'Dashboard','listings':'Listings','categories':'Categories','reviews':'Reviews','deals':'Deals & Coupons','branding':'Branding','domains':'Custom Domains','webhooks':'Webhooks','datacompany':'Data Company','monetization':'Monetization','crm':'CRM','analytics':'Analytics','seo':'SEO','blog':'Blog','legals':'Legal Pages'};
+var PAGES=['dashboard','listings','categories','reviews','deals','branding','domains','webhooks','datacompany','monetization','crm','analytics','seo','blog','legals','legallibrary'];
+var PAGE_ICONS={'dashboard':'📊','listings':'📋','categories':'🏷️','reviews':'⭐','deals':'🏆','branding':'🎨','domains':'🌐','webhooks':'🔗','datacompany':'📁','monetization':'💰','crm':'👥','analytics':'📈','seo':'🔍','blog':'✍️','legals':'⚖️','legallibrary':'📚'};
+var PAGE_TITLES={'dashboard':'Dashboard','listings':'Listings','categories':'Categories','reviews':'Reviews','deals':'Deals & Coupons','branding':'Branding','domains':'Custom Domains','webhooks':'Webhooks','datacompany':'Data Company','monetization':'Monetization','crm':'CRM','analytics':'Analytics','seo':'SEO','blog':'Blog','legals':'Legal Pages','legallibrary':'Legal Library'};
 
 function navigate(p){CP=p;history.pushState({page:p},'',location.pathname+'#'+p);renderApp();}
 
@@ -273,6 +273,7 @@ function renderPage(){
     case 'seo': renderSEO();break;
     case 'blog': renderBlog();break;
     case 'legals': renderLegals();break;
+    case 'legallibrary': renderLegalLibrary();break;
     default: el.innerHTML='<div class="empty-state"><div class="icon">📂</div><p>Page not found</p></div>';
   }
 }
@@ -1574,6 +1575,53 @@ function updateLegal(id){
 function deleteLegal(id){
   if(!confirm('Delete this legal page?'))return;
   dl('/legal-pages/'+id,function(){toast('Deleted','success');renderLegals();},function(){toast('Failed','error');renderLegals();});
+}
+
+// ── Legal Library (fleet standard 2026-12-15) ─────────
+// Account defaults: privacy policy, terms of service, listing rules — stored ONCE per directory,
+// inherited by every listing/deal, with a per-item override possible. Editing a default updates
+// every item still pointing at it.
+var LEGAL_DOC_LABELS={'privacy_policy':'Privacy Policy','terms_of_service':'Terms of Service','listing_rules':'Listing Rules'};
+function renderLegalLibrary(){
+  var el=document.getElementById('pageContent');
+  el.innerHTML='<div style="text-align:center;padding:40px">'+spinner()+'</div>';
+  g('/zaarhub/admin/legal-library?directory_id='+CUR_DIR.id,function(r){
+    var docs=r.documents||[];
+    el.innerHTML=
+    '<div class="card-header"><h3>📚 Legal Library</h3><span class="hint" style="font-size:12px;color:var(--text-secondary)">Set each default once — new listings and deals inherit it. A blank body falls back to the network default.</span></div>'+
+    '<div class="table-wrap"><table>'+
+      '<tr><th>Document</th><th>Title</th><th>Acknowledgement line</th><th>Version</th><th>Actions</th></tr>'+
+      docs.map(function(d){
+        return '<tr><td><strong>'+esc(LEGAL_DOC_LABELS[d.doc_key]||d.doc_key)+'</strong> <span class="badge">'+esc(d.slug)+'</span></td>'+
+        '<td>'+esc(d.title||'—')+'</td>'+
+        '<td>'+(d.ack_line?esc(d.ack_line):'<span style="color:var(--text-secondary)">—</span>')+'</td>'+
+        '<td>'+d.version+'</td>'+
+        '<td><button class="btn btn-secondary btn-sm" onclick="editLegalDoc(\''+esc(d.doc_key)+'\')">✏️ Edit</button></td></tr>';
+      }).join(''))+
+    '</table></div>';
+  },function(){el.innerHTML='<div class="empty-state"><p>Failed to load the legal library.</p></div>';});
+}
+function editLegalDoc(docKey){
+  g('/zaarhub/admin/legal-library?directory_id='+CUR_DIR.id,function(r){
+    var doc=null;
+    (r.documents||[]).forEach(function(d){if(d.doc_key===docKey)doc=d;});
+    if(!doc){toast('Not found','error');return;}
+    showModal(
+      '<h2>Edit '+(LEGAL_DOC_LABELS[docKey]||docKey)+'</h2>'+
+      '<div class="form-group"><label>Title</label><input id="ll_title" value="'+esc(doc.title||'')+'"></div>'+
+      '<div class="form-group"><label>Body</label><textarea id="ll_body" rows="10">'+esc(doc.body||'')+'</textarea></div>'+
+      '<div class="form-group"><label>Acknowledgement line (shown beside the agree checkbox)</label><input id="ll_ack" value="'+esc(doc.ack_line||'')+'"></div>'+
+      '<div class="modal-actions"><button class="btn btn-secondary" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="saveLegalDoc(\''+esc(docKey)+'\')">Save</button></div>'
+    );
+  },function(){toast('Failed to load','error');});
+}
+function saveLegalDoc(docKey){
+  closeModal();
+  pu('/zaarhub/admin/legal-library/'+docKey+'?directory_id='+CUR_DIR.id,{
+    title:document.getElementById('ll_title').value,
+    body:document.getElementById('ll_body').value,
+    ack_line:document.getElementById('ll_ack').value
+  },function(){toast('Legal document saved','success');renderLegalLibrary();},function(){toast('Failed','error');renderLegalLibrary();});
 }
 
 // ── Helper ─────────────────────────────────────────────
