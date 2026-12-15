@@ -55,29 +55,10 @@ var headerUser = document.getElementById('header-user');
 
 var signoutBtn = document.getElementById('signout-btn');
 
-var themeToggle = document.getElementById('theme-toggle');
+// Theme (fleet rule 2026-12-15): the day/night toggle lives on PUBLIC pages only —
+// not in this console, and never in the sidebar. The <head> boot script already set
+// data-theme before any paint (no flash) from a stored choice or prefers-color-scheme.
 
-function refreshThemeButton() {
-      if (!themeToggle) return;
-      var light = document.documentElement.getAttribute('data-theme') === 'light';
-      themeToggle.textContent = light ? '🌙 Night mode' : '☀️ Day mode';
-      themeToggle.title = light ? 'Switch to night mode' : 'Switch to day mode';
-    }
-
-MDAdmin.queue(function () {
-if (themeToggle) {
-      themeToggle.addEventListener('click', function () {
-        var light = document.documentElement.getAttribute('data-theme') === 'light';
-        var next = light ? 'dark' : 'light';
-        document.documentElement.setAttribute('data-theme', next);
-        try { localStorage.setItem('md-admin-theme', next); } catch (e) {}
-        var m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.setAttribute('content', next === 'light' ? '#f6f7fb' : '#12121a');
-        refreshThemeButton();
-      });
-      refreshThemeButton();
-    }
-});
 
 var toast = document.getElementById('toast');
 
@@ -137,14 +118,15 @@ window.__pgTypeChanged = pgTypeChanged;
 });
 
 MDAdmin.queue(function () {
-// ── Console nav (fleet rule 2026-12-15) ──────────────────────────────────────
-// Mode switcher: super_admin sees [My Workspace | Admin]; everyone else never
-// sees the toggle and stays in workspace mode (admin routes stay refused
-// server-side by operator_guard regardless of what the menu shows).
+// ── Console nav (fleet rule 2026-12-15, corrected 2026-12-15) ─────────────────
+// Level switcher: the platform operator (super_admin) sees [Network | Directory];
+// everyone else never sees the toggle and stays on the Directory level
+// (network-level routes stay refused server-side by operator_guard regardless of
+// what the menu shows).
 var __isSuperAdmin = !!(user && user.role === 'super_admin');
 var switcher = document.getElementById('mode-switcher');
-var wsNav = document.getElementById('nav-workspace');
-var adNav = document.getElementById('nav-admin');
+var netNav = document.getElementById('nav-network');
+var dirNav = document.getElementById('nav-directory');
 
 function __mdSetMode(mode) {
   if (switcher) {
@@ -152,8 +134,8 @@ function __mdSetMode(mode) {
       b.classList.toggle('active', b.getAttribute('data-mode') === mode);
     });
   }
-  if (wsNav) wsNav.classList.toggle('hidden', mode !== 'workspace');
-  if (adNav) adNav.classList.toggle('hidden', mode !== 'admin');
+  if (netNav) netNav.classList.toggle('hidden', mode !== 'network');
+  if (dirNav) dirNav.classList.toggle('hidden', mode !== 'directory');
 }
 window.__mdSetMode = __mdSetMode;
 
@@ -169,7 +151,7 @@ if (switcher) {
     switcher.style.display = 'none';
   }
 }
-__mdSetMode('workspace');
+__mdSetMode(__isSuperAdmin ? 'network' : 'directory');
 
 // Accordion: collapsed by default; the group holding the active section is open.
 function __mdOpenGroup(name) {
@@ -416,6 +398,12 @@ signoutBtn.addEventListener('click', function () {
 });
 
 function ctxRenderGrid() {
-      if (typeof renderDirectories !== 'function' || !window.MDContextBar) return;
-      renderDirectories(window.MDContextBar.dirsForScope());
+      if (typeof renderDirectories !== 'function') return;
+      // The directory GALLERY always lists every directory (standalone + network members)
+      // so we can see and pick between them. The context bar scopes the per-directory
+      // modules below; it never hides directories from the gallery.
+      var full = (typeof directories !== 'undefined' && directories.length)
+        ? directories
+        : ((window.MDContextBar && window.MDContextBar.state) ? window.MDContextBar.state.dirs : []);
+      renderDirectories(full);
     }

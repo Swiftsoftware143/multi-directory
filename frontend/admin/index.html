@@ -557,18 +557,21 @@
         </a>
         <div class="header-actions">
           <span class="header-user" id="header-user">admin&#64;example.com</span>
-          <button class="btn btn-ghost btn-sm" id="theme-toggle" title="Switch theme">☀️ Day mode</button>
           <button class="btn btn-ghost btn-sm" id="signout-btn">Sign Out</button>
         </div>
       </div>
     </header>
 
     <div class="dashboard">
-      <!-- ===== CONSOLE NAV (fleet rule 2026-12-15) =====
-           A segmented [My Workspace | Admin] switcher at the top of the sidebar.
-           Admins see both modes; regular users never see the toggle. Workspace is a
-           flat 3-section list; Admin is a 6-pillar accordion. Profile lives in the
-           avatar/header, never the nav. -->
+      <!-- ===== CONSOLE NAV (fleet rule 2026-12-15, corrected 2026-12-15) =====
+           Multi-Directory is an INTERNAL tool: WE create and manage directories. A
+           directory is STANDALONE or part of a NETWORK. A segmented
+           [Network | Directory] switcher sits at the top of the sidebar. The platform
+           operator (super_admin) sees both levels; a directory admin sees the Directory
+           level only. NETWORK holds the directory gallery + platform-wide controls;
+           DIRECTORY holds one directory's controls. Both levels are accordions
+           (collapsed by default, active group open). Profile lives in the avatar/header,
+           never the nav. -->
       <style>
         .dashboard{display:flex;align-items:flex-start;gap:0;max-width:100%;padding:0}
         .console-sidebar{position:sticky;top:56px;height:calc(100vh - 56px);width:268px;min-width:268px;border-right:1px solid var(--border);background:var(--bg-card);overflow-y:auto;padding:14px 10px 48px}
@@ -607,60 +610,111 @@
       </style>
       <aside class="console-sidebar" id="console-sidebar">
         <div class="mode-switcher" id="mode-switcher" style="display:none">
-          <button type="button" data-mode="workspace" class="active">My Workspace</button>
-          <button type="button" data-mode="admin">Admin</button>
+          <button type="button" data-mode="network" class="active">Network</button>
+          <button type="button" data-mode="directory">Directory</button>
         </div>
         <nav class="side-nav" id="admin-nav">
-          <div class="nav-mode" id="nav-workspace">
-            <div class="nav-section">
-              <div class="nav-section-label">Overview (daily)</div>
-              <a href="#sec-directories">📁 Directories</a>
-              <a href="#demand-analytics-section">📈 Demand Analytics</a>
-              <a href="#calls-section">📞 Calls</a>
-              <a href="#submissions-section">📥 Submission Queue</a>
-              <a href="#reviews-moderation-section">⭐ Reviews</a>
+          <div class="nav-mode" id="nav-network">
+            <div class="nav-group" data-group="net-gallery">
+              <button type="button" class="nav-group-head">Directory Gallery <span class="chev">▶</span></button>
+              <div class="nav-group-body hidden">
+                <a href="#sec-directories">📁 Directories</a>
+              </div>
             </div>
-            <div class="nav-section">
-              <div class="nav-section-label">Workspace &amp; Brand</div>
-              <a href="#businesses-section">🏢 Businesses</a>
-              <a href="#b2b-admin-section">🏬 Suppliers / B2B</a>
-              <a href="#prospecting-section">🧭 Supplier Prospecting</a>
-              <a href="#network-management-section">🗂 Network Management</a>
-              <a href="#networks-section">🌐 Networks (create &amp; brand)</a>
-              <a href="#sat-towns-section">🏘️ Satellite Towns</a>
-              <a href="#directory-details-section">🧾 Directory Details</a>
-              <a href="#local-notices-section">📌 Local Notices</a>
-              <a href="#industries-section">🏭 Industries</a>
-              <a class="nav-out" href="/zaarhub-admin.html">🎨 Branding · Company · Populate</a>
-              <a class="nav-out" href="/blog-features-admin.html">📝 Blog Features</a>
+            <div class="nav-group" data-group="net-networks">
+              <button type="button" class="nav-group-head">Networks <span class="chev">▶</span></button>
+              <div class="nav-group-body hidden">
+                <a href="#networks-section">🌐 Networks (create &amp; brand)</a>
+                <a href="#network-management-section">🗂 Network Management</a>
+                <a href="#industries-section">🏭 Industries</a>
+              </div>
             </div>
-            <div class="nav-section">
-              <div class="nav-section-label">Developer &amp; Account</div>
-              <a href="#provider-keys-section">🔌 Integration Center</a>
-              <a href="#mcp-section">🤖 MCP / Bot Access</a>
-              <a href="#developer-api-section">🧩 API Access &amp; Webhooks</a>
-              <a href="#coreswift-connection-section">🔌 CoreSwift Connection</a>
-              <a href="#entity-sync-section">🔗 CoreSwift Sync</a>
-              <a href="#tracked-links-section">🔗 Tracked Links</a>
-              <a class="nav-out" href="/guides/api-keys-setup.html">📘 API Keys Guide</a>
+            <div class="nav-group" data-group="net-billing">
+              <button type="button" class="nav-group-head">Billing &amp; Plans <span class="chev">▶</span></button>
+              <div class="nav-group-body hidden">
+                <a href="#payment-gateways-section">💳 Payment Gateways</a>
+                <a href="#plan-tiers-section">💠 Plan Tiers</a>
+                <a href="#subscriptions-section">🧾 Plan Subscriptions</a>
+                <a href="#clearinghouse-section">🏦 Clearinghouse</a>
+                <a href="#transfers-section">🔄 Transfers</a>
+              </div>
             </div>
-          </div>
-          <div class="nav-mode hidden" id="nav-admin">
-            <div class="nav-group" data-group="ops">
-              <button type="button" class="nav-group-head">Overview &amp; Ops <span class="chev">▶</span></button>
+            <div class="nav-group" data-group="net-brand">
+              <button type="button" class="nav-group-head">Brand, Domains &amp; Legal <span class="chev">▶</span></button>
+              <div class="nav-group-body hidden">
+                <a href="#domains-section">🌐 Domains &amp; Subdomains</a>
+                <a href="#legal-pages-section">📄 Legal Pages</a>
+                <a class="nav-out" href="/zaarhub-admin.html">🎨 Branding · Company · Populate</a>
+                <a href="#site-config-section">⚙️ Site Config</a>
+              </div>
+            </div>
+            <div class="nav-group" data-group="net-dev">
+              <button type="button" class="nav-group-head">Connections &amp; Developers <span class="chev">▶</span></button>
+              <div class="nav-group-body hidden">
+                <a href="#provider-keys-section">🔌 Integration Center</a>
+                <a href="#mcp-section">🤖 MCP / Bot Access</a>
+                <a href="#developer-api-section">🧩 API Access &amp; Webhooks</a>
+                <a href="#coreswift-connection-section">🔌 CoreSwift Connection</a>
+                <a href="#entity-sync-section">🔗 CoreSwift Sync</a>
+                <a href="#tracked-links-section">🔗 Tracked Links</a>
+                <a class="nav-out" href="/guides/api-keys-setup.html">📘 API Keys Guide</a>
+              </div>
+            </div>
+            <div class="nav-group" data-group="net-audience">
+              <button type="button" class="nav-group-head">Email &amp; Audience <span class="chev">▶</span></button>
+              <div class="nav-group-body hidden">
+                <a href="#email-settings-section">✉️ Email / SMTP</a>
+                <a href="#subscribers-section">📧 Subscribers</a>
+                <a href="#audience-section">👥 Audience Lists</a>
+              </div>
+            </div>
+            <div class="nav-group" data-group="net-ops">
+              <button type="button" class="nav-group-head">Platform Operations <span class="chev">▶</span></button>
               <div class="nav-group-body hidden">
                 <a href="#support-sessions-section">🔑 Support Sessions</a>
                 <a href="#directory-events-section">⚙️ Directory Events</a>
                 <a href="#entity-export-section">📦 Complete Export</a>
                 <a href="#data-enrichment-section">🧭 Data Enrichment</a>
                 <a href="#data-company-section">🧪 Data Company</a>
-                <a href="#site-config-section">⚙️ Site Config</a>
                 <a class="nav-out" href="/admin-ops">🧰 Operator Console</a>
                 <a class="nav-out" href="/zaarhub-analytics.html">📊 Analytics</a>
+                <a class="nav-out" href="/guides/admin-guide.html#david-setup-checklist">✅ Setup Checklist</a>
+                <a class="nav-out" href="/portal.html">🏪 Business Portal</a>
               </div>
             </div>
-            <div class="nav-group" data-group="campaigns">
-              <button type="button" class="nav-group-head">Campaigns &amp; Engagement <span class="chev">▶</span></button>
+          </div>
+          <div class="nav-mode hidden" id="nav-directory">
+            <div class="nav-group" data-group="dir-identity">
+              <button type="button" class="nav-group-head">Directory <span class="chev">▶</span></button>
+              <div class="nav-group-body hidden">
+                <a href="#directory-details-section">🧾 Directory Details</a>
+                <a href="#local-notices-section">📌 Local Notices</a>
+                <a href="#sat-towns-section">🏘️ Satellite Towns</a>
+              </div>
+            </div>
+            <div class="nav-group" data-group="dir-listings">
+              <button type="button" class="nav-group-head">Listings &amp; Suppliers <span class="chev">▶</span></button>
+              <div class="nav-group-body hidden">
+                <a href="#businesses-section">🏢 Businesses</a>
+                <a href="#b2b-admin-section">🏬 Suppliers / B2B</a>
+                <a href="#prospecting-section">🧭 Supplier Prospecting</a>
+              </div>
+            </div>
+            <div class="nav-group" data-group="dir-seo">
+              <button type="button" class="nav-group-head">Content &amp; SEO <span class="chev">▶</span></button>
+              <div class="nav-group-body hidden">
+                <a href="#sc-svc-section">🧩 Services &amp; Cities</a>
+                <a href="#sc-prog-section">🧱 Programmatic Pages</a>
+                <a href="#sc-topic-section">🗓 Topics &amp; Authors</a>
+                <a href="#sc-seo-section">⚙️ SEO &amp; Schema</a>
+                <a href="#sc-reuse-section">♻️ Repurpose &amp; Links</a>
+                <a href="#sitemap-config-section">🗺️ Sitemaps</a>
+                <a href="#b2b-features-section">🏢 B2B Toggles</a>
+                <a class="nav-out" href="/blog-features-admin.html">📝 Blog Features</a>
+              </div>
+            </div>
+            <div class="nav-group" data-group="dir-campaigns">
+              <button type="button" class="nav-group-head">Ads &amp; Campaigns <span class="chev">▶</span></button>
               <div class="nav-group-body hidden">
                 <a href="#ad-zones-section">📢 Ad Zones</a>
                 <a href="#ad-revenue-section">💰 Ad Revenue</a>
@@ -673,7 +727,7 @@
                 <a href="#sc-blog-section">📰 Blog Templates</a>
               </div>
             </div>
-            <div class="nav-group" data-group="loyalty">
+            <div class="nav-group" data-group="dir-loyalty">
               <button type="button" class="nav-group-head">Loyalty &amp; Rewards <span class="chev">▶</span></button>
               <div class="nav-group-body hidden">
                 <a href="#loyalty-programme-section">⭐ Loyalty Programmes</a>
@@ -683,38 +737,13 @@
                 <a href="#zaarhub-nav-section">🧠 Loyalty</a>
               </div>
             </div>
-            <div class="nav-group" data-group="audience">
-              <button type="button" class="nav-group-head">Audience &amp; Comms <span class="chev">▶</span></button>
+            <div class="nav-group" data-group="dir-insights">
+              <button type="button" class="nav-group-head">Insights &amp; Moderation <span class="chev">▶</span></button>
               <div class="nav-group-body hidden">
-                <a href="#email-settings-section">✉️ Email / SMTP</a>
-                <a href="#subscribers-section">📧 Subscribers</a>
-                <a href="#audience-section">👥 Audience Lists</a>
-              </div>
-            </div>
-            <div class="nav-group" data-group="billing">
-              <button type="button" class="nav-group-head">Tenants &amp; Billing <span class="chev">▶</span></button>
-              <div class="nav-group-body hidden">
-                <a href="#payment-gateways-section">💳 Payment Gateways</a>
-                <a href="#plan-tiers-section">💠 Plan Tiers</a>
-                <a href="#subscriptions-section">🧾 Plan Subscriptions</a>
-                <a href="#clearinghouse-section">🏦 Clearinghouse</a>
-                <a href="#transfers-section">🔄 Transfers</a>
-              </div>
-            </div>
-            <div class="nav-group" data-group="system">
-              <button type="button" class="nav-group-head">System &amp; Support <span class="chev">▶</span></button>
-              <div class="nav-group-body hidden">
-                <a href="#domains-section">🌐 Domains &amp; Subdomains</a>
-                <a href="#sitemap-config-section">🗺️ Sitemaps</a>
-                <a href="#sc-svc-section">🧩 Services &amp; Cities</a>
-                <a href="#sc-prog-section">🧱 Programmatic Pages</a>
-                <a href="#sc-topic-section">🗓 Topics &amp; Authors</a>
-                <a href="#sc-seo-section">⚙️ SEO &amp; Schema</a>
-                <a href="#sc-reuse-section">♻️ Repurpose &amp; Links</a>
-                <a href="#b2b-features-section">🏢 B2B Toggles</a>
-                <a href="#legal-pages-section">📄 Legal Pages</a>
-                <a class="nav-out" href="/guides/admin-guide.html#david-setup-checklist">✅ Setup Checklist</a>
-                <a class="nav-out" href="/portal.html">🏪 Business Portal</a>
+                <a href="#demand-analytics-section">📈 Demand Analytics</a>
+                <a href="#calls-section">📞 Calls</a>
+                <a href="#submissions-section">📥 Submission Queue</a>
+                <a href="#reviews-moderation-section">⭐ Reviews</a>
               </div>
             </div>
           </div>
