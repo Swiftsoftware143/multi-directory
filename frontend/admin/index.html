@@ -614,6 +614,13 @@
           <button type="button" data-mode="directory">Directory</button>
         </div>
         <nav class="side-nav" id="admin-nav">
+          <!-- Library (fleet standard 2026-12-15): a TOP-LEVEL section, not a pillar and not a
+               mode — reachable from both Network and Directory levels. Legal is the only tab:
+               multi-directory's Library is LEGAL ONLY (no Playbooks/Templates). -->
+          <div id="nav-library" style="border-bottom:1px solid var(--border)">
+            <div class="nav-section-label">📚 Library</div>
+            <a href="#legal-library-section">⚖️ Legal</a>
+          </div>
           <div class="nav-mode" id="nav-network">
             <div class="nav-group" data-group="net-gallery">
               <button type="button" class="nav-group-head">Directory Gallery <span class="chev">▶</span></button>
@@ -782,6 +789,7 @@
   <script src="/admin-panel/modules/suppliers.js"></script>
   <script src="/admin-panel/modules/blog.js"></script>
   <script src="/admin-panel/modules/tracked-links.js"></script>
+  <script src="/admin-panel/modules/library.js"></script>
   <script src="/admin-panel/modules/boot.js"></script>
 </body>
 </html>
