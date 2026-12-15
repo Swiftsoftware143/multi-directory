@@ -159,6 +159,7 @@ function showToast(msg, type) {
 function setAuth(t, u) {
       token = t;
       user = u;
+      __mdSsoDone = true;
       localStorage.setItem('md_admin_token', t);
       localStorage.setItem('md_admin_user', JSON.stringify(u));
       headerUser.textContent = u.email || u.name || 'User';
@@ -173,12 +174,73 @@ function clearAuth() {
 
 // Fleet single sign-on (kanban t_c0c153f8): nginx verified the shared mcontrol.fyi session for
 // this request and forwards the identity; trade it for this console's own token.
-function trySsoLogin() {
-      return apiFetch('POST', '/auth/sso').then(function (data) {
+//
+// Several admin modules run their FIRST fetch at script load (blog's AEO report + decay scan,
+// operator's legal pages, analytics, branding, loyalty, plans …) — before boot.js got to run the
+// exchange. Those requests left without an Authorization header and 401'd at boot (measured: 14
+// 401s in Chromium). GATE: the exchange starts at shell load and `window.fetch` holds every
+// /api/ call until it settles, then injects the fresh bearer token if the caller built its
+// headers before the token existed. Public calls just see the ~100 ms wait; with no fleet
+// session the gate resolves "not signed in" and boot.js shows the login form as before.
+var __mdSsoDone = !!(token || (function () { try { return localStorage.getItem('md_admin_token'); } catch (e) { return null; } })());
+var __mdNativeFetch = window.fetch.bind(window);
+var __mdSsoPromise = null;
+
+function mdSsoExchange() {
+      if (__mdSsoPromise) return __mdSsoPromise;
+      __mdSsoPromise = __mdNativeFetch(API_BASE + '/auth/sso', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }
+      }).then(function (res) {
+        if (!res.ok) throw new Error('sso ' + res.status);
+        return res.json();
+      }).then(function (data) {
         setAuth(data.token || data.access_token, data.user || {});
-        showDashboard();
         return true;
       }).catch(function () { return false; });
+      return __mdSsoPromise;
+    }
+
+if (!__mdSsoDone) mdSsoExchange();
+window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : ((input && input.url) || '');
+      var wait = (!__mdSsoDone && __mdSsoPromise && url.indexOf('/auth/sso') === -1)
+        ? __mdSsoPromise
+        : Promise.resolve();
+      return wait.then(function () {
+        // A few modules build header-less fetches (branding's own wrapper only matches URLs that
+        // START with /api/v1, which the subfolder rewrite turns into /directory/api/v1) — add the
+        // console token whenever the call goes to the API and no Authorization is present.
+        var tok = token;
+        try { tok = tok || localStorage.getItem('md_admin_token'); } catch (e) {}
+        if (tok && url.indexOf('/api/v1') !== -1) {
+          var nh = Object.assign({}, init || {});
+          var h = nh.headers;
+          var has = h ? ((typeof h.has === 'function') ? h.has('Authorization')
+            : Object.keys(h).some(function (k) { return k.toLowerCase() === 'authorization'; })) : false;
+          if (!has) {
+            if (h && typeof Headers !== 'undefined' && h instanceof Headers) {
+              var hh = new Headers(h);
+              hh.set('Authorization', 'Bearer ' + tok);
+              nh.headers = hh;
+            } else {
+              var ho = {};
+              if (h) Object.keys(h).forEach(function (k) { ho[k] = h[k]; });
+              ho['Authorization'] = 'Bearer ' + tok;
+              nh.headers = ho;
+            }
+            init = nh;
+          }
+        }
+        return __mdNativeFetch(input, init);
+      });
+    };
+window.mdSsoExchange = mdSsoExchange;
+
+function trySsoLogin() {
+      return mdSsoExchange().then(function (ok) {
+        if (ok) showDashboard();
+        return ok;
+      });
     }
 
 function showLogin() {
