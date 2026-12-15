@@ -135,6 +135,10 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     ("POST", "/auth/register", "auth"),
     ("POST", "/auth/reset-password", "auth"),
     ("POST", "/auth/set-password", "auth"),
+    // Fleet single sign-on (kanban t_c0c153f8): the handler itself requires the nginx-verified
+    // X-SSO-Email header (401 without it), so listing it public only lets the request reach the
+    // check — an anonymous caller gets 401 from the handler, not a token.
+    ("POST", "/auth/sso", "sso"),
     ("POST", "/auth/switch-role", "switch-role"),
     // --- /b2b --------------------------------------------------------
     ("GET", "/b2b/co-op/deals/active", "coop-deals"),
@@ -815,9 +819,11 @@ mod tests {
         // publication, read-only and cache-backed; kanban t_f199b266).
         // plus the set-password door (POST /auth/set-password — the single-use link a signup/join
         // emails; it must answer an anonymous caller who has only the emailed token).
+        // plus the fleet SSO exchange (POST /auth/sso — the handler requires the nginx-verified
+        // X-SSO-Email header and answers 401 without it; kanban t_c0c153f8).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            173,
+            174,
             "allowlist size moved off the measured 165 (+1 IndexNow key file, +1 B187 api-key verify, +1 blog RSS self url, +1 public article read, +1 directory branding, +1 public business reviews, +1 zaarhub company footer, +1 public listing photo proxy, +1 photo cache stats, +5 sitemap section children, +1 admin MCP door, -4 dead routes 909df28 bookmarks×3 + zaarhub/featured, +1 publication RSS feeds t_f199b266, +1 auth/set-password signup link)"
         );
     }
