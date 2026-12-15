@@ -1220,6 +1220,30 @@ a:hover{text-decoration:underline}
 <tr><td><a href="#mod-blog">Blog features</a></td><td>Content decay, internal links, AEO scoring, schema, guardrails and business facts.</td></tr>
     </tbody>
   </table>
+  <h3 id="mod-navigation">Console navigation — Workspace / Admin modes (2026-12-15)</h3>
+  <p>The sidebar is a <b>mode switcher</b>, not one long list. A segmented toggle at the top —
+  <b>[ My Workspace | Admin ]</b> — swaps the whole menu. <b>Platform operators</b> (the
+  <code>super_admin</code> account) see both modes; a <b>directory admin</b> signs in to
+  <b>My Workspace</b> only and never sees the toggle, and every Admin-mode screen stays refused
+  (403) server-side for that account regardless of what the menu shows.</p>
+  <p><b>My Workspace</b> is a flat list in three labelled sections: <b>Overview (daily)</b>
+  (directories, demand analytics, calls, submission queue, reviews), <b>Workspace &amp; Brand</b>
+  (businesses, suppliers, network management, directory details, branding, blog) and
+  <b>Developer &amp; Account</b> (Integration Center, MCP / bot access, API access &amp; webhooks,
+  CoreSwift connection &amp; sync, tracked links).</p>
+  <p><b>Admin</b> is an accordion of six pillars, collapsed by default with the group you are in
+  open: <b>Overview &amp; Ops</b>, <b>Campaigns &amp; Engagement</b>, <b>Loyalty &amp; Rewards</b>,
+  <b>Audience &amp; Comms</b>, <b>Tenants &amp; Billing</b> and <b>System &amp; Support</b>. Your
+  profile and sign-out stay in the header (avatar menu), never in the nav, and clicking any tab
+  scrolls the page to the top.</p>
+  <p><b>Day / night mode</b> lives in the header as ☀️/🌙, follows your operating-system colour
+  scheme by default, and stays off the sidebar.</p>
+  <p><b>Integration Center</b> is a catalogue grid — header, subtitle, a live <b>N connected</b>
+  count, a category filter and one card per provider the platform actually uses (name, category, a
+  “Sign up at …” link where known, and <b>Connect</b>). Connect opens the provider form in place:
+  name, category, a one-line description, labelled fields, and Save / Cancel (Test where the
+  provider supports it). Providers the app does not use are simply not listed — no coming-soon
+  cards, no dead buttons.</p>
   <h3 id="mod-modules">If a screen is missing</h3>
   <p>Each area is a separate file under <code>frontend/admin/modules/</code>. A missing area means
   that module file (or its nav entry) was removed — the rest of the console is unaffected. That is

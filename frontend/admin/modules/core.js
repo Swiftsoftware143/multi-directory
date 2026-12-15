@@ -137,14 +137,81 @@ window.__pgTypeChanged = pgTypeChanged;
 });
 
 MDAdmin.queue(function () {
-document.addEventListener('click', function (ev) {
-      var a = ev.target.closest ? ev.target.closest('#admin-nav a[href^="#"]') : null;
-      if (!a) return;
-      var target = document.querySelector(a.getAttribute('href'));
-      if (!target) return;
-      ev.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// ── Console nav (fleet rule 2026-12-15) ──────────────────────────────────────
+// Mode switcher: super_admin sees [My Workspace | Admin]; everyone else never
+// sees the toggle and stays in workspace mode (admin routes stay refused
+// server-side by operator_guard regardless of what the menu shows).
+var __isSuperAdmin = !!(user && user.role === 'super_admin');
+var switcher = document.getElementById('mode-switcher');
+var wsNav = document.getElementById('nav-workspace');
+var adNav = document.getElementById('nav-admin');
+
+function __mdSetMode(mode) {
+  if (switcher) {
+    switcher.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-mode') === mode);
     });
+  }
+  if (wsNav) wsNav.classList.toggle('hidden', mode !== 'workspace');
+  if (adNav) adNav.classList.toggle('hidden', mode !== 'admin');
+}
+window.__mdSetMode = __mdSetMode;
+
+if (switcher) {
+  if (__isSuperAdmin) {
+    switcher.style.display = 'flex';
+    switcher.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('button[data-mode]') : null;
+      if (!b) return;
+      __mdSetMode(b.getAttribute('data-mode'));
+    });
+  } else {
+    switcher.style.display = 'none';
+  }
+}
+__mdSetMode('workspace');
+
+// Accordion: collapsed by default; the group holding the active section is open.
+function __mdOpenGroup(name) {
+  document.querySelectorAll('#admin-nav .nav-group').forEach(function (g) {
+    var open = g.getAttribute('data-group') === name;
+    g.classList.toggle('open', open);
+    var body = g.querySelector('.nav-group-body');
+    if (body) body.classList.toggle('hidden', !open);
+  });
+}
+window.__mdOpenGroup = __mdOpenGroup;
+
+document.querySelectorAll('#admin-nav .nav-group').forEach(function (g) {
+  var head = g.querySelector('.nav-group-head');
+  if (!head) return;
+  head.addEventListener('click', function () {
+    var name = g.getAttribute('data-group');
+    var wasOpen = g.classList.contains('open');
+    document.querySelectorAll('#admin-nav .nav-group').forEach(function (x) {
+      x.classList.remove('open');
+      var b = x.querySelector('.nav-group-body');
+      if (b) b.classList.add('hidden');
+    });
+    if (!wasOpen) __mdOpenGroup(name);
+  });
+});
+
+// Clicking any tab scrolls the page to the TOP, then the section into view, and
+// the accordion group owning that section becomes the open (active) group.
+document.addEventListener('click', function (ev) {
+  var a = ev.target.closest ? ev.target.closest('#admin-nav a[href^="#"]') : null;
+  if (!a) return;
+  var target = document.querySelector(a.getAttribute('href'));
+  if (!target) return;
+  ev.preventDefault();
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.querySelectorAll('#admin-nav a').forEach(function (x) { x.classList.remove('active'); });
+  a.classList.add('active');
+  var group = a.closest('.nav-group');
+  if (group) __mdOpenGroup(group.getAttribute('data-group'));
+});
 });
 
 var toastTimer;

@@ -72,19 +72,36 @@ function loadProviderKeys() {
 function renderProviderKeys() {
       var wrap = document.getElementById('pk-list');
       if (!wrap) return;
-      if (!pkProviders.length) {
+      // Only integrations this app actually consumes carry a category (migration 223);
+      // everything else stays off the grid — no provider wall, no coming-soon cards.
+      var used = pkProviders.filter(function (p) { return p.category; });
+      if (!used.length) {
         wrap.innerHTML = '<div class="empty-state"><p>No providers available.</p></div>';
         return;
       }
-      wrap.innerHTML = pkProviders.map(renderProviderRow).join('');
+      var cats = [];
+      used.forEach(function (p) { if (cats.indexOf(p.category) === -1) cats.push(p.category); });
+      var connected = used.filter(function (p) { return pkKeysFor(p.key).length > 0; }).length;
+      var catbar = '<div class="pk-catbar">' +
+        '<button class="pk-cat active" data-pk-cat="all" onclick="window.__pkFilter(this)">All (' + used.length + ')</button>' +
+        cats.map(function (c) {
+          var n = used.filter(function (p) { return p.category === c; }).length;
+          return '<button class="pk-cat" data-pk-cat="' + pkEsc(c) + '" onclick="window.__pkFilter(this)">' + pkEsc(c) + ' (' + n + ')</button>';
+        }).join('') +
+        '</div>';
+      wrap.innerHTML = catbar +
+        '<div class="pk-count"><b>' + connected + '</b> of ' + used.length + ' connected</div>' +
+        '<div class="pk-grid">' + used.map(renderProviderCard).join('') + '</div>';
     }
 
-function renderProviderRow(p) {
+function renderProviderCard(p) {
       var key = pkEsc(p.key);
+      var rawKey = p.key;
       var mine = pkKeysFor(p.key);
-      var badge = mine.length
+      var connected = mine.length > 0;
+      var badge = connected
         ? '<span class="pk-badge pk-ok">' + mine.length + ' key' + (mine.length > 1 ? 's' : '') + '</span>'
-        : '<span class="pk-badge pk-missing">Not set</span>';
+        : '<span class="pk-badge pk-missing">Not connected</span>';
       var lines = mine.map(renderKeyLine).join('');
       // The extra input's label comes from the provider row (available_providers.field_label), not
       // from this file: for DataForSEO the value stored in base_url is the HTTP Basic-auth LOGIN
@@ -95,25 +112,65 @@ function renderProviderRow(p) {
             (p.field_help ? '<span class="pk-hint" style="display:block;font-size:.72rem;opacity:.7;margin-top:2px">' + pkEsc(p.field_help) + '</span>' : '') +
           '</span>'
         : '';
-      return '<div class="pk-row" data-pk-row="' + key + '">' +
-          '<div class="pk-head">' +
-            '<div class="pk-title">' + (p.icon ? pkEsc(p.icon) + ' ' : '') + pkEsc(p.name) + ' ' + badge +
-              '<a class="pk-guide" style="margin-left:auto" href="' + GUIDE_URL + '#provider-' + key +
-              '" target="_blank" rel="noopener">How do I get this key? →</a>' +
-            '</div>' +
-            '<div class="pk-desc">' + pkEsc(p.description || p.key) +
-              ' <span style="opacity:.7">&middot; id <code>' + key + '</code></span></div>' +
+      var signup = p.signup_url
+        ? '<a class="pk-signup" href="' + pkEsc(p.signup_url) + '" target="_blank" rel="noopener">Sign up at ' + pkEsc(String(p.signup_url).replace(/^https?:\/\//, '')) + ' ↗</a>'
+        : '';
+      return '<div class="pk-card" data-pk-cat="' + pkEsc(p.category || '') + '" data-pk-row="' + key + '">' +
+          '<div class="pk-card-head">' +
+            '<div class="pk-card-title">' + (p.icon ? pkEsc(p.icon) + ' ' : '') + pkEsc(p.name) + ' ' + badge + '</div>' +
+            '<div class="pk-card-cat">' + pkEsc(p.category || '') + '</div>' +
           '</div>' +
+          '<div class="pk-desc">' + pkEsc(p.description || p.key) +
+            ' <span style="opacity:.7">&middot; id <code>' + key + '</code></span>' +
+            '<a class="pk-guide" style="margin-left:6px" href="' + GUIDE_URL + '#provider-' + key + '" target="_blank" rel="noopener">How do I get this key? →</a></div>' +
+          (p.browser_only ? '<div class="pk-desc" style="color:var(--warning,#fbbf24)">Browser-only key — restrict it by HTTP referrer.</div>' : '') +
+          (signup ? '<div style="margin:6px 0">' + signup + '</div>' : '') +
           (mine.length ? '<div class="pk-keylines">' + lines + '</div>' : '') +
-          '<div class="pk-controls pk-addrow">' +
-            '<input class="pk-input" id="pk-label-' + key + '" placeholder="Name this key (e.g. Primary, Test account)" style="flex:0 1 220px">' +
-            '<input class="pk-input" id="pk-key-' + key + '" type="password" placeholder="Paste API key">' +
-            baseField +
-            '<select class="pk-input" id="pk-scope-' + key + '" title="Where this key applies" style="flex:0 1 250px">' + pkScopeOptions('platform') + '</select>' +
-            '<button class="btn btn-accent btn-sm" type="button" data-pk-action="save" data-pk-provider="' + key + '">＋ Add ' + (mine.length ? 'another' : '') + ' key</button>' +
+          '<div class="pk-card-actions">' +
+            '<button class="btn btn-accent btn-sm" type="button" data-pk-toggle="' + rawKey + '">' + (connected ? '＋ Add another' : 'Connect') + '</button>' +
+            (connected ? '<button class="btn btn-ghost btn-sm" type="button" data-pk-action="test" data-pk-provider="' + key + '">Test</button>' : '') +
+          '</div>' +
+          '<div class="pk-form hidden" id="pk-form-' + key + '">' +
+            '<div class="pk-desc" style="margin:0 0 8px">Provider <b>' + pkEsc(p.name) + '</b> · ' + pkEsc(p.category || '') + ' · ' + pkEsc((p.description || '').slice(0, 90)) + '</div>' +
+            '<div class="pk-controls pk-addrow">' +
+              '<input class="pk-input" id="pk-label-' + key + '" placeholder="Name this key (e.g. Primary, Test account)" style="flex:0 1 220px">' +
+              '<input class="pk-input" id="pk-key-' + key + '" type="password" placeholder="Paste API key">' +
+              baseField +
+              '<select class="pk-input" id="pk-scope-' + key + '" title="Where this key applies" style="flex:0 1 250px">' + pkScopeOptions('platform') + '</select>' +
+            '</div>' +
+            '<div class="pk-form-actions">' +
+              '<button class="btn btn-accent btn-sm" type="button" data-pk-action="save" data-pk-provider="' + key + '">Save</button>' +
+              '<button class="btn btn-ghost btn-sm" type="button" data-pk-toggle="' + rawKey + '">Cancel</button>' +
+            '</div>' +
           '</div>' +
         '</div>';
     }
+
+function __pkToggle(key) {
+      var form = document.getElementById('pk-form-' + key);
+      if (!form) return;
+      form.classList.toggle('hidden');
+    }
+window.__pkToggle = __pkToggle;
+
+function __pkFilter(btn) {
+      var cat = btn.getAttribute('data-pk-cat');
+      document.querySelectorAll('.pk-cat').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      document.querySelectorAll('.pk-card').forEach(function (c) {
+        var show = cat === 'all' || c.getAttribute('data-pk-cat') === cat;
+        c.style.display = show ? '' : 'none';
+      });
+    }
+window.__pkFilter = __pkFilter;
+
+MDAdmin.queue(function () {
+document.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('[data-pk-toggle]') : null;
+      if (!b) return;
+      ev.preventDefault();
+      __pkToggle(b.getAttribute('data-pk-toggle'));
+    });
+});
 
 function pkScopeOptions(selected) {
       var sel = selected || 'platform';

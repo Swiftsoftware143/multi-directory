@@ -117,6 +117,12 @@ pub struct AvailableProviderResponse {
     pub browser_only: bool,
     pub requires_metadata: Value,
     pub icon: Option<String>,
+    /// Functional category for the Integration Center catalogue grid (fleet rule 2026-12-15).
+    /// NULL hides the provider from the grid — only integrations the app actually consumes carry
+    /// a category, so no provider wall and no "coming soon" cards.
+    pub category: Option<String>,
+    /// "Sign up at LINK" target for the catalogue card, where the vendor's signup is known.
+    pub signup_url: Option<String>,
 }
 
 /// Build the client-facing row. `api_key` arrives AS STORED (enc:v1 ciphertext for every row
@@ -728,7 +734,7 @@ pub async fn delete_provider_key(
 pub async fn list_available_providers(State(s): State<AppState>) -> ApiResult<impl IntoResponse> {
     let rows = sqlx::query(
         "SELECT key, name, description, requires_base_url, field_label, field_help, requires_metadata, icon, \
-                COALESCE(browser_only, false) AS browser_only \
+                COALESCE(browser_only, false) AS browser_only, category, signup_url \
          FROM available_providers \
          ORDER BY name ASC",
     )
@@ -749,6 +755,10 @@ pub async fn list_available_providers(State(s): State<AppState>) -> ApiResult<im
             browser_only: row.try_get("browser_only").unwrap_or(false),
             requires_metadata: row.get("requires_metadata"),
             icon: row.get("icon"),
+            // try_get so a database that has not yet run migration 223 degrades to NULL
+            // instead of panicking the whole provider list.
+            category: row.try_get("category").unwrap_or(None),
+            signup_url: row.try_get("signup_url").unwrap_or(None),
         })
         .collect();
 

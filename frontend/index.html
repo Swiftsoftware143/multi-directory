@@ -1,7 +1,33 @@
 <!DOCTYPE html>
 <!-- v=3 -->
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
+<script>
+/* Day/night theme: set data-theme before any paint (no white flash), then follow the
+   stored choice or the OS colour scheme. */
+(function(){
+  var t='light';
+  try{
+    t=localStorage.getItem('md-theme')||'';
+    if(!t){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
+  }catch(e){t='light';}
+  document.documentElement.setAttribute('data-theme',t);
+})();
+function toggleTheme(){
+  var cur=document.documentElement.getAttribute('data-theme')||'light';
+  var next=(cur==='dark')?'light':'dark';
+  document.documentElement.setAttribute('data-theme',next);
+  try{localStorage.setItem('md-theme',next);}catch(e){}
+  updateThemeToggle(next);
+}
+function updateThemeToggle(t){
+  var b=document.getElementById('theme-toggle');
+  if(b){b.textContent=(t==='dark')?'☀️':'🌙';}
+  var m=document.getElementById('theme-color');
+  if(m){m.setAttribute('content',(t==='dark')?'#0f172a':'#f8fafc');}
+}
+document.addEventListener('DOMContentLoaded',function(){updateThemeToggle(document.documentElement.getAttribute('data-theme'));});
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ZaarHub — Discover Your Local Community</title>
@@ -13,9 +39,11 @@
 <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="pragma" content="no-cache">
 <meta http-equiv="expires" content="0">
+<meta name="theme-color" content="#f8fafc" id="theme-color">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-:root{
+:root{color-scheme:light;
+  --header-bg:rgba(255,255,255,.95);--heading:#2b3255;
   --bg:#f8fafc;--card:#fff;--text:#4a5568;--text-light:#718096;--text-muted:#a0aec0;
   --border:#e2e8f0;--border-light:#edf2f7;
   --primary:#f27f2f;--primary-hover:#e06e1a;--primary-light:#fef3e7;
@@ -32,16 +60,33 @@
   --shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow:0 4px 12px rgba(0,0,0,.08);--shadow-lg:0 12px 32px rgba(0,0,0,.12);
   --radius:12px;--radius-lg:16px;--radius-xl:24px;
 }
+html[data-theme="dark"]{color-scheme:dark;
+  --header-bg:rgba(15,23,42,.92);--heading:#e5e7eb;
+  --bg:#0f172a;--card:#1f2937;--text:#e5e7eb;--text-light:#cbd5e1;--text-muted:#94a3b8;
+  --border:#374151;--border-light:#2b3443;
+  --primary:#f27f2f;--primary-hover:#f4872f;--primary-light:#3a2413;
+  --secondary:#3b82f6;--secondary-hover:#60a5fa;--secondary-light:#16263a;
+  --dark:#2b3255;--dark-light:#3a4370;
+  --bg-teal:#0b2e2a;
+  --warm:#fbbf24;--warm-light:#3a2e14;
+  --terracotta:#e88b74;
+  --accent:#a78bfa;--accent-light:#2b2340;
+  --green:#34d399;--green-light:#0b2e24;
+  --orange:#fb923c;--orange-light:#3a2410;
+  --pink:#f472b6;--pink-light:#3a2030;
+  --blue:#60a5fa;--blue-light:#16263a;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);--shadow:0 4px 12px rgba(0,0,0,.5);--shadow-lg:0 12px 32px rgba(0,0,0,.6);
+}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
 a{color:var(--primary);text-decoration:none}
 a:hover{text-decoration:underline}
 
 /* ── Header / Nav ── */
-.zh-header{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.zh-header{position:sticky;top:0;z-index:100;background:var(--header-bg);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
 .zh-header-inner{max-width:1280px;margin:0 auto;padding:0 24px;display:flex;align-items:center;height:68px;gap:16px}
 .zh-logo{display:flex;align-items:center;gap:2px;white-space:nowrap;flex-shrink:0}
 .zh-logo .logo-emoji{font-size:1.3rem;display:inline-block;line-height:1}
-.zh-logo span{font-size:1.2rem;font-weight:800;color:var(--dark);letter-spacing:-.5px}
+.zh-logo span{font-size:1.2rem;font-weight:800;color:var(--heading);letter-spacing:-.5px}
 .zh-logo small{font-size:.7rem;font-weight:400;color:var(--text-muted);margin-left:2px}
 .logo-community{font-weight:700;color:var(--primary);font-size:1.1rem;margin-left:2px}
 .zh-city-select{position:relative;flex-shrink:0}
@@ -78,7 +123,7 @@ a:hover{text-decoration:underline}
 .zh-ticker-item a:hover{color:#ccfbf1}
 
 /* ── Mobile Bottom Nav ── */
-.zh-bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border);z-index:200;padding:6px 0;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+.zh-bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border);z-index:200;padding:6px 0;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
 .zh-bottom-nav-inner{display:flex;justify-content:space-around;align-items:center}
 .zh-bottom-nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 12px;min-height:48px;min-width:56px;color:var(--text-light);font-size:.7rem;font-weight:500;text-decoration:none;transition:all .15s;border-radius:8px}
 .zh-bottom-nav a .nav-icon{font-size:1.2rem}
@@ -192,7 +237,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .zh-deal-timer .timer-block .lbl{font-size:.7rem;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px}
 .zh-deal-timer-sep{font-size:1.5rem;color:var(--text-light);font-weight:300}
 .zh-deal-info-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;margin-bottom:16px}
-.zh-deal-info-card h3{font-size:1.1rem;font-weight:700;margin-bottom:12px;color:var(--dark)}
+.zh-deal-info-card h3{font-size:1.1rem;font-weight:700;margin-bottom:12px;color:var(--heading)}
 .zh-deal-info-card p,.zh-deal-info-card ul{font-size:.9rem;line-height:1.6;color:var(--text);margin-bottom:8px}
 .zh-deal-info-card .fine-print{font-size:.78rem;color:var(--text-muted);font-style:italic;margin-top:8px;padding-top:12px;border-top:1px solid var(--border)}
 .zh-deal-gallery{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:16px;-webkit-overflow-scrolling:touch}
@@ -249,7 +294,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .bizsnap-logo-letter{font-size:1.5rem;font-weight:800;color:var(--primary)}
 .bizsnap-info{flex:1;min-width:0}
 .bizsnap-name-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.bizsnap-name{font-size:1.05rem;font-weight:700;color:var(--dark)}
+.bizsnap-name{font-size:1.05rem;font-weight:700;color:var(--heading)}
 .bizsnap-verified{font-size:.72rem;background:var(--green-light);color:var(--green);padding:2px 10px;border-radius:100px;font-weight:600;white-space:nowrap}
 .bizsnap-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:.82rem;color:var(--text-light)}
 .bizsnap-loc{white-space:nowrap}
@@ -257,7 +302,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .bizsnap-cat{display:inline-block;background:var(--primary-light);color:var(--primary-hover);font-size:.72rem;font-weight:600;padding:2px 10px;border-radius:100px;white-space:nowrap}
 .bizsnap-rating-row{margin-top:6px;display:flex;align-items:center;gap:6px}
 .bizsnap-stars{color:var(--warm);font-size:.9rem;letter-spacing:1px}
-.bizsnap-rating-num{font-size:.85rem;font-weight:700;color:var(--dark)}
+.bizsnap-rating-num{font-size:.85rem;font-weight:700;color:var(--heading)}
 .bizsnap-review-count{font-size:.75rem;color:var(--text-muted)}
 
 /* ── Phase 3b: Structured Tabs ── */
@@ -267,7 +312,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .zh-deal-tab-btn.active{color:var(--primary);border-bottom-color:var(--primary)}
 .zh-deal-tab-content{display:none;background:var(--card);border:1px solid var(--border);border-top:none;border-radius:0 0 var(--radius-lg) var(--radius-lg);padding:24px;margin-bottom:20px}
 .zh-deal-tab-content.active{display:block}
-.zh-deal-tab-content h4{font-size:1rem;font-weight:700;color:var(--dark);margin:0 0 10px}
+.zh-deal-tab-content h4{font-size:1rem;font-weight:700;color:var(--heading);margin:0 0 10px}
 .zh-deal-tab-content p{font-size:.9rem;line-height:1.6;color:var(--text);margin-bottom:8px}
 
 /* ── Phase 3b: Highlights List ── */
@@ -277,7 +322,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 
 /* ── Phase 3b: About Section ── */
 .zh-about-section{margin-bottom:20px}
-.zh-about-section h4{font-size:1rem;font-weight:700;color:var(--dark);margin:0 0 10px}
+.zh-about-section h4{font-size:1rem;font-weight:700;color:var(--heading);margin:0 0 10px}
 .zh-about-contact{display:flex;flex-direction:column;gap:8px}
 .zh-about-contact-item{display:flex;align-items:center;gap:8px;font-size:.88rem;color:var(--text)}
 .zh-about-contact-item span:first-child{font-size:1rem;flex-shrink:0}
@@ -291,7 +336,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 
 /* ── Phase 3b: Premium Teaser ── */
 .zh-premium-teaser{border-top:1px dashed var(--border);padding-top:16px}
-.zh-premium-card{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--accent-light),var(--secondary-light));border:1px solid var(--accent);border-radius:var(--radius);padding:12px 16px;font-size:.85rem;color:var(--dark);flex-wrap:wrap}
+.zh-premium-card{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,var(--accent-light),var(--secondary-light));border:1px solid var(--accent);border-radius:var(--radius);padding:12px 16px;font-size:.85rem;color:var(--heading);flex-wrap:wrap}
 .zh-premium-icon{font-size:1.2rem}
 .zh-premium-link{font-weight:700;color:var(--accent);text-decoration:none;white-space:nowrap;margin-left:auto}
 .zh-premium-link:hover{text-decoration:underline}
@@ -300,7 +345,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .zh-locked-card{background:linear-gradient(135deg,#fef3c7,#fff7ed);border:1px dashed var(--warm);border-radius:var(--radius-lg);padding:20px;text-align:center;margin-bottom:16px;position:relative;overflow:hidden}
 .zh-locked-card::after{content:'';position:absolute;top:-20px;right:-20px;width:60px;height:60px;background:var(--warm);border-radius:50%;opacity:.08}
 .zh-locked-card .lock-icon{font-size:2rem;margin-bottom:8px}
-.zh-locked-card .lock-title{font-weight:700;font-size:.95rem;margin-bottom:4px;color:var(--dark)}
+.zh-locked-card .lock-title{font-weight:700;font-size:.95rem;margin-bottom:4px;color:var(--heading)}
 .zh-locked-card .lock-desc{font-size:.82rem;color:var(--text-light);margin-bottom:12px}
 .zh-locked-card .lock-btn{display:inline-block;padding:8px 20px;background:linear-gradient(135deg,var(--warm),#f59e0b);color:#fff;border-radius:100px;font-size:.82rem;font-weight:700;text-decoration:none;box-shadow:0 2px 8px rgba(245,158,11,.3);transition:all .2s}
 .zh-locked-card .lock-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(245,158,11,.4)}
@@ -457,7 +502,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
   .zh-logo small{display:none}
   .zh-nav-links{display:none}
   .zh-hamburger{display:block}
-  .zh-nav-links.open{display:flex;flex-direction:column;position:absolute;top:68px;left:0;right:0;background:#fff;border-bottom:1px solid var(--border);padding:12px 16px;box-shadow:var(--shadow-lg)}
+  .zh-nav-links.open{display:flex;flex-direction:column;position:absolute;top:68px;left:0;right:0;background:var(--card);border-bottom:1px solid var(--border);padding:12px 16px;box-shadow:var(--shadow-lg)}
   .zh-hero h1{font-size:1.6rem}
   .zh-hero-stats{gap:20px}
   .zh-hero-stat .num{font-size:1.2rem}
@@ -640,7 +685,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
   /* Mobile Deal Detail: Sidebar hidden, mobile bar shown */
   .zh-deal-layout{flex-direction:column;padding:0 12px 90px}
   .zh-deal-sidebar{display:none}
-  .zh-deal-mobile-bar{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:210;background:#fff;border-top:2px solid var(--primary-light);box-shadow:0 -4px 16px rgba(0,0,0,.1);padding:8px 16px;padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px));align-items:center;gap:12px;justify-content:space-between}
+  .zh-deal-mobile-bar{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:210;background:var(--card);border-top:2px solid var(--primary-light);box-shadow:0 -4px 16px rgba(0,0,0,.1);padding:8px 16px;padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px));align-items:center;gap:12px;justify-content:space-between}
   .zh-deal-mobile-bar .mb-price{font-size:1.1rem;font-weight:800;color:var(--primary);white-space:nowrap}
   .zh-deal-mobile-bar .mb-price s{font-size:.75rem;color:var(--text-muted);font-weight:400}
   .zh-deal-mobile-bar .mb-timer{font-size:.72rem;color:var(--text-light);white-space:nowrap}
@@ -673,7 +718,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 </style>
 <style>
 .zh-account-wrap{position:relative;flex-shrink:0}
-.zh-account-menu{position:absolute;right:0;top:calc(100% + 10px);min-width:230px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);z-index:1000;overflow:hidden;text-align:left}
+.zh-account-menu{position:absolute;right:0;top:calc(100% + 10px);min-width:230px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);z-index:1000;overflow:hidden;text-align:left}
 .zh-account-item{display:block;width:100%;padding:11px 16px;font-size:.86rem;color:#111827;text-decoration:none;text-align:left;background:none;border:0;cursor:pointer;transition:background .15s;font-family:inherit;box-sizing:border-box}
 .zh-account-item:hover{background:#f1f5f9}
 .zh-account-signout{border-top:1px solid #e2e8f0;color:#dc2626;font-weight:600}
@@ -1307,6 +1352,7 @@ function renderShell(){
       <a href="/distributor" style="font-size:.78rem;padding:6px 10px;background:var(--primary-light);color:var(--primary-hover);border-radius:100px">📦 Supplier Login</a>
       <a href="/portal" class="zh-btn-primary">+ Add Business</a>
     </div>
+    <button id="theme-toggle" onclick="toggleTheme()" title="Switch theme" style="background:none;border:1px solid var(--border);border-radius:100px;padding:6px 12px;font-size:.9rem;cursor:pointer;color:var(--text)">🌙</button>
     <button class="zh-notif-bell" onclick="location.hash='#/notifications'" title="Notifications" style="background:none;border:none;cursor:pointer">
       🔔<span class="zh-notif-dot" id="zh-notif-dot"></span>
     </button>
@@ -2866,12 +2912,12 @@ function renderAboutPage(){
 <div class="zh-section">\
   <div class="zh-section-inner" style="max-width:800px">\
     <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px;margin-bottom:24px">\
-      <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:12px;color:var(--dark)">🌐 Our Mission</h2>\
+      <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:12px;color:var(--heading)">🌐 Our Mission</h2>\
       <p style="color:var(--text);line-height:1.8;margin-bottom:16px">ZaarHub was built to strengthen local communities by making it easy to discover, support, and connect with the businesses that make your neighborhood unique. From cozy coffee shops to trusted home service providers, we put your local economy at your fingertips.</p>\
       <p style="color:var(--text);line-height:1.8;margin-bottom:16px">We believe that thriving communities start with thriving local businesses. When you shop local, dine local, and hire local, your dollars stay in your community — creating jobs, building relationships, and preserving the character of the places you call home.</p>\
     </div>\
     <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px;margin-bottom:24px">\
-      <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:12px;color:var(--dark)">💼 For Business Owners</h2>\
+      <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:12px;color:var(--heading)">💼 For Business Owners</h2>\
       <p style="color:var(--text);line-height:1.8;margin-bottom:16px">Claim your business listing and take control of your online presence. ZaarHub gives you the tools to showcase what makes your business special — add photos, post deals and events, respond to reviews, and connect directly with your local community.</p>\
       <div style="display:flex;gap:12px;flex-wrap:wrap">\
         <a href="/submit-business.html" style="display:inline-flex;align-items:center;gap:6px;padding:10px 20px;background:var(--primary);color:#fff;border-radius:100px;font-weight:600;text-decoration:none">+ Add Your Business</a>\
@@ -2879,14 +2925,14 @@ function renderAboutPage(){
       </div>\
     </div>\
     <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px;margin-bottom:24px">\
-      <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:12px;color:var(--dark)">🚚 For Suppliers & Distributors</h2>\
+      <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:12px;color:var(--heading)">🚚 For Suppliers & Distributors</h2>\
       <p style="color:var(--text);line-height:1.8;margin-bottom:16px">Are you a supplier, distributor, or wholesaler serving local businesses? ZaarHub connects you with the shop owners and service providers who need your products. List your catalog, reach qualified buyers in your region, and grow your wholesale business.</p>\
       <div style="display:flex;gap:12px;flex-wrap:wrap">\
         <a href="/distributor" style="display:inline-flex;align-items:center;gap:6px;padding:10px 20px;background:var(--secondary);color:#fff;border-radius:100px;font-weight:600;text-decoration:none">📦 Supplier Login</a>\
       </div>\
     </div>\
     <div style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:32px;margin-bottom:24px">\
-      <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:12px;color:var(--dark)">🌟 For the Community</h2>\
+      <h2 style="font-size:1.3rem;font-weight:700;margin-bottom:12px;color:var(--heading)">🌟 For the Community</h2>\
       <p style="color:var(--text);line-height:1.8;margin-bottom:16px">Whether you are new to town or a lifelong resident, ZaarHub helps you discover the hidden gems in your area. Read honest reviews from your neighbors, find exclusive local deals, and stay in the loop with community events.</p>\
       <ul style="list-style:none;padding:0;color:var(--text);line-height:2.2">\
         <li>🔍 <strong>Discover</strong> — Browse verified businesses across categories</li>\
