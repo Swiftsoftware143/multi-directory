@@ -83,4 +83,13 @@ CREATE TRIGGER trg_users_password_guard
     FOR EACH ROW EXECUTE FUNCTION public.trg_users_password_guard();
 
 -- The runtime guard reads the audit tail to name WHO/WHY in its alert, so the app role needs SELECT.
-GRANT SELECT ON public.password_change_audit TO app_multi_directory;
+-- Idempotent and CI-safe: `app_multi_directory` is provisioned OUT-OF-BAND by
+-- scripts/arch/provision-app-role.sh (see also migration 221) and does NOT exist in a bare CI test
+-- database, so a bare GRANT fails the CI migration step. Guard the grant the same way migration 218
+-- guards `mcp_reader` — no-op when the role has not been provisioned yet.
+DO $rev$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_multi_directory') THEN
+    GRANT SELECT ON public.password_change_audit TO app_multi_directory;
+  END IF;
+END $rev$;
