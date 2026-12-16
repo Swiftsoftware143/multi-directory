@@ -52,14 +52,11 @@ BEGIN
     -- A super_admin credential is fleet-managed. The ONLY door is `multidirectory create-admin`,
     -- which connects with application_name = 'md-create-admin'. Refuse everything else.
     IF is_super AND coalesce(app, '') <> 'md-create-admin' THEN
-        INSERT INTO password_change_audit
-            (user_id, email, role, old_hash_params, new_hash_params, reason, db_user, app_name, client_addr)
-        VALUES
-            (NEW.id, NEW.email, NEW.role,
-             public.password_params_of(CASE WHEN TG_OP = 'UPDATE' THEN OLD.password_hash END),
-             public.password_params_of(NEW.password_hash),
-             'REFUSED — outside write (application_name=' || coalesce(app, '(none)') || ')',
-             session_user, app, inet_client_addr());
+        -- The server log is the durable trace for a REFUSED write: RAISE EXCEPTION rolls the
+        -- transaction back (so an audit INSERT here would be lost), but WARNING is emitted before
+        -- the abort and PostgreSQL's default log_min_messages=WARNING keeps it in the postgres log.
+        RAISE WARNING 'super_admin password write REFUSED: email=%, session_user=%, application_name=%, client_addr=%',
+            NEW.email, session_user, coalesce(app, '(none)'), inet_client_addr();
         RAISE EXCEPTION 'super_admin password is fleet-managed; use `multidirectory create-admin --operator --force` (refused application_name=%)',
             coalesce(app, '(none)');
     END IF;
