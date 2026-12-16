@@ -20,7 +20,7 @@
 //! * no `.unwrap()`/`.expect()` on any runtime value — every failure is a printed message and
 //!   a non-zero exit.
 
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use uuid::Uuid;
 
 /// Exit codes: 0 ok, 1 runtime failure, 2 bad usage.
@@ -157,10 +157,18 @@ fn database_url(cli: &Args) -> Result<String, String> {
     })
 }
 
-async fn connect(url: &str) -> Result<sqlx::PgPool, String> {
+/// Owner-role pool for the CLI commands, tagged with a caller `application_name`. The password
+/// guard trigger (migration 225) uses that name as the WHO/WHY signal: only a connection named
+/// `md-create-admin` may write a `super_admin` password_hash. `migrate` and `create-admin` are the
+/// two owner commands, so each dials its own name.
+async fn connect_as(url: &str, application_name: &str) -> Result<sqlx::PgPool, String> {
+    let opts = url
+        .parse::<PgConnectOptions>()
+        .map_err(|e| format!("cannot parse the database url: {e}"))?
+        .application_name(application_name);
     PgPoolOptions::new()
         .max_connections(2)
-        .connect(url)
+        .connect_with(opts)
         .await
         .map_err(|e| format!("cannot connect to the database: {e}"))
 }
@@ -199,7 +207,7 @@ pub async fn run_migrate(args: &[String]) -> i32 {
         return EXIT_OK;
     }
 
-    let pool = match connect(&url).await {
+    let pool = match connect_as(&url, "md-migrate").await {
         Ok(p) => p,
         Err(e) => {
             eprintln!("error: {e}");
@@ -296,7 +304,7 @@ pub async fn run_create_admin(args: &[String]) -> i32 {
         return EXIT_OK;
     }
 
-    let pool = match connect(&url).await {
+    let pool = match connect_as(&url, "md-create-admin").await {
         Ok(p) => p,
         Err(e) => {
             eprintln!("error: {e}");

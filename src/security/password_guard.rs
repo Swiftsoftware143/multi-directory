@@ -142,17 +142,20 @@ pub fn start(pool: PgPool) {
                     for (email, at) in &cur {
                         match known.get(email) {
                             Some(prev) if prev != at => {
-                                tracing::warn!(
+                                let who = latest_audit(&pool, email).await;
+                                tracing::error!(
                                     email = %email,
                                     previous = %prev,
                                     current = %at,
-                                    "SUPER_ADMIN HASH GUARD: updated_at moved without an in-process \
-                                     write — if this was not an intentional `create-admin \
-                                     --operator`, the credential may have been re-pointed"
+                                    audit_db_user = %who.as_ref().map(|w| w.0.as_str()).unwrap_or("?"),
+                                    audit_app = %who.as_ref().map(|w| w.1.as_str()).unwrap_or("?"),
+                                    audit_reason = %who.as_ref().map(|w| w.2.as_str()).unwrap_or("?"),
+                                    "SUPER_ADMIN HASH GUARD: password_hash/updated_at changed — see \
+                                     password_change_audit for who and why"
                                 );
                             }
                             None => {
-                                tracing::warn!(
+                                tracing::error!(
                                     email = %email,
                                     "SUPER_ADMIN HASH GUARD: a new super_admin row appeared"
                                 );
@@ -178,6 +181,22 @@ async fn snapshot_updated_at(pool: &PgPool) -> Result<BTreeMap<String, String>, 
     .await
     .map_err(|e| e.to_string())?;
     Ok(rows.into_iter().collect())
+}
+
+/// The latest `password_change_audit` row for a super_admin as
+/// (db_user, app_name, reason, changed_at). `None` when the audit table has no row (e.g. the row
+/// predates migration 225). Values are COALESCE'd so a NULL column still decodes.
+async fn latest_audit(pool: &PgPool, email: &str) -> Option<(String, String, String, String)> {
+    sqlx::query_as::<_, (String, String, String, String)>(
+        "SELECT coalesce(db_user, ''), coalesce(app_name, ''), coalesce(reason, ''), \
+                changed_at::text \
+           FROM password_change_audit WHERE email = $1 ORDER BY id DESC LIMIT 1",
+    )
+    .bind(email)
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten()
 }
 
 #[cfg(test)]
