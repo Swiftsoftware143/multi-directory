@@ -133,28 +133,28 @@
   <h2>👤 Visitor Guide</h2>
   <nav>
     <a href="#walkthrough">⚡ Walkthrough</a>
-    <a href="#introduction" class="active">1. Introduction</a>
-    <a href="#creating-account">2. Creating an Account</a>
-    <a href="#saving-bookmarking">3. Saving / Bookmarking Businesses</a>
-    <a href="#writing-reviews">4. Writing Reviews</a>
-    <a href="#saved-places">5. Viewing Saved Places</a>
-    <a href="#claiming-business">6. Claiming a Business</a>
-    <a href="#visitor-portal">7. Visitor Portal</a>
-    <a href="#near-me">8. Finding Businesses Near You</a>
-    <a href="#editors-picks">9. Editor's Picks &amp; Featured Businesses</a>
-    <a href="#data-freshness">10. Understanding Data Freshness</a>
-    <a href="#loyalty-rewards">11. ZaarHub Rewards on Profiles</a>
-    <a href="#url-cleanliness">12. URL Cleanliness</a>
-    <a href="#notifications-ticker">13. Notifications Ticker</a>
+    <div class="section-label">Your account</div>
+    <a href="#account">👤 Your account</a>
+    <div class="section-label">The public directory</div>
+    <a href="#near-me">📍 Finding businesses &amp; Near-Me</a>
+    <a href="#editors-picks">🏆 Editor's Picks</a>
+    <a href="#writing-reviews">⭐ Writing reviews</a>
+    <a href="#claiming-business">🏪 Claiming a business</a>
+    <a href="#data-freshness">🕐 Data freshness</a>
+    <a href="#url-cleanliness">🔗 Clean URLs</a>
+    <a href="#notifications-ticker">📡 Notifications ticker</a>
+    <a href="#loyalty-rewards">💎 Rewards on profiles</a>
+    <div class="section-label">Your Visitor Portal</div>
+    <a href="#visitor-portal">📱 Visitor Portal</a>
+    <a href="#favorites">⭐ Favorites</a>
   </nav>
 </div>
 
-<!-- Main Content -->
 <div class="main">
 
 <nav class="zh-crumbs" aria-label="Breadcrumb"><a href="/">ZaarHub</a><span class="zh-sep">›</span><a href="/guides/index.html">Guides</a><span class="zh-sep">›</span><span aria-current="page">Visitor guide</span></nav>
-<h1>👤 Visitor Back-Office Guide</h1>
-<p style="color:#64748b;margin-bottom:32px;">Everything you need to know about your visitor account on the platform.</p>
+<h1>👤 Visitor Guide</h1>
+<p style="color:#64748b;margin-bottom:32px;">Everything you need to know as a visitor — the public directory, your account, and your Visitor Portal.</p>
 <!-- GUIDES-AUGMENTATION:START -->
 <div class="guide-download" id="download">
   <a class="dl-btn" href="downloads/visitor-guide.pdf" download>⬇️ Download this guide (PDF)</a>
@@ -184,8 +184,8 @@
 
 
 
-<!-- 1. Introduction -->
-<h2 id="introduction">1. Introduction</h2>
+<!-- Introduction -->
+<h2 id="introduction">Introduction</h2>
 <p>As a visitor you can create an account to interact with directory businesses. Your account lets you:</p>
 
 <div class="feature-grid">
@@ -211,8 +211,8 @@
 
 <hr style="border:0;border-top:1px solid #334155;margin:40px 0">
 
-<!-- 2. Creating an Account -->
-<h2 id="creating-account">2. Creating an Account</h2>
+<!-- Creating an Account -->
+<h2 id="account">👤 Your account</h2>
 
 <p>You can create a visitor account from the ZaarHub or any directory page. The login/register modal handles both sign-in and sign-up.</p>
 
@@ -251,34 +251,103 @@
 
 <hr style="border:0;border-top:1px solid #334155;margin:40px 0">
 
-<!-- 3. Saving / Bookmarking Businesses -->
-<h2 id="saving-bookmarking">3. Saving / Bookmarking Businesses</h2>
-
-<p>Save businesses you're interested in to quickly find them later without searching again.</p>
-
-<h3>How to Save a Business</h3>
+<h3>Editing Your Profile</h3>
 <div class="card">
   <ol>
-    <li>Browse or search for a business in any directory.</li>
-    <li>Open the business detail page by clicking on the listing (opens at <code>/biz/:slug/:id</code>).</li>
-    <li>Click the <strong>🔖 Save</strong> or <strong>❤️</strong> button on the business detail page.</li>
-    <li>The button changes to <strong>Saved</strong> to confirm it's bookmarked.</li>
+    <li>From the dashboard, locate the <strong>Profile</strong> card or section.</li>
+    <li>Click the <strong>Edit</strong> button next to your profile info.</li>
+    <li>Update your name or other personal details.</li>
+    <li>Click <strong>Save Changes</strong> to update your profile.</li>
   </ol>
+  <p>Your changes are reflected immediately, including on any reviews you've written.</p>
+</div>
+
+
+<h3>Changing Your Password</h3>
+<div class="card">
+  <ol>
+    <li>Navigate to the <strong>Security</strong> section in the portal.</li>
+    <li>Enter your current password and your new password.</li>
+    <li>Confirm the new password and click <strong>Update Password</strong>.</li>
+  </ol>
+  <div class="warn-box" style="margin-top:12px;">
+    <p><strong>⚠️ Note:</strong> If you change your password, you'll need to log in again on other devices.</p>
+  </div>
+</div>
+
+
+<h3>Logging Out</h3>
+<div class="card">
+  <p>Click the <strong>Logout</strong> button in the portal header to end your session. This logs you out of all pages, not just the portal.</p>
+</div>
+
+
+
+<h2 id="public-directory">🏠 The public directory</h2>
+<!-- Finding businesses & Near-Me -->
+<h2 id="near-me">Finding businesses &amp; Near-Me</h2>
+
+<p>The <strong>Near-Me Geolocation</strong> feature lets you find businesses close to your current location. It's built into the directory search experience on both the ZaarHub frontend and individual directory pages.</p>
+
+<h3>How to Use Near-Me</h3>
+<div class="card">
+  <div class="step-item">
+    <div class="step-num">1</div>
+    <div class="step-text"><p>Look for the <strong>📍 Near Me</strong> button on the directory or ZaarHub search page.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">2</div>
+    <div class="step-text"><p>Click the button. Your browser will ask for permission to access your location. Click <strong>Allow</strong>.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">3</div>
+    <div class="step-text"><p>The directory loads businesses sorted by distance from you — closest first. Each listing shows approximately how far away it is.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">4</div>
+    <div class="step-text"><p>Use the <strong>Map View</strong> toggle to see pins on an interactive map powered by Leaflet.js and OpenStreetMap.</p></div>
+  </div>
+</div>
+
+<h3>Privacy</h3>
+<div class="card">
+  <ul>
+    <li>Your location is only used to sort search results — it is not stored, shared, or tracked.</li>
+    <li>You can deny location access and still use the directory normally. The near-me feature becomes available only when you grant permission.</li>
+    <li>Location permission can be revoked at any time through your browser settings.</li>
+  </ul>
 </div>
 
 <div class="tip-box">
-  <p><strong>💡 Tip:</strong> The business detail page (<code>/biz/:slug/:id</code>) includes a full gallery, hours of operation, a Leaflet map with OSM tiles, all reviews, and a direct message form. You can also toggle between List, Map, and Split views on search results.</p>
-</div>
-
-<h3>How to Remove a Saved Business</h3>
-<div class="card">
-  <p>Click the <strong>Saved</strong> button again on the business detail page to remove it from your bookmarks. You can also remove saved businesses from your <strong>Saved Places</strong> list in the visitor portal.</p>
+  <p><strong>💡 Tip:</strong> Near-Me is especially useful when traveling or exploring a new area. Use it to find the closest restaurants, shops, or services without needing to know the neighborhood.</p>
 </div>
 
 <hr style="border:0;border-top:1px solid #334155;margin:40px 0">
 
-<!-- 4. Writing Reviews -->
-<h2 id="writing-reviews">4. Writing Reviews</h2>
+
+<!-- Editor's Picks -->
+<h2 id="editors-picks">Editor's Picks &amp; featured businesses</h2>
+
+<p>Each directory features an <strong>Editor's Picks</strong> section — hand-selected businesses that the directory admin has chosen to highlight. These are often exceptional local businesses, hidden gems, or community favorites.</p>
+
+<h3>Where to Find Editor's Picks</h3>
+<div class="card">
+  <ul>
+    <li><strong>Directory homepage</strong> — Editor's Picks appear in a dedicated section, often as a carousel or grid near the top of the page.</li>
+    <li><strong>ZaarHub frontend</strong> — Editor's Picks from all participating directories appear in the ZaarHub carousel alongside featured deals and spotlights.</li>
+    <li><strong>Badge on listings</strong> — Editor's Pick businesses display a 🏆 <strong>Editor's Pick</strong> badge on their listing card and detail page, so you can spot curated businesses while browsing search results.</li>
+  </ul>
+</div>
+
+<div class="tip-box">
+  <p><strong>💡 Tip:</strong> Editor's Picks are a great place to discover quality local businesses you might not find through regular search. These businesses have been vetted and recommended by people who know the local community.</p>
+</div>
+
+<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
+
+
+<!-- Writing reviews -->
+<h2 id="writing-reviews">Writing reviews</h2>
 
 <p>Share your experience with other visitors by leaving a review for any business in the directory.</p>
 
@@ -336,40 +405,9 @@
 
 <hr style="border:0;border-top:1px solid #334155;margin:40px 0">
 
-<!-- 5. Viewing Saved Places -->
-<h2 id="saved-places">5. Viewing Saved Places</h2>
 
-<p>All businesses you've bookmarked are accessible from your saved places list — either in the visitor portal or the dedicated dashboard at <code>/user/saved</code>.</p>
-
-<h3>Accessing Saved Places</h3>
-<div class="card">
-  <ol>
-    <li>Go to <strong><code>/user/saved</code></strong> — your personal dashboard with saved spots, reviews, and redeemed perks.</li>
-    <li>Alternatively, go to the <strong>Visitor Portal</strong> at <code>/visitor</code> or click your profile icon in the top navigation.</li>
-    <li>If not logged in, sign in with your email and password.</li>
-    <li>The dashboard loads with a <strong>Saved Places</strong> section showing all bookmarked businesses.</li>
-    <li>Each saved business shows its name, category, city, and a thumbnail image.</li>
-  </ol>
-</div>
-
-<h3>Saved Places Features</h3>
-<div class="card">
-  <ul>
-    <li><strong>View details</strong> — Click on any saved business to jump to its full profile.</li>
-    <li><strong>Remove bookmark</strong> — Click the bookmark icon to remove it from your list.</li>
-    <li><strong>Write a review</strong> — Click the review button to quickly leave a rating.</li>
-    <li><strong>Search</strong> — Filter your saved places by name or category.</li>
-  </ul>
-</div>
-
-<div class="tip-box">
-  <p><strong>💡 Tip:</strong> Saved places sync across your sessions. Bookmark a business on your phone and find it later on your desktop.</p>
-</div>
-
-<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
-
-<!-- 6. Claiming a Business -->
-<h2 id="claiming-business">6. Claiming a Business</h2>
+<!-- Claiming a business -->
+<h2 id="claiming-business">Claiming a business</h2>
 
 <p>If you own a business that's already listed in the directory, you can claim it to become its verified owner. This gives you access to the Business Portal where you can manage your listing, respond to reviews, and subscribe to premium features.</p>
 
@@ -423,141 +461,9 @@
 
 <hr style="border:0;border-top:1px solid #334155;margin:40px 0">
 
-<!-- 7. Visitor Portal -->
-<h2 id="visitor-portal">7. Visitor Portal</h2>
 
-<p>The visitor portal at <code>/visitor</code> is your central dashboard for managing your account, saved places, reviews, and profile settings.</p>
-
-<h3>Portal Sections</h3>
-<div class="feature-grid">
-  <div class="card">
-    <h3>👤 Profile</h3>
-    <p>View and edit your name, email, and avatar. Your profile is shown on reviews you leave.</p>
-  </div>
-  <div class="card">
-    <h3>🔖 Saved Places</h3>
-    <p>See all businesses you've bookmarked. Click to visit their detail pages or remove bookmarks.</p>
-  </div>
-  <div class="card">
-    <h3>⭐ My Reviews</h3>
-    <p>View all reviews you've written. Edit or delete them from one place.</p>
-  </div>
-  <div class="card">
-    <h3>🏪 My Claims</h3>
-    <p>Track your business claim requests. See pending, approved, and rejected claims.</p>
-  </div>
-  <div class="card">
-    <h3>🔐 Security</h3>
-    <p>Change your password and manage active sessions.</p>
-  </div>
-  <div class="card">
-    <h3>📧 Notifications</h3>
-    <p>Configure email notifications for review replies, claim updates, and platform announcements.</p>
-  </div>
-</div>
-
-<h3>Accessing the Portal</h3>
-<div class="card">
-  <ol>
-    <li>Open your browser and navigate to <code>https://your-platform.com/visitor</code>.</li>
-    <li>If not logged in, the login/register screen appears.</li>
-    <li>Enter your email and password and click <strong>Sign In</strong>.</li>
-    <li>Your dashboard loads with your profile card at the top.</li>
-  </ol>
-</div>
-
-<h3>Editing Your Profile</h3>
-<div class="card">
-  <ol>
-    <li>From the dashboard, locate the <strong>Profile</strong> card or section.</li>
-    <li>Click the <strong>Edit</strong> button next to your profile info.</li>
-    <li>Update your name or other personal details.</li>
-    <li>Click <strong>Save Changes</strong> to update your profile.</li>
-  </ol>
-  <p>Your changes are reflected immediately, including on any reviews you've written.</p>
-</div>
-
-<h3>Changing Your Password</h3>
-<div class="card">
-  <ol>
-    <li>Navigate to the <strong>Security</strong> section in the portal.</li>
-    <li>Enter your current password and your new password.</li>
-    <li>Confirm the new password and click <strong>Update Password</strong>.</li>
-  </ol>
-  <div class="warn-box" style="margin-top:12px;">
-    <p><strong>⚠️ Note:</strong> If you change your password, you'll need to log in again on other devices.</p>
-  </div>
-</div>
-
-<h3>Logging Out</h3>
-<div class="card">
-  <p>Click the <strong>Logout</strong> button in the portal header to end your session. This logs you out of all pages, not just the portal.</p>
-</div>
-
-<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
-
-<!-- 8. Near-Me Geolocation -->
-<h2 id="near-me">8. Finding Businesses Near You</h2>
-
-<p>The <strong>Near-Me Geolocation</strong> feature lets you find businesses close to your current location. It's built into the directory search experience on both the ZaarHub frontend and individual directory pages.</p>
-
-<h3>How to Use Near-Me</h3>
-<div class="card">
-  <div class="step-item">
-    <div class="step-num">1</div>
-    <div class="step-text"><p>Look for the <strong>📍 Near Me</strong> button on the directory or ZaarHub search page.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">2</div>
-    <div class="step-text"><p>Click the button. Your browser will ask for permission to access your location. Click <strong>Allow</strong>.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">3</div>
-    <div class="step-text"><p>The directory loads businesses sorted by distance from you — closest first. Each listing shows approximately how far away it is.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">4</div>
-    <div class="step-text"><p>Use the <strong>Map View</strong> toggle to see pins on an interactive map powered by Leaflet.js and OpenStreetMap.</p></div>
-  </div>
-</div>
-
-<h3>Privacy</h3>
-<div class="card">
-  <ul>
-    <li>Your location is only used to sort search results — it is not stored, shared, or tracked.</li>
-    <li>You can deny location access and still use the directory normally. The near-me feature becomes available only when you grant permission.</li>
-    <li>Location permission can be revoked at any time through your browser settings.</li>
-  </ul>
-</div>
-
-<div class="tip-box">
-  <p><strong>💡 Tip:</strong> Near-Me is especially useful when traveling or exploring a new area. Use it to find the closest restaurants, shops, or services without needing to know the neighborhood.</p>
-</div>
-
-<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
-
-<!-- 9. Editor's Picks & Featured Businesses -->
-<h2 id="editors-picks">9. Editor's Picks &amp; Featured Businesses</h2>
-
-<p>Each directory features an <strong>Editor's Picks</strong> section — hand-selected businesses that the directory admin has chosen to highlight. These are often exceptional local businesses, hidden gems, or community favorites.</p>
-
-<h3>Where to Find Editor's Picks</h3>
-<div class="card">
-  <ul>
-    <li><strong>Directory homepage</strong> — Editor's Picks appear in a dedicated section, often as a carousel or grid near the top of the page.</li>
-    <li><strong>ZaarHub frontend</strong> — Editor's Picks from all participating directories appear in the ZaarHub carousel alongside featured deals and spotlights.</li>
-    <li><strong>Badge on listings</strong> — Editor's Pick businesses display a 🏆 <strong>Editor's Pick</strong> badge on their listing card and detail page, so you can spot curated businesses while browsing search results.</li>
-  </ul>
-</div>
-
-<div class="tip-box">
-  <p><strong>💡 Tip:</strong> Editor's Picks are a great place to discover quality local businesses you might not find through regular search. These businesses have been vetted and recommended by people who know the local community.</p>
-</div>
-
-<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
-
-<!-- 10. Data Freshness -->
-<h2 id="data-freshness">10. Understanding Data Freshness</h2>
+<!-- Data freshness -->
+<h2 id="data-freshness">Understanding data freshness</h2>
 
 <p>Business listings show a <strong>Data Freshness Timestamp</strong> that tells you when the information was last verified. This helps you know whether the business details you're viewing are current or may be outdated.</p>
 
@@ -576,8 +482,65 @@
 
 <hr style="border:0;border-top:1px solid #334155;margin:40px 0">
 
-<!-- 11. ZaarHub Rewards on Business Profiles -->
-<h2 id="loyalty-rewards">11. ZaarHub Rewards on Business Profiles</h2>
+
+<!-- Clean URLs -->
+<h2 id="url-cleanliness">Clean, readable website links</h2>
+
+<p>When you click through to a business's website from a listing, you'll see a clean, readable URL — not a mess of tracking codes.</p>
+
+<div class="card">
+  <ul>
+    <li><strong>Clean display:</strong> Business website links show as clean domain names (e.g., "joescoffee.com") on listing pages. This makes it easier to recognize the business and builds trust.</li>
+    <li><strong>Automatic cleaning:</strong> The platform removes over 30 tracking parameters (<code>utm_*</code>, <code>fbclid</code>, <code>ref</code>, <code>gclid</code>, etc.) from business URLs before displaying them.</li>
+    <li><strong>What this means for you:</strong> The URLs you see are the real business websites — without marketing tracking codes or campaign tags that clutter the display. They're cleaner, shorter, and easier to remember.</li>
+    <li><strong>Clicking through:</strong> When you click a business website link, you're taken to the actual business website. The cleaned URL is just for display — the link still works exactly as intended.</li>
+  </ul>
+</div>
+
+<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
+
+
+<!-- Notifications ticker -->
+<h2 id="notifications-ticker">Understanding the notifications ticker</h2>
+
+<p>While browsing a directory or the ZaarHub frontend, you may notice a horizontally scrolling bar at the top of the page showing recent activity. This is the <strong>Notifications Ticker</strong> — an automated feed of what's happening on the platform.</p>
+
+<h3>📡 What the Ticker Shows</h3>
+<div class="feature-grid">
+  <div class="card">
+    <h3>🏪 New Businesses</h3>
+    <p>Just-added or newly verified businesses in the directory.</p>
+  </div>
+  <div class="card">
+    <h3>🏷️ New Deals</h3>
+    <p>Promotions and special offers recently posted by businesses.</p>
+  </div>
+  <div class="card">
+    <h3>⭐ Recent Reviews</h3>
+    <p>High-rated reviews from other visitors and customers.</p>
+  </div>
+  <div class="card">
+    <h3>✅ Verified Claims</h3>
+    <p>Businesses that recently verified their ownership — a trust signal.</p>
+  </div>
+</div>
+
+<h3>🖱️ How to Interact</h3>
+<ul>
+  <li><strong>Click any ticker item</strong> to go directly to the business listing, deal page, or review it references.</li>
+  <li><strong>Hover</strong> over the ticker to pause the scroll animation if you want to read a specific item.</li>
+  <li><strong>Ticker items</strong> are purely informational — they're system-generated from real platform activity, not ads or sponsored content.</li>
+</ul>
+
+<div class="tip-box">
+  <p><strong>💡 Tip:</strong> The ticker is a great way to discover new businesses and time-sensitive deals you might otherwise miss. If you see something interesting, click through — deals often have limited availability.</p>
+</div>
+
+<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
+
+
+<!-- Rewards on business profiles -->
+<h2 id="loyalty-rewards">ZaarHub rewards on business profiles</h2>
 
 <p>When you visit any business detail page on ZaarHub (<code>/biz/:slug/:id</code>), you'll see a <strong>"ZaarHub Rewards"</strong> section that shows the loyalty program for that business.</p>
 
@@ -644,60 +607,108 @@
 
 <hr style="border:0;border-top:1px solid #334155;margin:40px 0">
 
-<!-- 12. URL Cleanliness -->
-<h2 id="url-cleanliness">11. URL Cleanliness</h2>
+<!-- Your Visitor Portal -->
+<h2 id="visitor-portal">📱 Your Visitor Portal</h2>
+<p>The visitor portal at <code>/visitor</code> is your central dashboard. Its sections follow the same order you see on screen:</p>
+<div class="feature-grid">
+  <div class="card">
+    <h3>💳 Loyalty Wallet</h3>
+    <p>Your ZaarCash balance, check-in QR and recent activity across the loyalty programmes you joined. See <strong>ZaarHub rewards on business profiles</strong> above for how you earn.</p>
+  </div>
+  <div class="card">
+    <h3>🎁 My Offer Claims</h3>
+    <p>Every offer you have claimed with your email or phone, with the promo code you were given. Nobody else can see this list.</p>
+  </div>
+  <div class="card">
+    <h3>📣 Network Activity</h3>
+    <p>What is happening across the network right now — fresh reviews, deals and events, newest first.</p>
+  </div>
+  <div class="card">
+    <h3>🗳️ Polls</h3>
+    <p>Quick questions from local businesses — cast a vote and see how the community answered.</p>
+  </div>
+  <div class="card">
+    <h3>🎟️ Saved Deals</h3>
+    <p>Deals you've claimed or favourited.</p>
+  </div>
+  <div class="card">
+    <h3>⭐ Favorites</h3>
+    <p>Businesses you've saved as favourites — see below for the full walkthrough.</p>
+  </div>
+  <div class="card">
+    <h3>📅 My Bookings</h3>
+    <p>Appointment requests you sent to local businesses and where each one stands.</p>
+  </div>
+  <div class="card">
+    <h3>🗣️ Community</h3>
+    <p>Posts published by businesses and neighbours across the network, newest first.</p>
+  </div>
+  <div class="card">
+    <h3>🏆 Badges &amp; Achievements</h3>
+    <p>Earn badges by engaging with the community.</p>
+  </div>
+</div>
+<p>Sign in at <code>/visitor</code> with your email and password; your dashboard loads with your profile at the top.</p>
+<!-- Favorites -->
+<h2 id="favorites">⭐ Favorites</h2>
 
-<p>When you click through to a business's website from a listing, you'll see a clean, readable URL — not a mess of tracking codes.</p>
+<p>Save businesses you're interested in to quickly find them later without searching again.</p>
 
+<h3>How to Save a Business</h3>
+<div class="card">
+  <ol>
+    <li>Browse or search for a business in any directory.</li>
+    <li>Open the business detail page by clicking on the listing (opens at <code>/biz/:slug/:id</code>).</li>
+    <li>Click the <strong>🔖 Save</strong> or <strong>❤️</strong> button on the business detail page.</li>
+    <li>The button changes to <strong>Saved</strong> to confirm it's bookmarked.</li>
+  </ol>
+</div>
+
+<div class="tip-box">
+  <p><strong>💡 Tip:</strong> The business detail page (<code>/biz/:slug/:id</code>) includes a full gallery, hours of operation, a Leaflet map with OSM tiles, all reviews, and a direct message form. You can also toggle between List, Map, and Split views on search results.</p>
+</div>
+
+<h3>How to Remove a Saved Business</h3>
+<div class="card">
+  <p>Click the <strong>Saved</strong> button again on the business detail page to remove it from your bookmarks. You can also remove saved businesses from your <strong>Saved Places</strong> list in the visitor portal.</p>
+</div>
+
+<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
+
+
+<!-- Viewing saved places -->
+<h2 id="saved-places">Viewing your saved places</h2>
+
+<p>All businesses you've bookmarked are accessible from your saved places list — either in the visitor portal or the dedicated dashboard at <code>/user/saved</code>.</p>
+
+<h3>Accessing Saved Places</h3>
+<div class="card">
+  <ol>
+    <li>Go to <strong><code>/user/saved</code></strong> — your personal dashboard with saved spots, reviews, and redeemed perks.</li>
+    <li>Alternatively, go to the <strong>Visitor Portal</strong> at <code>/visitor</code> or click your profile icon in the top navigation.</li>
+    <li>If not logged in, sign in with your email and password.</li>
+    <li>The dashboard loads with a <strong>Saved Places</strong> section showing all bookmarked businesses.</li>
+    <li>Each saved business shows its name, category, city, and a thumbnail image.</li>
+  </ol>
+</div>
+
+<h3>Saved Places Features</h3>
 <div class="card">
   <ul>
-    <li><strong>Clean display:</strong> Business website links show as clean domain names (e.g., "joescoffee.com") on listing pages. This makes it easier to recognize the business and builds trust.</li>
-    <li><strong>Automatic cleaning:</strong> The platform removes over 30 tracking parameters (<code>utm_*</code>, <code>fbclid</code>, <code>ref</code>, <code>gclid</code>, etc.) from business URLs before displaying them.</li>
-    <li><strong>What this means for you:</strong> The URLs you see are the real business websites — without marketing tracking codes or campaign tags that clutter the display. They're cleaner, shorter, and easier to remember.</li>
-    <li><strong>Clicking through:</strong> When you click a business website link, you're taken to the actual business website. The cleaned URL is just for display — the link still works exactly as intended.</li>
+    <li><strong>View details</strong> — Click on any saved business to jump to its full profile.</li>
+    <li><strong>Remove bookmark</strong> — Click the bookmark icon to remove it from your list.</li>
+    <li><strong>Write a review</strong> — Click the review button to quickly leave a rating.</li>
+    <li><strong>Search</strong> — Filter your saved places by name or category.</li>
   </ul>
 </div>
 
-<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
-
-<!-- 12. Notifications Ticker -->
-<h2 id="notifications-ticker">12. Understanding the Notifications Ticker</h2>
-
-<p>While browsing a directory or the ZaarHub frontend, you may notice a horizontally scrolling bar at the top of the page showing recent activity. This is the <strong>Notifications Ticker</strong> — an automated feed of what's happening on the platform.</p>
-
-<h3>📡 What the Ticker Shows</h3>
-<div class="feature-grid">
-  <div class="card">
-    <h3>🏪 New Businesses</h3>
-    <p>Just-added or newly verified businesses in the directory.</p>
-  </div>
-  <div class="card">
-    <h3>🏷️ New Deals</h3>
-    <p>Promotions and special offers recently posted by businesses.</p>
-  </div>
-  <div class="card">
-    <h3>⭐ Recent Reviews</h3>
-    <p>High-rated reviews from other visitors and customers.</p>
-  </div>
-  <div class="card">
-    <h3>✅ Verified Claims</h3>
-    <p>Businesses that recently verified their ownership — a trust signal.</p>
-  </div>
-</div>
-
-<h3>🖱️ How to Interact</h3>
-<ul>
-  <li><strong>Click any ticker item</strong> to go directly to the business listing, deal page, or review it references.</li>
-  <li><strong>Hover</strong> over the ticker to pause the scroll animation if you want to read a specific item.</li>
-  <li><strong>Ticker items</strong> are purely informational — they're system-generated from real platform activity, not ads or sponsored content.</li>
-</ul>
-
 <div class="tip-box">
-  <p><strong>💡 Tip:</strong> The ticker is a great way to discover new businesses and time-sensitive deals you might otherwise miss. If you see something interesting, click through — deals often have limited availability.</p>
+  <p><strong>💡 Tip:</strong> Saved places sync across your sessions. Bookmark a business on your phone and find it later on your desktop.</p>
 </div>
 
 <hr style="border:0;border-top:1px solid #334155;margin:40px 0">
 
+<hr style="border:0;border-top:1px solid #334155;margin:40px 0">
 <div style="text-align:center;">
   <a href="index.html" class="back-link">📚 Back to Guides Hub</a>
   <a href="../guide.html" class="back-link" style="margin-left:8px;">📖 Back to Admin Guide</a>

@@ -103,6 +103,13 @@ a:hover{text-decoration:underline}
 .zh-onward a{display:inline-block;padding:6px 12px;border-radius:999px;background:#fff;border:1px solid #cbd5e1;color:#0f172a;text-decoration:none;font-size:14px}
 .zh-onward a:hover{border-color:#f27f2f;color:#f27f2f}
 </style>
+
+<style>
+.menu-section{font-size:1.5rem;font-weight:800;color:#0f172a;margin:42px 0 6px;padding-bottom:8px;border-bottom:3px solid #2563eb}
+.sub-item{font-size:1.08rem;font-weight:700;color:#2563eb;margin:26px 0 10px}
+.brief{color:#64748b;margin:0 0 10px;line-height:1.6}
+</style>
+
 </head>
 <body>
 <div class="print-header" aria-hidden="true">ZaarHub — Admin Guide — zaarhub.com/guides/admin-guide.html</div>
@@ -119,8 +126,8 @@ a:hover{text-decoration:underline}
   ⚠️ <strong>Loyalty Program</strong> — ZaarCash 💎, native to the platform (no separate incentive engine). Every rate is admin-configurable.
 </div>
 <div class="hero">
-  <h2>🛡️ Admin Guide — Managing the Loyalty Platform</h2>
-  <p>For SwiftSoftware and ZaarHub administrators managing the Program backend.</p>
+  <h2>🛡️ Admin Guide — the Multi-Directory Console</h2>
+  <p>For SwiftSoftware and ZaarHub administrators managing the multi-directory platform and its console.</p>
 </div>
 
 <div class="container">
@@ -135,7 +142,7 @@ a:hover{text-decoration:underline}
 <div class="card" id="walkthrough">
   <h3><span class="emoji">⚡</span> Walkthrough — do this, in this order</h3>
   <p>From sign-in to a claim approved and the public pages matching your settings.</p>
-  <div class="step-item"><div class="step-num">1</div><div class="step-text"><p><strong>Sign in.</strong> Open <code>https://zaarhub.com/admin-panel.html</code> and sign in with your administrator credentials. This is the <strong>only</strong> admin console — older links such as <code>/admin-dashboard.html</code> or <code>/admin-login.html</code> now redirect straight back here.</p></div></div>
+  <div class="step-item"><div class="step-num">1</div><div class="step-text"><p><strong>Sign in.</strong> Open <code>https://zaarhub.com/admin-panel</code> and sign in with your administrator credentials. This is the <strong>only</strong> admin console — older links such as <code>/admin-dashboard.html</code> or <code>/admin-login.html</code> now redirect straight back here.</p></div></div>
   <div class="step-item"><div class="step-num">2</div><div class="step-text"><p><strong>Read the numbers first.</strong> Open the <strong>Admin Dashboard</strong> and look at the platform totals before touching anything — it tells you whether today is normal.</p></div></div>
   <div class="step-item"><div class="step-num">3</div><div class="step-text"><p><strong>Clear the claim queue.</strong> Open the <strong>Business Claim &amp; Verification Flow</strong>, check the claimant's evidence, then approve or reject. Approval is what gives a business its portal.</p></div></div>
   <div class="step-item"><div class="step-num">4</div><div class="step-text"><p><strong>Manage a tenant.</strong> Use <strong>Tenant Management</strong> to inspect or adjust a directory/tenant.</p></div></div>
@@ -147,9 +154,784 @@ a:hover{text-decoration:underline}
 </div>
 <!-- GUIDES-AUGMENTATION:END -->
 
-<!-- 1. Business Claim & Verification -->
+
+<div class="card" id="console-organisation">
+<h3><span class="emoji">🧭</span> How the console is organised</h3>
+
+<h3 id="mod-navigation">Console navigation — Network / Directory levels (2026-12-15)</h3>
+  <p>The sidebar is organised around <b>directories</b>, not one long list. At the top is the
+  <b>directory gallery</b> — a grid of every directory you have created, standalone or a member of a
+  network, each tagged with its city, business count and network. Click one to open it.</p>
+  <p>A segmented toggle — <b>[ Network | Directory ]</b> — swaps between the two levels.
+  <b>Platform operators</b> (the <code>super_admin</code> account) see both levels; a
+  <b>directory admin</b> signs in to the <b>Directory</b> level only and never sees the toggle, and
+  every Network-level screen stays refused (403) server-side for that account regardless of what the
+  menu shows.</p>
+  <p><b>Network</b> is the whole network plus platform-wide controls, in accordion groups collapsed
+  by default with the group you are in open: <b>Directory Gallery</b>, <b>Networks</b>,
+  <b>Billing &amp; Plans</b>, <b>Brand, Domains &amp; Legal</b>, <b>Connections &amp; Developers</b>,
+  <b>Email &amp; Audience</b> and <b>Platform Operations</b>.</p>
+  <p><b>Directory</b> is one directory at a time, in the same accordion groups: <b>Directory</b>,
+  <b>Listings &amp; Suppliers</b>, <b>Content &amp; SEO</b>, <b>Ads &amp; Campaigns</b>,
+  <b>Loyalty &amp; Rewards</b> and <b>Insights &amp; Moderation</b>. Your profile and sign-out stay
+  in the header (avatar menu), never in the nav, and clicking any tab scrolls the page to the top.</p>
+  <p><b>Day / night mode</b> lives on <b>public pages only</b> (☀️/🌙), follows your operating-system
+  colour scheme by default, remembers your choice, and never appears in the console sidebar.</p>
+  <p><b>Integration Center</b> is a data-backed catalogue grid — header, subtitle, a live
+  <b>N connected</b> count, a category filter and one card per provider the platform actually uses
+  (name, category, description, a “Sign up at …” link where known). <b>Connect</b> opens the key
+  form in place: name the key, paste it, choose its scope (platform-wide, a network, or one
+  directory), then Save — with <b>Test</b> once a key is saved. Providers the app does not use are
+  simply not listed — no provider wall, no coming-soon cards, no dead buttons.</p>
+  
+</div>
+
+<div class="card" id="night-day">
+  <h3><span class="emoji">🌓</span> Night and day mode</h3>
+  <p>Every console has a <strong>Night mode / Day mode</strong> switch so it is not stuck in one look. It lives in the
+     header of the admin panel and each portal: <code>/admin-panel</code>, <code>/portal</code>, <code>/visitor</code>,
+     <code>/supplier</code>.</p>
+  <ul>
+    <li>Click <strong>☀️ Day mode</strong> or <strong>🌙 Night mode</strong> to flip it.</li>
+    <li>The choice is remembered between visits and survives signing out.</li>
+    <li>Until a person chooses, the console follows the device's own light/dark setting — no one is handed the wrong theme.</li>
+    <li>There is no flash on load: the theme is applied before the page paints.</li>
+  </ul>
+</div>
+
+
+<h2 class="menu-section" id="library">📚 Library</h2>
+
+<h3 class="sub-item">⚖️ Legal</h3>
+
+<h3 id="mod-library">Library — Legal</h3><p>The <b>Library</b> section (top of the sidebar, reachable from both Network and Directory levels) holds one tab, <b>Legal</b>: each directory's privacy policy, terms of service and listing rules, stored once. A listing or deal inherits the directory default; editing the default updates every item still pointing at it, with no redeploy. A blank body falls back to the network default.</p><p><b>How to edit (2026-12-15).</b> Pick the directory from the drop-down, press <b>✏️ Edit</b> on a document, set the title, body and optional acknowledgement line, then <b>Save</b>. The version increments and every surface that resolves that document — the shared <code>/legal/:slug</code> page and the point-of-use pop-up — shows the new text at once. See the <a href="legal-library-admin-guide.html">Legal Library Admin Guide</a> for the full walkthrough.</p>
+
+<h2 class="menu-section" id="directory-gallery">Directory Gallery</h2>
+
+<h3 class="sub-item">📁 Directories</h3>
+
+<h3 id="mod-directories">Directories</h3><p>Create city or standalone directories; platform stats.</p>
+
 <div class="card">
-  <h3><span class="emoji">🏪</span> 1. Business Claim &amp; Verification Flow</h3>
+  <h3><span class="emoji">🏗️</span> City Requests</h3>
+  <p>Visitors can request cities that aren't listed yet:</p>
+  <ul>
+    <li><strong>City Requests tab</strong> in sidebar shows all requests ranked by vote count</li>
+    <li><strong>Pending</strong> — gray badge, has "Mark Added" button when you launch that city</li>
+    <li><strong>Added</strong> — green badge, shows processed date</li>
+    <li>Useful for prioritizing which new markets to open next</li>
+  </ul>
+</div>
+
+
+
+<h2 class="menu-section" id="networks">Networks</h2>
+
+<h3 class="sub-item">🌐 Networks (create &amp; brand)</h3>
+
+<p class="brief">Create a network and set its brand; each directory joins a network and inherits its provider keys and loyalty programme — set once, every city gets them.</p>
+
+<h3 class="sub-item">🗂 Network Management</h3>
+
+<div class="card">
+  <h3><span class="emoji">👥</span> Tenant Management</h3>
+  <p>As an admin, you have oversight of all tenant accounts. Your responsibilities include:</p>
+  <ul>
+    <li><strong>View accounts</strong> — Access merchant, supplier, and participant profiles when needed for support</li>
+    <li><strong>Manage configurations</strong> — Adjust tenant settings when authorized (offer limits, account status)</li>
+    <li><strong>Account recovery</strong> — Help merchants and participants regain access to locked accounts</li>
+    <li><strong>Account lifecycle</strong> — Activate, suspend, or deactivate accounts according to Program rules</li>
+  </ul>
+  <div class="warn-box">
+    <strong>⚠️ Important:</strong> Never make configuration changes without documented authorization. All changes should be logged with the requesting party, reason, and approval.
+  </div>
+</div>
+
+
+
+<p class="brief">Every per-city dataset in one filtered list; account lifecycle for merchants, suppliers and participants lives here.</p>
+
+<h3 class="sub-item">🏭 Industries</h3>
+
+<h3 id="mod-categories">Industries / categories</h3><p>The template_categories taxonomy behind listings and onboarding.</p>
+
+<h2 class="menu-section" id="billing-plans">Billing &amp; Plans</h2>
+
+<h3 class="sub-item">💳 Payment Gateways</h3>
+
+<p class="brief">Connect Stripe and/or PayPal with their webhook verification value — a gateway cannot be enabled without it, and the receiver refuses any event it cannot verify.</p>
+
+<h3 class="sub-item">💠 Plan Tiers</h3>
+
+<h3 id="mod-plans">Plans, subscriptions & payment gateways</h3><p>Tiers, subscriptions, Stripe/PayPal credentials, clearinghouse and pricing.</p><p><b>Plan subscriptions.</b> Each row in Plan Subscriptions has <b>Save</b> and <b>Remove</b>.</p>
+
+<div class="card">
+  <h3><span class="emoji">💠</span> Plans, subscriptions and featured deals <span class="badge">Optional</span></h3>
+  <p>If you charge businesses for a paid plan, or sell a spotlight position to a deal, these are the three
+     cards that do it. A directory that never charges anyone works perfectly with all three left alone —
+     which is why this section is marked optional.</p>
+
+  <h4>💠 Plan Tiers — the plans you offer</h4>
+  <ul>
+    <li><strong>Where:</strong> <strong>Admin Panel → 💠 Plan Tiers</strong>.</li>
+    <li><strong>What you edit:</strong> each tier's <strong>price</strong>, its <strong>limits</strong> and its
+      <strong>feature gates</strong> (which parts of the product that tier unlocks), then press <strong>Save</strong>.
+      Changes apply immediately to every directory that uses the tier — there is no rebuild and no waiting.</li>
+    <li><strong>Monthly point allowance</strong> — the loyalty credit a subscription prepays each month. Size it
+      against what a point actually costs you to pay out, not against its face value, or a generous plan costs
+      you money on every active member.</li>
+    <li><strong>Checkout embeds (Monthly + Yearly)</strong> — paste an <strong>iframe URL or embed code</strong> for
+      EACH billing cycle. ScalePay's <code>priceConfig</code> holds one price object, so monthly and yearly are two
+      separate checkouts — a business buying monthly gets the monthly embed, yearly gets the yearly one.
+      <strong>Payment page link</strong> is the fallback: a hosted page that opens in a new tab (Stripe/PayPal
+      checkout pages can't be iframed, so keep that link separate).</li>
+  </ul>
+
+  <h4>🧾 Plan Subscriptions — who is on a paid plan</h4>
+  <ul>
+    <li><strong>Where:</strong> <strong>Admin Panel → 🧾 Plan Subscriptions</strong>.</li>
+    <li><strong>Adding one:</strong> press <strong>Add a subscription</strong>, then type at least two letters in
+      <strong>Business</strong> to search for the business, pick its <strong>Plan</strong>, and record the
+      <strong>amount</strong>, the <strong>billing cycle</strong> and the <strong>dates</strong>.</li>
+    <li><strong>Paid somewhere else?</strong> If the customer pays through another checkout, paste that
+      subscription or order reference in the reference box — the record then says who is paying, how much and
+      through what, instead of guessing.</li>
+    <li><strong>Changing or ending one:</strong> open the row and edit or remove it. Nothing here takes money by
+      itself; it is the record of what a business owes and what it is entitled to.</li>
+  </ul>
+
+  <h4>🎁 Deals — putting a deal in the spotlight</h4>
+  <ul>
+    <li><strong>Where:</strong> <strong>Admin Panel → 🎁 Deals</strong>. Every deal across every directory is listed
+      here; <strong>Filter → only spotlighted</strong> narrows it, <strong>↻ Refresh</strong> reloads the list.</li>
+    <li><strong>The two flags:</strong> <strong>Featured</strong> puts the deal in its own directory's featured feed
+      (the address is <code>/deals/featured</code>); <strong>ZaarHub</strong> lifts it into the network-wide
+      spotlight on the home page. A business can set these from its own portal; this card is how the operator does
+      the same on their behalf.</li>
+    <li><strong>Dates come first:</strong> a deal only reaches a shopper while its own <strong>Runs</strong> dates
+      cover today. An expired deal shows to nobody, no matter which flag is on — press <strong>Renew 30 days</strong>
+      first, then flag it.</li>
+  </ul>
+  <div class="tip-box">
+    <strong>💡 Nothing here is required to launch.</strong> Set the plans before you sell a plan, and flag a deal only
+    when the business has paid for the position.
+  </div>
+</div>
+
+
+
+<h3 class="sub-item">🧾 Plan Subscriptions</h3>
+
+<p class="brief">Who is on a paid plan: add a subscription, record the amount, billing cycle and dates, and note a reference when the customer paid through another checkout (see Plan Tiers above for the full walkthrough).</p>
+
+<h3 class="sub-item">🏦 Clearinghouse</h3>
+
+<p class="brief">Settlement settings: enable, cycle day (1–28), issue/redeem rates, minimum payout and ZaarCash expiry (days). With no payment provider configured a settlement run stays pending by design.</p>
+
+<h3 class="sub-item">🔄 Transfers</h3>
+
+<h3 id="mod-transfers">Ownership transfers</h3><p>Move a listing or directory to another owner, with fee and audit trail.</p>
+
+<h2 class="menu-section" id="brand-domains-legal">Brand, Domains &amp; Legal</h2>
+
+<h3 class="sub-item">🌐 Domains &amp; Subdomains</h3>
+
+<p class="brief">Map a directory to a network subdomain, its own custom domain, or a subfolder of a host. A mapping is only live once DNS resolves — press <strong>Check live</strong> to confirm.</p>
+
+<h3 class="sub-item">📄 Legal Pages</h3>
+
+<p class="brief">Each directory's terms, privacy policy and listing rules; a listing or deal inherits the directory default, and a blank body falls back to the network default.</p>
+
+<h3 class="sub-item">🎨 Branding · Company · Populate</h3>
+
+<h3 id="mod-branding">Homepage & branding</h3><p>Homepage sections, featured listings, legal pages, branding and company populate.</p>
+
+<h3 class="sub-item">⚙️ Site Config</h3>
+
+<div class="card">
+  <h3><span class="emoji">📡</span> Notifications Ticker</h3>
+  <p>The <strong>Notifications Ticker</strong> is a scrolling bar that automatically displays recent platform activity on the directory frontend. Unlike admin-created announcements, this ticker populates automatically from real platform events — new businesses added, deals posted, reviews written, and claims verified.</p>
+  <ul>
+    <li><strong>Enable / Disable</strong> — Go to <strong>Settings → Notifications Ticker</strong> and toggle the ticker on or off. When disabled, the ticker bar is completely hidden from all frontend pages.</li>
+    <li><strong>Position</strong> — Choose <strong>top</strong> (below the header navigation bar) or <strong>bottom</strong> (above the site footer). Default is top.</li>
+    <li><strong>Scroll speed</strong> — Set to Slow (60s cycle), Normal (30s), or Fast (15s). Slower speeds are more readable; faster speeds show more items.</li>
+    <li><strong>Max items</strong> — Limit how many entries appear in the ticker queue. Default is 5, maximum is 20. Older items rotate out as new events occur.</li>
+    <li><strong>Event filters</strong> — Toggle which event types appear: new businesses, new deals, new reviews, and verified claims. Turn off types you don't want displayed.</li>
+    <li><strong>Customization</strong> — Ticker colors, font size, and animation speed can be overridden via the <strong>Theme → CSS Variables</strong> panel. Variables: <code>--ticker-bg</code>, <code>--ticker-text</code>, <code>--ticker-accent</code>, <code>--ticker-font-size</code>, <code>--ticker-speed</code>.</li>
+  </ul>
+  <div class="tip-box">
+    <strong>💡 Tip:</strong> The Notifications Ticker and the Announcement Ticker (Section 30 of the main guide) serve different purposes. The Notifications Ticker is fully automatic — it shows system events with no admin input. Use the Announcement Ticker when you want to publish custom messages like holiday hours or event promotions.
+  </div>
+</div>
+
+
+
+<p class="brief">Site-level configuration for the directory's public pages.</p>
+
+<h2 class="menu-section" id="connections-developers">Connections &amp; Developers</h2>
+
+<h3 class="sub-item">🔌 Integration Center</h3>
+
+<div class="card" id="google-api-keys">
+  <h3><span class="emoji">🔑</span> Google API keys — two different keys, two different jobs</h3>
+  <p>Google does not give you one key. It gives you a key <strong>per API</strong>, and the mistake we see most often is using the wrong one — which is what breaks business discovery. There are two, and they are <strong>not</strong> interchangeable.</p>
+
+  <div class="warn-box">
+    <strong>🔒 Places API (New) — the SERVER key.</strong> This is the key that powers <strong>business search, discovery and the data-enrichment cycle</strong> inside the app. Those calls are made by the <strong>server</strong>, so in the Google Cloud console this key must be restricted by <strong>server IP address</strong> — <strong>never</strong> by website referrer. Google's console may list the API as <strong>Places API</strong> or <strong>Places API (New)</strong>: enable the Places API, and if both names appear, both.
+  </div>
+
+  <div class="tip-box">
+    <strong>🗺️ Maps JavaScript API — the BROWSER key.</strong> Only needed if a <strong>map is actually drawn on a page in the visitor's browser</strong>. Because that key travels to the browser and is visible in the page source, it <strong>must</strong> be restricted by <strong>website / HTTP referrer</strong> to your own domains (<code>*.zaarhub.com</code> plus any custom domains). It <strong>cannot</strong> do the server-side search job — a Maps JavaScript key sitting in the Places field is the single most common cause of "The provided API key is invalid".
+  </div>
+
+  <div class="danger-box">
+    <strong>🚫 Do not use one "master" key with both APIs enabled.</strong> It is convenient and it is the <strong>least safe</strong> option. A key that has to work from both a browser and a server cannot be tightened to either, so one leak exposes everything — and the browser copy is public by nature. Create <strong>two</strong> keys, each properly restricted, and never a combined one. (David deleted his combined key for exactly this reason — don't add one back.)
+  </div>
+
+  <h4>Where each key goes — exact screens and fields</h4>
+  <ul>
+    <li><strong>Places API (New) — server key:</strong> <strong>Admin Panel → 🔑 Provider API Keys → the "Google Places" row → "Paste API key" → ＋ Add key</strong>. The same key can also be saved from <strong>ZaarHub Admin → Populate tab → "Google Places API Key" → Save Key</strong>. Both write the same stored key.</li>
+    <li><strong>Maps JavaScript API — browser key:</strong> the directory's <strong>SEO settings → "Google Maps API Key"</strong> field (it feeds map embeds). ZaarHub's public maps are drawn with Leaflet/OpenStreetMap and need <em>no</em> Google key at all — set this one only if a page actually renders a Google map, and keep it on referrer restriction when you do.</li>
+  </ul>
+
+  <h4>Set it once — not once per city</h4>
+  <p>A key is <strong>scoped</strong>: platform-wide, to one <strong>network</strong>, or to one <strong>directory</strong>. A key saved at <strong>network level is inherited by every city in that network</strong>, so the ZaarHub Google Places key is pasted <strong>once</strong> and all cities use it — do not paste the same key into every city. A standalone directory that is not inside a network keeps its own key. Pick the scope in the <strong>Scope</strong> dropdown in the row (platform-wide / a network / one directory) before pressing <strong>＋ Add key</strong>; the <strong>🔎 Which key is in force for a directory</strong> panel below it then shows, per provider, whether the winning key is the directory's <strong>own</strong>, <strong>inherited from its network</strong>, or the <strong>platform</strong> key — always masked.</p>
+
+  <h4>Changing a key — you do not need the old value</h4>
+  <ul>
+    <li><strong>Just paste the new one</strong> into the same field and save. There is no "confirm the old key first" step.</li>
+    <li>Keys are <strong>stored encrypted</strong> on the server, and the panel only ever shows a <strong>masked preview — the first 4 and last 4 characters</strong>. The full value is never sent back to the browser.</li>
+    <li>An <strong>empty field never means "no key"</strong>. The row itself states whether a key is stored and <strong>when it was last changed</strong> — read that, not the blank input.</li>
+  </ul>
+
+  <h4>Never paste a key into a chat, a ticket, a document or a code file</h4>
+  <p>Keys are entered <strong>in the panel</strong>, full stop. If a key has ever been shared anywhere — a chat, an email, a doc, a screenshot, in source code — treat it as leaked and <strong>rotate it</strong>: create a new key in Google Cloud, save it in the panel, then delete the old one in Google Cloud.</p>
+
+  <h4>Wrong key type, or restricted wrong — the symptom and the fix</h4>
+  <ul>
+    <li><strong>"The provided API key is invalid"</strong> on a search or an enrichment run → the wrong <em>type</em> of key, most often a <strong>Maps JavaScript</strong> key pasted into the <strong>Google Places</strong> field, or a key that was deleted/regenerated in Google Cloud. Create a <strong>Places API (New)</strong> key and paste that instead.</li>
+    <li><strong>"… is not authorized to use this service"</strong> / <strong>"API not enabled"</strong> → the Places API is not enabled on that Google Cloud project, or the key's <em>API restrictions</em> exclude it. Enable the Places API and add it to the key's allowed APIs.</li>
+    <li><strong>"Requests from referrer … are blocked"</strong> on a server-side search → the key is restricted by <strong>website referrer</strong> instead of the server's IP. Switch the restriction to <strong>IP addresses</strong> and enter the server's IP.</li>
+    <li><strong>"This IP, site or mobile application is not authorized…"</strong> when a map loads in the browser → the browser key is IP-restricted, or your domain is missing from it. Switch it to <strong>HTTP referrers</strong> and add <code>*.zaarhub.com</code> plus each custom domain.</li>
+    <li><strong>Search works but the map is blank</strong> → the server key is fine and the <strong>browser</strong> key is missing or wrong. Set the directory's <strong>Google Maps API Key</strong> in SEO settings.</li>
+  </ul>
+
+  <div class="tip-box">
+    <strong>📘 Full detail:</strong> <a href="api-keys-setup.html#google-two-keys">the API Keys Setup Guide — "Which Google key for which job"</a>, and the click-by-click Cloud-console steps under <a href="api-keys-setup.html#provider-google_places">Google Places</a>.
+  </div>
+</div>
+
+
+
+<div class="card">
+  <h3><span class="emoji">🔌</span> Integration CTA Buttons</h3>
+  <p>Business owners configure CTA buttons on their listing from the <strong>Integrations tab</strong>:</p>
+  <ul>
+    <li><strong>Booking CTA</strong> — toggles CoreSwift booking widget, selects CTA from pre-approved list</li>
+    <li><strong>Campaign CTA</strong> — toggles the MultiDirectory loyalty engine campaign widget, selects CTA</li>
+    <li><strong>SMS CTA</strong> — toggles FunnelSwift SMS funnel, selects CTA</li>
+    <li>All CTAs use controlled dropdowns — no free text, keeps directory branding consistent</li>
+    <li>Buttons only render on the business detail page when toggled on</li>
+  </ul>
+</div>
+
+
+
+<h3 id="mod-api-keys">Integration Center / API keys</h3><p>Provider keys and per-directory API keys for the MCP door.</p>
+
+<h3 class="sub-item">🤖 MCP / Bot Access</h3>
+
+<div class="card" id="mcp-bot">
+  <h3><span class="emoji">🤖</span> MCP / Bot Access</h3>
+  <p>Multi-Directory is administered by bots over two doors. The admin panel's <strong>🤖 MCP / Bot Access</strong> tab
+     shows both addresses, and <strong>🧩 API Access &amp; Webhooks</strong> is where a directory key is issued and replaced.</p>
+  <p>The <strong>MCP / Bot Access</strong> tab shows a <strong>key card at the top</strong>: pick a directory and its key is
+     listed by prefix only, with <strong>View</strong> (shows the full key — one click, and every view is recorded) and
+     <strong>Copy</strong> (puts it on your clipboard without showing it on screen). That card never rotates a key. To
+     replace one, go to <strong>🧩 API Access &amp; Webhooks → Directory keys (MCP door)</strong>, which keeps
+     <strong>View, Copy, Rotate and Revoke</strong>.</p>
+  <p>Give a bot both addresses plus a directory's API key. The key is what keeps directories separate: a directory
+     owner's key reaches only their own directory; the operator's key reaches every directory. A bot for one directory
+     can never control another.</p>
+  <p>MCP here is for the platform operator or a directory's own key, not for a company account. An account-level key
+     (one with no directory) is refused at the MCP door by design.</p>
+</div>
+
+
+
+<h3 class="sub-item">🧩 API Access &amp; Webhooks</h3>
+
+<h3 id="mod-webhooks">API access, webhooks & CoreSwift</h3><p>Operator API keys, webhooks, the CoreSwift connection and entity sync.</p>
+
+<div class="card" id="api-access">
+  <h3><span class="emoji">🧩</span> Connecting other software — API keys and webhooks <span class="badge">Optional</span></h3>
+  <p>Two optional ways to let something outside the panel work with your directory. Neither is needed to run a
+     directory — they exist so a buyer can plug the platform into their own website, CRM or reporting tool
+     <strong>without asking a developer</strong>.</p>
+
+  <h4>API keys — letting another app act as you</h4>
+  <div class="step-item">
+    <div class="step-num">1</div>
+    <div class="step-text"><p>Open <code>/admin-panel.html</code> and click <strong>🧩 API Access &amp; Webhooks</strong> in
+      the left menu.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">2</div>
+    <div class="step-text"><p>Under <strong>API keys</strong> type a <strong>Name</strong> you will recognise later
+      ("Website integration"), optionally type <strong>Scopes</strong> (comma-separated, e.g. <code>read, write</code>),
+      then press <strong>+ Create key</strong>. The key appears in the list with the date it was created.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">3</div>
+    <div class="step-text"><p><strong>View</strong> shows the key — you are asked for your password again, because this is
+      the one screen that reveals a secret. <strong>Regenerate</strong> replaces the key (the old one stops working
+      immediately — that is how you revoke a leaked key). <strong>Delete</strong> removes it for good.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">4</div>
+    <div class="step-text"><p>Give the key to the outside app <strong>once</strong>. It carries your own permissions, so
+      treat it exactly like your password: never put it in a chat, a document or a public page. A customer account sees
+      only its own key — it can never list or touch anyone else's.</p></div>
+  </div>
+
+  <h4>Webhooks — telling another system when something happens</h4>
+  <div class="step-item">
+    <div class="step-num">1</div>
+    <div class="step-text"><p>Same screen, lower half. Paste the <strong>Endpoint URL</strong> of the system that should
+      be told about changes (for example <code>https://example.com/hooks/zaarhub</code>). Optionally add a
+      <strong>Signing secret</strong>, which lets that system verify the message really came from your directory.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">2</div>
+    <div class="step-text"><p>Tick the <strong>Events</strong> you care about (business created / updated / deleted,
+      reviews created / approved / rejected, directories, and so on) — or tick <code>*</code> for all of them — then
+      press <strong>+ Add webhook</strong>. A webhook with no event ticked is refused.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">3</div>
+    <div class="step-text"><p>Deliveries arrive a few seconds after the change. <strong>↻ Refresh</strong> reloads the
+      list, the <strong>Events</strong> column shows what that webhook is subscribed to, and under it you can see recent
+      deliveries with their result and the other system's response code — so you can prove it is receiving, without
+      reading any log file. <strong>Pause</strong> stops deliveries without deleting the webhook.</p></div>
+  </div>
+
+  <div class="tip-box">
+    <strong>⚠️ If the other end is wrong, nothing is lost.</strong> A failed delivery is recorded against the webhook
+    with its error, and your data is unaffected. Fix the address and the next change goes through. The platform-wide list
+    of every key and every delivery belongs to the platform operator, not to an individual directory owner.
+  </div>
+</div>
+
+
+
+<h3 class="sub-item">🔌 CoreSwift Connection</h3>
+
+<p class="brief">Link a CoreSwift account per network or directory; the link is probed before it saves, so “connected” is never faked. This is the only external integration this app connects to.</p>
+
+<h3 class="sub-item">🔗 CoreSwift Sync</h3>
+
+<p class="brief">Entity sync: leads, onboarding answers and qualifying surveys are pushed to CoreSwift over the server-side connection.</p>
+
+<h3 class="sub-item">🔗 Tracked Links</h3>
+
+<p class="brief">Short, trackable links with UTM tags and click analytics — create a link, share its <code>/l/…</code> short URL on any directory's public domain, then read back clicks.</p>
+
+<h3 class="sub-item">📘 API Keys Guide</h3>
+
+<p class="brief">Where every provider key goes and how to get it — email/SMTP, payments, maps &amp; search, AI, SMS and scraping. <a href="api-keys-setup.html">Open the API Keys Setup Guide →</a></p>
+
+<h2 class="menu-section" id="email-audience">Email &amp; Audience</h2>
+
+<h3 class="sub-item">✉️ Email / SMTP</h3>
+
+<h3 id="mod-email">Email, templates & audience</h3><p>Sending identity, templates, campaigns, subscribers and audience lists.</p>
+
+<p class="brief">Sending identity, templates and campaigns. Choose the directory, fill From name, From email, Reply-to and transport credentials, then press <strong>Send test email</strong>.</p>
+
+<h3 class="sub-item">📧 Subscribers</h3>
+
+<p class="brief">The subscriber list per directory.</p>
+
+<h3 class="sub-item">👥 Audience Lists</h3>
+
+<p class="brief">Audience lists and email campaigns/templates.</p>
+
+<h2 class="menu-section" id="platform-operations">Platform Operations</h2>
+
+<h3 class="sub-item">🔑 Support Sessions</h3>
+
+<h3 id="mod-operator">Operator tools</h3><p>Support sessions, legal pages and site configuration. Also the raw endpoint console.</p>
+
+<div class="card" id="your-companies-vs-customers">
+  <h3><span class="emoji">🏢</span> Your companies vs Customers — and giving a company its own account</h3>
+  <p>The <strong>🔑 Support Sessions</strong> tab has two lists, and the difference decides what you see where:</p>
+  <ul>
+    <li><strong>Your companies</strong> — the directories <em>you</em> own. These are your own businesses, not
+        customers, so they never appear in the customer list.</li>
+    <li><strong>Customers</strong> — the accounts that belong to paying customers. Only these are customers.</li>
+  </ul>
+  <p>Each company row shows what is actually behind it. A company that exists only as a directory says
+     <strong>“No account”</strong> and offers <strong>“Give it an account”</strong>: pressing it creates a real,
+     separate login for that company (its own name, address and password). The account is marked as
+     <strong>yours</strong> the moment it is created, so it <strong>stays out of the Customers list</strong> — a
+     second press tells you the account already exists and creates nothing.</p>
+  <p><strong>Sign in as</strong> opens the account the row actually points at — the company's own account. It never
+     drops you into your own admin account, and a company with no account of its own offers no button at all.</p>
+  <h4>Seeing your companies inside the customer list</h4>
+  <p>Tick <strong>“Include your own companies' accounts (badged)”</strong> above the Customers table. Your companies'
+     accounts then appear there wearing a <strong>YOUR COMPANY</strong> badge, and the count line separates them:
+     <em>“1 customer · 1 of your own (badged)”</em>. With the box unticked they are gone again. The badge is the
+     signal that the row is yours, not a customer — the count of customers never includes them.</p>
+  <p><strong>Why it works like this:</strong> a company is a directory you own; its account is a separate login.
+     Those are two different things, and the panel keeps them apart so a company of yours can never be mistaken
+     for — or counted as — a customer of your own platform.</p>
+</div>
+
+
+
+<div class="card">
+  <h3><span class="emoji">🎧</span> Support & Escalation</h3>
+  <p>Admins handle a variety of support requests from tenants. Common scenarios:</p>
+  <ul>
+    <li><strong>Account recovery</strong> — Verify identity using email, phone, or security questions, then reset access</li>
+    <li><strong>PIN resets</strong> — Generate a new Purchase PIN for merchants who've lost access or suspect compromise</li>
+    <li><strong>ZaarCash corrections</strong> — Manually adjust ZaarCash balances when system errors occur. <strong>Every manual adjustment must include an audit trail:</strong> reason, authorization, timestamp</li>
+    <li><strong>Dispute resolution</strong> — Mediate between participants and merchants when a transaction is disputed. Review system logs to determine the correct outcome</li>
+    <li><strong>Technical support</strong> — Help tenants with portal access, scanner issues, or offer configuration</li>
+  </ul>
+  <div class="tip-box">
+    <strong>💡 Tip:</strong> For ZaarCash corrections, follow the policy: under 1,000 ZaarCash = admin-level approval; 1,000+ ZaarCash = supervisor authorization required.
+  </div>
+</div>
+
+
+
+<h3 class="sub-item">⚙️ Directory Events</h3>
+
+<p class="brief">Event provider feeds — pick a directory, press <strong>Load feeds</strong>, then re-point a feed (city, state, radius) and save, or delete it.</p>
+
+<h3 class="sub-item">📦 Complete Export</h3>
+
+<h3 id="mod-data">Data enrichment, data company & export</h3><p>Enrichment cycles, Places/Yelp lookup and complete export.</p>
+
+<p class="brief">A complete export of the directory's data.</p>
+
+<h3 class="sub-item">🧭 Data Enrichment</h3>
+
+<div class="card">
+  <h3><span class="emoji">🕐</span> Data Freshness &amp; Enrichment</h3>
+  <p>Business listings enriched from third-party sources (Google Places, Yelp, etc.) display a <strong>Data Freshness Timestamp</strong> to visitors. For example: "Data last updated: June 2025 from Google Places."</p>
+  <ul>
+    <li><strong>Automatic timestamps</strong> — When a listing is enriched via the Data Company enrichment engine, the enrichment date and source are recorded and displayed on the public listing.</li>
+    <li><strong>Stale data alerts</strong> — Listings that haven't been refreshed in 6+ months are flagged in the admin panel. You can trigger a re-enrichment from the dashboard.</li>
+    <li><strong>Manual refresh</strong> — Use the <strong>Enrich</strong> button on individual business listings to pull fresh data from providers and update the timestamp.</li>
+    <li><strong>Visitor confidence</strong> — Freshness badges increase visitor trust. Listings with "Updated this month" tags see higher engagement than those with outdated data.</li>
+  </ul>
+  <div class="tip-box">
+    <strong>💡 Tip:</strong> Set up a recurring n8n workflow to auto-enrich listings older than 90 days. This keeps your directory data fresh without manual effort.
+  </div>
+</div>
+
+
+
+<h3 class="sub-item">🧪 Data Company</h3>
+
+<p class="brief">Places/Yelp lookup and the Data Company enrichment engine.</p>
+
+<h3 class="sub-item">🧰 Operator Console</h3>
+
+<div class="card">
+  <h3><span class="emoji">📋</span> Audit & Logging</h3>
+  <p>The ZaarHub Platform maintains a comprehensive audit trail. All admin actions are logged and subject to review.</p>
+  <ul>
+    <li><strong>All actions logged</strong> — Every verification, ZaarCash adjustment, account modification, and offer change is recorded with the admin who performed it</li>
+    <li><strong>Manual adjustments documented</strong> — When you make a manual ZaarCash correction or account change, the system records the before/after state, reason, and your admin ID</li>
+    <li><strong>Regular audit reviews</strong> — Audit logs are reviewed on a recurring schedule to ensure compliance with policies</li>
+    <li><strong>Retention</strong> — Logs are retained for a minimum of 3 years per regulatory requirements</li>
+  </ul>
+  <div class="warn-box">
+    <strong>⚠️ Important:</strong> Assume everything you do as an admin is auditable and visible. Never perform actions outside official channels or for personal benefit.
+  </div>
+</div>
+
+
+
+<div class="card">
+  <h3><span class="emoji">🔒</span> Security Best Practices</h3>
+  <p>Admin accounts have elevated privileges. Follow these practices to keep the platform secure:</p>
+  <ul>
+    <li><strong>MFA is required</strong> — Multi-factor authentication must be enabled on your admin account. No exceptions</li>
+    <li><strong>No personal account access</strong> — Never use admin tools to access your own personal account or accounts of friends/family. If you need customer support, submit a ticket like anyone else</li>
+    <li><strong>Report breaches immediately</strong> — If you suspect any security incident (compromised credentials, data exposure, unauthorized access), report it to the security team immediately. Do not investigate on your own</li>
+    <li><strong>Least privilege</strong> — Only access the minimum data needed for your current task. Don't browse accounts or transactions out of curiosity</li>
+    <li><strong>Secure your session</strong> — Always log out when leaving your workstation. Don't share your admin session with anyone</li>
+  </ul>
+  <div class="danger-box">
+    <strong>🚨 Non-compliance:</strong> Violations of security policies are grounds for immediate revocation of admin access, termination of employment or contract, and possible legal action.
+  </div>
+</div>
+
+
+
+<h3 class="sub-item">📊 Analytics</h3>
+
+<div class="card">
+  <h3><span class="emoji">📊</span> Admin Dashboard</h3>
+  <p>The admin panel is your central hub for monitoring and managing the entire ZaarHub Loyalty Program.</p>
+  <ul>
+    <li><strong>All tenants</strong> — View every merchant, supplier, and participant across the platform</li>
+    <li><strong>All transactions</strong> — Monitor ZaarCash earnings, redemptions, and referral activity in real-time</li>
+    <li><strong>Flagged activity</strong> — Review transactions that triggered automated fraud detection rules</li>
+    <li><strong>System health</strong> — Check API status, queue lengths, and service availability</li>
+  </ul>
+  <div class="tip-box">
+    <strong>💡 Tip:</strong> Pin the dashboard to your browser. It auto-refreshes every 60 seconds so you can spot issues quickly.
+  </div>
+</div>
+
+
+
+<h3 class="sub-item">✅ Setup Checklist</h3>
+
+<h3 id="mod-responses">Onboarding questionnaires & responses</h3><p>Build questionnaires, publish them and read every answer.</p>
+
+<div class="card" id="david-setup-checklist">
+  <h3><span class="emoji">✅</span> What only you can do — the setup checklist</h3>
+  <p>Everything below needs something a machine can't supply: a key from a provider console, a business
+     decision (which gateway, which CRM account), or a DNS record. <strong>None of it is done yet</strong>,
+     and none of it can be done from code. Tick each line as it's finished — every line names the
+     <strong>exact panel screen</strong>, so a VA can work straight down the list.</p>
+  <p style="font-size:.85rem">The panel lives at <code>https://zaarhub.com/admin-panel.html</code>. Each
+     screen below is a section on that page, in the order the links appear at the top.</p>
+
+  <div class="step-item">
+    <div class="step-num">1</div>
+    <div class="step-text">
+      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Rotate the two Google keys.</strong></label><br>
+      <strong>Why:</strong> the keys were shared in a chat/message, so treat them as <strong>seen</strong> and replace them.<br>
+      <strong>How:</strong> Google Cloud console → <strong>Credentials</strong> → create a new key → restrict it
+      (<strong>Places API (New)</strong> by <strong>server IP address</strong>; <strong>Maps JavaScript</strong> by
+      <strong>website / HTTP referrer</strong>) → paste it into the matching labelled field below → then
+      <strong>delete the old key</strong> in Google Cloud. Which key is which is section 19 above.<br>
+      <strong>Where:</strong> the server key goes in <strong>Admin Panel → 🔑 Provider API Keys → the "Google Places"
+      row → "Paste API key" → ＋ Add key</strong>; the browser key goes in the directory's
+      <strong>SEO settings → "Google Maps API Key"</strong>.<br>
+      <strong>Rule:</strong> keys are entered <em>in the panel</em> — never in a chat, ticket, document or code
+      file. The panel only ever shows a <strong>masked preview (first 4 + last 4 characters)</strong>, and an
+      <strong>empty box never means "no key"</strong>; the row itself says when a key is stored and when it last changed.</p>
+    </div>
+  </div>
+
+  <div class="step-item">
+    <div class="step-num">2</div>
+    <div class="step-text">
+      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Pick a payment provider and enter its key.</strong></label><br>
+      <strong>Why:</strong> <strong>no gateway is set</strong>, so checkout refuses and payouts stay pending.<br>
+      <strong>Where:</strong> <strong>Admin Panel → 💳 Payment Gateways</strong> — connect Stripe and/or PayPal.
+      A gateway <strong>cannot be switched on without its webhook verification value</strong>, and the receiver
+      refuses any event it can't verify, so enter that too.</p>
+    </div>
+  </div>
+
+  <div class="step-item">
+    <div class="step-num">3</div>
+    <div class="step-text">
+      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Enter email credentials, per directory.</strong></label><br>
+      <strong>Why:</strong> with none set, <strong>statement emails and reminders are skipped</strong> — the panel
+      reports the service as "not configured".<br>
+      <strong>Where:</strong> <strong>Admin Panel → ✉️ Email / SMTP</strong> — choose the directory, fill
+      <strong>From name</strong>, <strong>From email</strong>, <strong>Reply-to</strong> and the transport
+      credentials, then press <strong>Send test email</strong> and confirm it arrives.</p>
+    </div>
+  </div>
+
+  <div class="step-item">
+    <div class="step-num">4</div>
+    <div class="step-text">
+      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Turn ZaarCash earning ON.</strong></label><br>
+      <strong>Why:</strong> the <strong>ZaarCash-per-redemption rate is still 0</strong>, so customers earn
+      <strong>nothing</strong> when they redeem.<br>
+      <strong>Where:</strong> <strong>Admin Panel → ⭐ Loyalty Programmes</strong> — set the units per
+      <strong>redemption</strong> (and per <strong>check-in</strong> and <strong>visit</strong> if you use them).
+      A rate of <strong>0 switches that source off</strong>, so a 0 here is a deliberate "no earning", not a default.</p>
+    </div>
+  </div>
+
+  <div class="step-item">
+    <div class="step-num">5</div>
+    <div class="step-text">
+      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Set the clearinghouse settlement settings.</strong></label><br>
+      <strong>Where:</strong> <strong>Admin Panel → 🏦 Clearinghouse Settlement</strong> — set
+      <strong>Settlement enabled</strong>, <strong>Cycle day (1–28)</strong>, the issue/redeem rates, minimum
+      payout and <strong>ZaarCash expiry (days)</strong>, then <strong>Save settlement settings</strong>.<br>
+      <strong>Note:</strong> with no payment provider configured (item 2) a settlement run cannot pay out — it
+      stays <strong>pending</strong>, by design.</p>
+    </div>
+  </div>
+
+  <div class="step-item">
+    <div class="step-num">6</div>
+    <div class="step-text">
+      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Author the onboarding questionnaire(s), then test the flow.</strong></label><br>
+      <strong>Where:</strong> <strong>Admin Panel → ✍️ Onboarding Questionnaires</strong> — write the questions
+      for each audience (<strong>customer, supplier, business</strong>), then <strong>Publish</strong> it: a
+      <strong>draft never reaches the public</strong>. Finally walk each onboarding flow end to end yourself.<br>
+      <strong>What it does:</strong> completing a questionnaire credits the network currency
+      (<strong>100 units = US$1</strong>) through the native loyalty programme and pushes the answers to
+      CoreSwift; if the CRM is unreachable the answers and the currency still land, and the reason is recorded
+      on the response.</p>
+    </div>
+  </div>
+
+  <div class="step-item" style="border-color:#fcd34d;background:#fffbeb">
+    <div class="step-num" style="background:#d97706">7</div>
+    <div class="step-text">
+      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Decide the canonical CoreSwift account for the ZaarHub network, and connect it.</strong> <span style="color:#d97706;font-weight:700">⏳ PENDING — not yet a screen in the panel</span></label><br>
+      <strong>Decision (do this now):</strong> from the candidates in the audit, choose the <strong>one</strong>
+      CoreSwift account the ZaarHub network should own its leads in.<br>
+      <strong>Connect (wait for the screen):</strong> the connection is <strong>not yet available from the
+      panel</strong> — the "Integration settings →" button leads to a section that does not exist. Until that
+      screen ships, the connection <strong>cannot be made from the panel</strong>. This is written down here
+      as <strong>pending</strong> rather than sending you to a screen that is not there.</p>
+    </div>
+  </div>
+
+  <div class="step-item">
+    <div class="step-num">8</div>
+    <div class="step-text">
+      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Point DNS for whatever domain mapping is chosen.</strong></label><br>
+      <strong>Where:</strong> <strong>Admin Panel → 🌐 Domains, Subdomains &amp; Subfolders</strong> — choose
+      <strong>a subdomain of the network</strong> (e.g. <code>palm-bay.zaarhub.com</code>), <strong>its own
+      custom domain</strong>, or <strong>a subfolder of a host</strong> (e.g. <code>zaarhub.com/palm-bay</code>),
+      then <strong>＋ Add mapping</strong>.<br>
+      <strong>Why it needs you:</strong> the code side can be done from the panel, but a mapping only goes live
+      once <strong>DNS resolves</strong>. After creating the record, press <strong>Check live</strong> — a host
+      whose DNS still resolves elsewhere is reported <strong>not live</strong>, never as working.</p>
+    </div>
+  </div>
+
+  <div class="tip-box">
+    <strong>✅ How to use this list:</strong> items <strong>1–6</strong> are panel-only work a VA can complete
+    with a provider login. Item <strong>7</strong> needs your decision first (and a screen that doesn't exist
+    yet). Item <strong>8</strong> needs the domain's DNS access. Nothing below item 1 is optional — until each
+    is done, the matching feature is silent, refusing, or earning zero.
+  </div>
+</div>
+
+
+
+
+<h3 class="sub-item">🏪 Business Portal</h3>
+
+<div class="card" id="role-scoping">
+  <h3><span class="emoji">👁️</span> Who sees what — the four roles and their dashboards</h3>
+  <p>Every ZaarHub account is exactly one role, and every screen and every query is scoped to that role <strong>on the server</strong> — never filtered in the browser. No role can ever read another role's data. What a person sees depends only on who they signed in as:</p>
+  <ul>
+    <li><strong>Customer</strong> — their own account only: their points, their saved businesses, their own reviews, and the deals available to them. They never see any business's or supplier's private data.</li>
+    <li><strong>Business owner</strong> — their own business only: its performance, reviews, profile and data. They cannot see another business's numbers, nor any customer's private details.</li>
+    <li><strong>Supplier</strong> — their own supplier profile and the enquiries sent to them. Nothing else.</li>
+    <li><strong>Admin</strong> — the whole network: every directory, business, customer, supplier, transaction and setting.</li>
+  </ul>
+  <p>The account menu (top-right corner) opens the right screen for whoever is signed in — a customer never sees business tools, a business owner never sees admin tools, and sign-out lives in the same menu. A guide or screen that belongs to a different role is refused by the server, not merely hidden.</p>
+  <div class="tip-box">
+    <strong>💡 Tip:</strong> If a team member can't see a screen you can, check which role they signed in as — that is the only thing that changes what appears.
+  </div>
+</div>
+
+
+
+<h2 class="menu-section" id="directory">Directory</h2>
+
+<h3 class="sub-item">🧾 Directory Details</h3>
+
+<h3 id="mod-settings">Directory details, domains & networks</h3><p>The canonical identity record, subdomains, networks and directory events.</p><p><b>Event provider feeds (2026-12-02).</b> Under Directory Events, pick a directory, press <b>Load feeds</b>, then re-point a feed (city, state, radius) and press <b>Save</b>, or press <b>Delete</b> to remove it. The sync schedule is unchanged; only the feed definition moves.</p>
+
+<h3 class="sub-item">📌 Local Notices</h3>
+
+<h3 id="mod-trust">Trust & Guarantee</h3><p>Guarantee copy, cost guides and per-directory local notices.</p>
+
+<h3 class="sub-item">🏘️ Satellite Towns</h3>
+
+<h3 id="mod-cities">Satellite towns & network data</h3><p>Satellite towns and every per-city dataset in one filtered list.</p>
+
+<div class="card" id="satellite-towns">
+  <h3><span class="emoji">🏘</span> Satellite towns — the smaller towns around a city <span class="badge">Optional</span></h3>
+  <p>Every directory is built around <strong>one main city</strong>. The smaller towns around that city can each
+     get their own page on the site, with their own address, their own title and their own listings. This
+     feature is <strong>optional</strong> — a directory works completely without it — and nothing is ever published
+     by accident: <strong>a town page only goes live after you approve that town.</strong></p>
+  <p style="font-size:.85rem">You never type town names. The list is taken from the addresses of the city's own
+     listings, so it fills itself in as listings are imported or added — which is why this guide talks about
+     towns in general and never names any.</p>
+
+  <h4>Walkthrough — do this, in this order</h4>
+  <div class="step-item">
+    <div class="step-num">1</div>
+    <div class="step-text"><p>Sign in and open <code>/admin-panel.html</code>. In the left menu click
+      <strong>🏘 Satellite Towns</strong> (the card sits beside <strong>🔎 Search-engine submission</strong>).</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">2</div>
+    <div class="step-text"><p>Pick the city in the <strong>dropdown at the top of the card</strong>. The tabs below are
+      that city's own towns, and the line beside <strong>↻ Refresh</strong> says how many towns it found and how many
+      are live.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">3</div>
+    <div class="step-text"><p>Tick <strong>Include satellite towns</strong> if this city should have town pages at all.
+      Unticking it takes <em>every</em> town page of that city down at once — the approvals you already gave are kept,
+      so ticking it again brings the approved ones straight back.</p></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">4</div>
+    <div class="step-text"><p>Click a town's tab. It shows <strong>how many listings</strong> that town has and one of
+      three states:</p>
+      <ul>
+        <li><strong>draft — not published anywhere</strong>: nobody can see a page for this town.</li>
+        <li><strong>approved — waiting for at least 3 listings before its page can publish</strong>: your decision is
+          recorded, but the page stays unpublished until the town has enough real listings.</li>
+        <li><strong>live — page is published and in the sitemap</strong>: the page exists, is linked from the city page
+          and is advertised to search engines. A live tab also prints the public address under the city.</li>
+      </ul></div>
+  </div>
+  <div class="step-item">
+    <div class="step-num">5</div>
+    <div class="step-text"><p>Press <strong>Approve this town</strong> to publish it, or <strong>Take this town offline</strong>
+      to unpublish it. The live site follows immediately — no rebuild, no waiting.</p></div>
+  </div>
+
+  <h4>What a live town actually gets</h4>
+  <ul>
+    <li>Its <strong>own address under the city</strong>, self-canonical, with a title and description of its own — never
+      a copy of the city page.</li>
+    <li>Its businesses listed with <strong>real links</strong>, a link back up to the city, and links across to the
+      city's other towns.</li>
+    <li>A line in the <strong>sitemap</strong>, and a place in the city page's town list — so the two point at each other
+      both ways.</li>
+    <li>A town with fewer than <strong>3 listings is never advertised anywhere</strong>, so you never publish an empty page
+      that makes the site look thin.</li>
+  </ul>
+
+  <h4>Articles and towns</h4>
+  <p>In the blog editor every article can be <strong>assigned to one town</strong>. That article then appears on the
+     town's page and in the city's blog index, keeps <strong>one</strong> address, and links down into that town's real
+     businesses. An article assigned to a town the directory does not hold is refused, so a typo cannot create a page.</p>
+
+  <div class="tip-box">
+    <strong>⚠️ Approving a town is not a switch for extra content.</strong> If the town has fewer than three listings,
+    approving it changes nothing public — the page stays unpublished until the listings arrive. That is deliberate:
+    an approved-but-thin page is exactly what search engines treat as a low-quality page.
+  </div>
+</div>
+
+
+
+<h2 class="menu-section" id="listings-suppliers">Listings &amp; Suppliers</h2>
+
+<h3 class="sub-item">🏢 Businesses</h3>
+
+<div class="card">
+  <h3><span class="emoji">🏪</span> Business Claim &amp; Verification Flow</h3>
   <p>When a business owner claims a listing on ZaarHub, the system follows this flow:</p>
 
   <h4 style="margin:16px 0 8px;font-size:.95rem">Step 1 — Owner Submits Claim</h4>
@@ -206,313 +988,10 @@ a:hover{text-decoration:underline}
   </ul>
 </div>
 
-<!-- 2. Admin Dashboard -->
+
+
 <div class="card">
-  <h3><span class="emoji">📊</span> 2. Admin Dashboard</h3>
-  <p>The admin panel is your central hub for monitoring and managing the entire ZaarHub Loyalty Program.</p>
-  <ul>
-    <li><strong>All tenants</strong> — View every merchant, supplier, and participant across the platform</li>
-    <li><strong>All transactions</strong> — Monitor ZaarCash earnings, redemptions, and referral activity in real-time</li>
-    <li><strong>Flagged activity</strong> — Review transactions that triggered automated fraud detection rules</li>
-    <li><strong>System health</strong> — Check API status, queue lengths, and service availability</li>
-  </ul>
-  <div class="tip-box">
-    <strong>💡 Tip:</strong> Pin the dashboard to your browser. It auto-refreshes every 60 seconds so you can spot issues quickly.
-  </div>
-</div>
-
-<!-- 2b. Role-based dashboard scoping -->
-<div class="card" id="role-scoping">
-  <h3><span class="emoji">👁️</span> 2b. Who sees what — the four roles and their dashboards</h3>
-  <p>Every ZaarHub account is exactly one role, and every screen and every query is scoped to that role <strong>on the server</strong> — never filtered in the browser. No role can ever read another role's data. What a person sees depends only on who they signed in as:</p>
-  <ul>
-    <li><strong>Customer</strong> — their own account only: their points, their saved businesses, their own reviews, and the deals available to them. They never see any business's or supplier's private data.</li>
-    <li><strong>Business owner</strong> — their own business only: its performance, reviews, profile and data. They cannot see another business's numbers, nor any customer's private details.</li>
-    <li><strong>Supplier</strong> — their own supplier profile and the enquiries sent to them. Nothing else.</li>
-    <li><strong>Admin</strong> — the whole network: every directory, business, customer, supplier, transaction and setting.</li>
-  </ul>
-  <p>The account menu (top-right corner) opens the right screen for whoever is signed in — a customer never sees business tools, a business owner never sees admin tools, and sign-out lives in the same menu. A guide or screen that belongs to a different role is refused by the server, not merely hidden.</p>
-  <div class="tip-box">
-    <strong>💡 Tip:</strong> If a team member can't see a screen you can, check which role they signed in as — that is the only thing that changes what appears.
-  </div>
-</div>
-
-<!-- 3. Tenant Management -->
-<div class="card">
-  <h3><span class="emoji">👥</span> 3. Tenant Management</h3>
-  <p>As an admin, you have oversight of all tenant accounts. Your responsibilities include:</p>
-  <ul>
-    <li><strong>View accounts</strong> — Access merchant, supplier, and participant profiles when needed for support</li>
-    <li><strong>Manage configurations</strong> — Adjust tenant settings when authorized (offer limits, account status)</li>
-    <li><strong>Account recovery</strong> — Help merchants and participants regain access to locked accounts</li>
-    <li><strong>Account lifecycle</strong> — Activate, suspend, or deactivate accounts according to Program rules</li>
-  </ul>
-  <div class="warn-box">
-    <strong>⚠️ Important:</strong> Never make configuration changes without documented authorization. All changes should be logged with the requesting party, reason, and approval.
-  </div>
-</div>
-
-<!-- 4. Fraud Monitoring -->
-<div class="card">
-  <h3><span class="emoji">🔍</span> 4. Fraud Monitoring</h3>
-  <p>Fraud detection is one of the most critical admin functions. The system flags suspicious transactions automatically, but you need to investigate.</p>
-  <p><strong>What to look for:</strong></p>
-  <ul>
-    <li><strong>Unusual patterns</strong> — A single customer earning ZaarCash at many different businesses in a short period, or a business seeing unusual redemption spikes</li>
-    <li><strong>PIN misuse</strong> — Multiple verification failures with the same PIN, or verifications occurring at odd hours with no customers present</li>
-    <li><strong>Self-referral loops</strong> — Multiple accounts referring themselves using different emails or phone numbers</li>
-    <li><strong>Inflated purchase amounts</strong> — A business consistently reporting purchases much higher than their average ticket, especially when the customer is a frequent visitor</li>
-    <li><strong>Collusion indicators</strong> — The same customer and business transacting many times in a day with identical amounts</li>
-  </ul>
-  <div class="step-item">
-    <div class="step-num">🔎</div>
-    <div class="step-text"><p><strong>Review process:</strong> Open the flagged transaction → review the customer history and business history → check for matching IPs or account creation dates → make a determination: dismiss flag, warn the party, or escalate for suspension.</p></div>
-  </div>
-  <div class="danger-box">
-    <strong>🚨 Escalation:</strong> If you confirm fraud, immediately suspend the involved accounts and document everything. Notify your supervisor and the security team within 24 hours.
-  </div>
-</div>
-
-<!-- 5. Support & Escalation -->
-<div class="card">
-  <h3><span class="emoji">🎧</span> 5. Support & Escalation</h3>
-  <p>Admins handle a variety of support requests from tenants. Common scenarios:</p>
-  <ul>
-    <li><strong>Account recovery</strong> — Verify identity using email, phone, or security questions, then reset access</li>
-    <li><strong>PIN resets</strong> — Generate a new Purchase PIN for merchants who've lost access or suspect compromise</li>
-    <li><strong>ZaarCash corrections</strong> — Manually adjust ZaarCash balances when system errors occur. <strong>Every manual adjustment must include an audit trail:</strong> reason, authorization, timestamp</li>
-    <li><strong>Dispute resolution</strong> — Mediate between participants and merchants when a transaction is disputed. Review system logs to determine the correct outcome</li>
-    <li><strong>Technical support</strong> — Help tenants with portal access, scanner issues, or offer configuration</li>
-  </ul>
-  <div class="tip-box">
-    <strong>💡 Tip:</strong> For ZaarCash corrections, follow the policy: under 1,000 ZaarCash = admin-level approval; 1,000+ ZaarCash = supervisor authorization required.
-  </div>
-</div>
-
-<!-- 6. Audit & Logging -->
-<div class="card">
-  <h3><span class="emoji">📋</span> 6. Audit & Logging</h3>
-  <p>The ZaarHub Platform maintains a comprehensive audit trail. All admin actions are logged and subject to review.</p>
-  <ul>
-    <li><strong>All actions logged</strong> — Every verification, ZaarCash adjustment, account modification, and offer change is recorded with the admin who performed it</li>
-    <li><strong>Manual adjustments documented</strong> — When you make a manual ZaarCash correction or account change, the system records the before/after state, reason, and your admin ID</li>
-    <li><strong>Regular audit reviews</strong> — Audit logs are reviewed on a recurring schedule to ensure compliance with policies</li>
-    <li><strong>Retention</strong> — Logs are retained for a minimum of 3 years per regulatory requirements</li>
-  </ul>
-  <div class="warn-box">
-    <strong>⚠️ Important:</strong> Assume everything you do as an admin is auditable and visible. Never perform actions outside official channels or for personal benefit.
-  </div>
-</div>
-
-<!-- 7. Security Best Practices -->
-<div class="card">
-  <h3><span class="emoji">🔒</span> 7. Security Best Practices</h3>
-  <p>Admin accounts have elevated privileges. Follow these practices to keep the platform secure:</p>
-  <ul>
-    <li><strong>MFA is required</strong> — Multi-factor authentication must be enabled on your admin account. No exceptions</li>
-    <li><strong>No personal account access</strong> — Never use admin tools to access your own personal account or accounts of friends/family. If you need customer support, submit a ticket like anyone else</li>
-    <li><strong>Report breaches immediately</strong> — If you suspect any security incident (compromised credentials, data exposure, unauthorized access), report it to the security team immediately. Do not investigate on your own</li>
-    <li><strong>Least privilege</strong> — Only access the minimum data needed for your current task. Don't browse accounts or transactions out of curiosity</li>
-    <li><strong>Secure your session</strong> — Always log out when leaving your workstation. Don't share your admin session with anyone</li>
-  </ul>
-  <div class="danger-box">
-    <strong>🚨 Non-compliance:</strong> Violations of security policies are grounds for immediate revocation of admin access, termination of employment or contract, and possible legal action.
-  </div>
-</div>
-
-<!-- 8. City Requests -->
-<div class="card">
-  <h3><span class="emoji">🏗️</span> 8. City Requests</h3>
-  <p>Visitors can request cities that aren't listed yet:</p>
-  <ul>
-    <li><strong>City Requests tab</strong> in sidebar shows all requests ranked by vote count</li>
-    <li><strong>Pending</strong> — gray badge, has "Mark Added" button when you launch that city</li>
-    <li><strong>Added</strong> — green badge, shows processed date</li>
-    <li>Useful for prioritizing which new markets to open next</li>
-  </ul>
-</div>
-
-<!-- 9. Micro-Polls -->
-<div class="card">
-  <h3><span class="emoji">📊</span> 9. Micro-Polls</h3>
-  <p>Create one-question polls for your directory:</p>
-  <ul>
-    <li><strong>Polls tab</strong> — create polls with question + up to 8 options + optional end date</li>
-    <li><strong>Auto-close</strong> polls on end date, or close manually anytime</li>
-    <li><strong>Visitors vote once</strong> per poll, see live percentage bars after voting</li>
-    <li>Polls appear as a sidebar widget on directory pages</li>
-  </ul>
-</div>
-
-<!-- 10. Bookings Management -->
-<div class="card">
-  <h3><span class="emoji">📋</span> 10. Booking Requests (Merchant View)</h3>
-  <p>Business owners manage service bookings from their dashboard:</p>
-  <ul>
-    <li><strong>Booking Requests tab</strong> — shows incoming service requests sorted newest first</li>
-    <li>Each request shows: visitor name, requested service, date/time, contact info, status badge</li>
-    <li><strong>Confirm</strong> or <strong>Decline</strong> buttons on pending requests</li>
-    <li>Visitors also get a My Bookings page to track their request status</li>
-  </ul>
-</div>
-
-<!-- 10b. Booking Checkout (admin) -->
-<div class="card">
-  <h3><span class="emoji">💳</span> 10b. Booking Checkout</h3>
-  <p>Each business can attach its own inline payment form to its booking flow — a checkout URL or embed code (Stripe, Square, PayPal, etc.) that renders <strong>after the booking calendar</strong> with a smooth reveal instead of a link that leaves the directory.</p>
-  <ul>
-    <li><strong>Business owners set it</strong> in their portal under <em>Booking Checkout</em></li>
-    <li><strong>Admins set it</strong> from the Businesses list — the <strong>💳 Checkout</strong> button (✓ = already set). The prompt shows the current value; leave the URL blank to remove it</li>
-    <li><strong>When should they pay?</strong> <em>after</em> (pay once the booking is confirmed) or <em>at_booking</em> (pay up-front, consultant-style)</li>
-  </ul>
-</div>
-
-<!-- 11. Referral Management -->
-<div class="card">
-  <h3><span class="emoji">👥</span> 11. Referrals &amp; ZaarCash</h3>
-  <p>Admins verify and manage referrals:</p>
-  <ul>
-    <li><strong>Referrals tab</strong> — tabbed view: Pending | Verified | Paid</li>
-    <li><strong>Pending</strong> — shows referrer, referee, direction, and action buttons</li>
-    <li><strong>Verify</strong> button — marks referral as paid and grants ZaarCash to the referrer via the native loyalty engine</li>
-    <li><strong>Reject</strong> button — marks as rejected</li>
-    <li>Summary cards: Total referrals, Pending count, Total ZaarCash awarded</li>
-    <li>Amounts by direction: visitor→visitor: 50, business→business: 200 (2×), business→visitor: 50, visitor→business: 100</li>
-  </ul>
-</div>
-
-<!-- 12. Loyalty Program Architecture (NEW) -->
-<div class="card">
-  <h3><span class="emoji">🏆</span> 12. Native Loyalty &amp; Clearinghouse Architecture</h3>
-  <p>The ZaarHub Loyalty Program is <strong>native to the Multi-Directory platform</strong>. Loyalty capability is built into every directory — there is no separate IncentiveSwift engine. Each directory admin creates and configures their own loyalty programmes, and members are the directory's visitor accounts. The native <strong>clearinghouse</strong> handles ZaarCash billing, reimbursement, and expiry.</p>
-
-  <p><strong>The programme rules the guides state as fact (ZaarHub's current settings):</strong></p>
-  <ul>
-    <li><strong>Currency:</strong> ZaarCash 💎 — never "points" or "credits"</li>
-    <li><strong>Earn:</strong> 1 ZaarCash per $1.00 of earnable spend at any participating business</li>
-    <li><strong>Value:</strong> 100 ZaarCash = $1.00 (1 ZaarCash = 1¢)</li>
-    <li><strong>Redemption cap:</strong> at most 10% of a bill may be paid with ZaarCash</li>
-    <li><strong>Minimum:</strong> a member must bank at least 100 ZaarCash before redeeming</li>
-    <li><strong>Free items:</strong> free or fully discounted items earn nothing — only the paid subtotal earns</li>
-    <li><strong>Network-wide:</strong> earned and spent across every ZaarHub city; new cities join the same programme automatically</li>
-    <li><strong>Opt-in:</strong> only businesses that sign up participate — they show the ZaarCash 💎 badge</li>
-    <li><strong>Native:</strong> it is ZaarHub's own programme, not a third-party service</li>
-  </ul>
-  <div class="warn-box">
-    <strong>⭐ Every one of those numbers is a per-programme setting, not a constant.</strong> Edit them in the admin panel's <strong>⭐ Loyalty Programmes</strong> card: the <strong>earn rate</strong> (ZaarCash per $1 spent), the <strong>redemption cap %</strong> (max % of a bill payable), the <strong>minimum balance to redeem</strong>, whether <strong>free items earn nothing</strong>, and the currency's <strong>name and icon</strong> — plus the <strong>per-check-in</strong>, <strong>per-visit</strong> and <strong>per-redemption</strong> rates. A programme may be scoped to one directory or a whole network (ZaarHub runs a single network-wide programme). Another directory could call its currency something else and run different numbers — same code, different settings.
-  </div>
-
-  <h3 id="zaarcash-loyalty">🛡️ Your ZaarCash obligations — the administrator's view</h3>
-  <p>The settings above are more than configuration: because the programme is customer-facing, <strong>the numbers you choose are the promises customers see</strong>. Publish your terms — earning rates, cap, minimum and expiry — and keep them accurate here, in the loyalty guide, and in the panel. Promotional and gift-card style rules vary by state and country; confirm what applies to you before launch, including whether unredeemed balances must be honoured or may expire.</p>
-  <p style="margin-top:14px;"><a href="loyalty-guide.html#for-administrators"><strong>Read the full ZaarCash programme guide for administrators →</strong></a></p>
-  <div style="background:#fef2f2;border:1px solid #fca5a5;border-left:6px solid #ef4444;border-radius:0 10px 10px 0;padding:18px 22px;margin:20px 0 8px;">
-    <span style="display:block;font-size:0.72rem;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#b91c1c;margin-bottom:8px;">⚠️ Disclaimer — for administrators</span>
-    <p style="margin:0 0 10px;color:#7f1d1d;font-size:0.88rem;line-height:1.65;">You are configuring a customer-facing rewards scheme, so the settings you choose are the promises customers see. Publish your terms (earning rates, cap, minimum, expiry) and keep them accurate in this guide and in the panel.</p>
-    <p style="margin:0 0 10px;color:#7f1d1d;font-size:0.88rem;line-height:1.65;">Promotional and gift-card style rules vary by state and country — confirm what applies to you before launch, including whether unredeemed balances must be honoured or may expire.</p>
-    <p style="margin:0;color:#7f1d1d;font-size:0.88rem;line-height:1.65;">The platform stores and applies your settings; it does not decide them, does not reimburse redeemed value, and gives no warranty that a particular configuration is lawful or profitable in your jurisdiction.</p>
-  </div>
-
-    <p><strong>Where you manage all of this:</strong> the <strong>⭐ Loyalty Programmes</strong> card in the admin panel. From there you create a programme, set its earn rate, cap and minimum balance, add membership tiers, build the reward catalogue, and approve pending redemptions.</p>
-
-  <p><strong>The scanner:</strong> a participating business uses a phone camera to scan a customer's QR code and record a check-in, a purchase (which earns ZaarCash on the paid amount) or a redemption. It works offline and stores nothing on the phone.</p>
-
-  <p><strong>What a customer sees:</strong> on every business page, a signed-in member sees their tier badge, their ZaarCash balance and their own scannable QR code. A visitor who hasn't joined yet sees a <strong>Join</strong> button.</p>
-
-  <p><strong>Per-directory switch:</strong> loyalty can be turned on or off for each directory from the panel, so a directory that isn't ready simply doesn't show loyalty to its visitors.</p>
-</div>
-
-<!-- 13. Integration CTA Slots -->
-<div class="card">
-  <h3><span class="emoji">🔌</span> 13. Integration CTA Buttons</h3>
-  <p>Business owners configure CTA buttons on their listing from the <strong>Integrations tab</strong>:</p>
-  <ul>
-    <li><strong>Booking CTA</strong> — toggles CoreSwift booking widget, selects CTA from pre-approved list</li>
-    <li><strong>Campaign CTA</strong> — toggles the MultiDirectory loyalty engine campaign widget, selects CTA</li>
-    <li><strong>SMS CTA</strong> — toggles FunnelSwift SMS funnel, selects CTA</li>
-    <li>All CTAs use controlled dropdowns — no free text, keeps directory branding consistent</li>
-    <li>Buttons only render on the business detail page when toggled on</li>
-  </ul>
-</div>
-
-<!-- 13. Verification Badges -->
-<div class="card">
-  <h3><span class="emoji">🏅</span> 13. Verification Badges &amp; Trust Signals</h3>
-  <p>Businesses in the directory can earn verification badges that display on their listings. These badges help visitors identify trusted businesses at a glance:</p>
-  <ul>
-    <li><strong>Verified Owner</strong> — automatically awarded when a business owner completes the claim verification process and is confirmed as the legitimate owner</li>
-    <li><strong>Top Rated</strong> — awarded to businesses that maintain a high average rating (4.5+ stars) across a minimum number of reviews</li>
-    <li><strong>Editor's Pick</strong> — manually awarded by admins to businesses they want to feature (see Section 14 for Editor's Picks management)</li>
-  </ul>
-  <p><strong>Badge display:</strong> Badges appear as icons next to the business name on listing cards, search results, and the business detail page. They are controlled by the ZaarHub system and cannot be manually toggled by business owners (except Editor's Pick, which is admin-controlled).</p>
-  <div class="tip-box">
-    <strong>💡 Tip:</strong> Use verification badges strategically. The "Verified Owner" badge is automatic once a claim is approved. Top Rated badges update automatically as new reviews come in. Editor's Pick is your manual curation tool for highlighting standout businesses.
-  </div>
-</div>
-
-<!-- 14. Editor's Picks Configuration -->
-<div class="card">
-  <h3><span class="emoji">⭐</span> 14. Editor's Picks Configuration</h3>
-  <p>Editor's Picks are featured businesses hand-selected by admins to appear in a special "Editor's Picks" section on the directory and ZaarHub frontend. They're part of the ZaarHub curation system.</p>
-  <ul>
-    <li><strong>Add an Editor's Pick</strong> — Go to the business listing admin panel, find the business, and click <strong>Mark as Editor's Pick</strong>. The business receives the Editor's Pick badge.</li>
-    <li><strong>Display order</strong> — Editor's Picks can be reordered via drag-and-drop in the admin panel. The order controls the display sequence on the frontend.</li>
-    <li><strong>Remove</strong> — Click the Editor's Pick badge or status toggle to remove curation. The badge disappears immediately from the public listing.</li>
-    <li><strong>ZaarHub visibility</strong> — Editor's Picks appear in the ZaarHub carousel alongside featured deals and spotlights, giving them cross-directory exposure.</li>
-  </ul>
-  <div class="warn-box">
-    <strong>⚠️ Note:</strong> Editor's Picks are purely a curation tool — they don't change the business's subscription tier or billing. Businesses don't pay for Editor's Pick status; it's earned through admin recognition of quality.
-  </div>
-</div>
-
-<!-- 15. B2B Pages Monitoring -->
-<div class="card">
-  <h3><span class="emoji">📋</span> 15. B2B Pages Monitoring</h3>
-  <p>Three server-rendered B2B pages are available for your directory network. As an admin, you should monitor their usage and content:</p>
-  <ul>
-    <li><strong>RFQ Marketplace</strong> (<code>/rfq-marketplace</code>) — Businesses post Request-for-Quote listings. Review RFQ volume and supplier response rates periodically to gauge marketplace health.</li>
-    <li><strong>Co-op Hub</strong> (<code>/coop-hub</code>) — Cooperative purchasing and partnership hub. Monitor which directories are participating and flag any inappropriate partnership listings.</li>
-    <li><strong>Lead Exchange</strong> (<code>/lead-exchange</code>) — Business lead marketplace. Watch for lead quality and ensure all participants follow directory terms of service.</li>
-  </ul>
-  <div class="tip-box">
-    <strong>💡 Tip:</strong> All three B2B pages are server-side rendered for SEO and fast loading. They use the same design system as the rest of the platform. Check each page after major deployments to ensure rendering is working correctly.
-  </div>
-</div>
-
-<!-- 16. Data Freshness -->
-<div class="card">
-  <h3><span class="emoji">🕐</span> 16. Data Freshness &amp; Enrichment</h3>
-  <p>Business listings enriched from third-party sources (Google Places, Yelp, etc.) display a <strong>Data Freshness Timestamp</strong> to visitors. For example: "Data last updated: June 2025 from Google Places."</p>
-  <ul>
-    <li><strong>Automatic timestamps</strong> — When a listing is enriched via the Data Company enrichment engine, the enrichment date and source are recorded and displayed on the public listing.</li>
-    <li><strong>Stale data alerts</strong> — Listings that haven't been refreshed in 6+ months are flagged in the admin panel. You can trigger a re-enrichment from the dashboard.</li>
-    <li><strong>Manual refresh</strong> — Use the <strong>Enrich</strong> button on individual business listings to pull fresh data from providers and update the timestamp.</li>
-    <li><strong>Visitor confidence</strong> — Freshness badges increase visitor trust. Listings with "Updated this month" tags see higher engagement than those with outdated data.</li>
-  </ul>
-  <div class="tip-box">
-    <strong>💡 Tip:</strong> Set up a recurring n8n workflow to auto-enrich listings older than 90 days. This keeps your directory data fresh without manual effort.
-  </div>
-</div>
-
-<!-- 17. Notifications Ticker -->
-<div class="card">
-  <h3><span class="emoji">📡</span> 17. Notifications Ticker</h3>
-  <p>The <strong>Notifications Ticker</strong> is a scrolling bar that automatically displays recent platform activity on the directory frontend. Unlike admin-created announcements, this ticker populates automatically from real platform events — new businesses added, deals posted, reviews written, and claims verified.</p>
-  <ul>
-    <li><strong>Enable / Disable</strong> — Go to <strong>Settings → Notifications Ticker</strong> and toggle the ticker on or off. When disabled, the ticker bar is completely hidden from all frontend pages.</li>
-    <li><strong>Position</strong> — Choose <strong>top</strong> (below the header navigation bar) or <strong>bottom</strong> (above the site footer). Default is top.</li>
-    <li><strong>Scroll speed</strong> — Set to Slow (60s cycle), Normal (30s), or Fast (15s). Slower speeds are more readable; faster speeds show more items.</li>
-    <li><strong>Max items</strong> — Limit how many entries appear in the ticker queue. Default is 5, maximum is 20. Older items rotate out as new events occur.</li>
-    <li><strong>Event filters</strong> — Toggle which event types appear: new businesses, new deals, new reviews, and verified claims. Turn off types you don't want displayed.</li>
-    <li><strong>Customization</strong> — Ticker colors, font size, and animation speed can be overridden via the <strong>Theme → CSS Variables</strong> panel. Variables: <code>--ticker-bg</code>, <code>--ticker-text</code>, <code>--ticker-accent</code>, <code>--ticker-font-size</code>, <code>--ticker-speed</code>.</li>
-  </ul>
-  <div class="tip-box">
-    <strong>💡 Tip:</strong> The Notifications Ticker and the Announcement Ticker (Section 30 of the main guide) serve different purposes. The Notifications Ticker is fully automatic — it shows system events with no admin input. Use the Announcement Ticker when you want to publish custom messages like holiday hours or event promotions.
-  </div>
-</div>
-
-<!-- 18. Category Management -->
-<div class="card">
-  <h3><span class="emoji">📂</span> 18. Category Management</h3>
+  <h3><span class="emoji">📂</span> Category Management</h3>
   <p>Categories are organized with categories that contain subcategories (e.g., Fine Dining &amp; Cuisine contains Italian, Chinese; Food &amp; Drink contains Coffee Shop, Pizza). A business can belong to multiple subcategories (up to 3 by default, 5 with admin override).</p>
 
   <div class="warn-box">
@@ -654,255 +1133,108 @@ a:hover{text-decoration:underline}
   </details>
 </div>
 
-<!-- 19. Google API keys — which key for which job (2026-09-23 guidance) -->
-<div class="card" id="google-api-keys">
-  <h3><span class="emoji">🔑</span> 19. Google API keys — two different keys, two different jobs</h3>
-  <p>Google does not give you one key. It gives you a key <strong>per API</strong>, and the mistake we see most often is using the wrong one — which is what breaks business discovery. There are two, and they are <strong>not</strong> interchangeable.</p>
 
+
+<div class="card">
+  <h3><span class="emoji">📋</span> Booking Requests (Merchant View)</h3>
+  <p>Business owners manage service bookings from their dashboard:</p>
+  <ul>
+    <li><strong>Booking Requests tab</strong> — shows incoming service requests sorted newest first</li>
+    <li>Each request shows: visitor name, requested service, date/time, contact info, status badge</li>
+    <li><strong>Confirm</strong> or <strong>Decline</strong> buttons on pending requests</li>
+    <li>Visitors also get a My Bookings page to track their request status</li>
+  </ul>
+</div>
+
+
+
+<div class="card">
+  <h3><span class="emoji">💳</span> Booking Checkout</h3>
+  <p>Each business can attach its own inline payment form to its booking flow — a checkout URL or embed code (Stripe, Square, PayPal, etc.) that renders <strong>after the booking calendar</strong> with a smooth reveal instead of a link that leaves the directory.</p>
+  <ul>
+    <li><strong>Business owners set it</strong> in their portal under <em>Booking Checkout</em></li>
+    <li><strong>Admins set it</strong> from the Businesses list — the <strong>💳 Checkout</strong> button (✓ = already set). The prompt shows the current value; leave the URL blank to remove it</li>
+    <li><strong>When should they pay?</strong> <em>after</em> (pay once the booking is confirmed) or <em>at_booking</em> (pay up-front, consultant-style)</li>
+  </ul>
+</div>
+
+
+
+<div class="card">
+  <h3><span class="emoji">🏅</span> Verification Badges &amp; Trust Signals</h3>
+  <p>Businesses in the directory can earn verification badges that display on their listings. These badges help visitors identify trusted businesses at a glance:</p>
+  <ul>
+    <li><strong>Verified Owner</strong> — automatically awarded when a business owner completes the claim verification process and is confirmed as the legitimate owner</li>
+    <li><strong>Top Rated</strong> — awarded to businesses that maintain a high average rating (4.5+ stars) across a minimum number of reviews</li>
+    <li><strong>Editor's Pick</strong> — manually awarded by admins to businesses they want to feature (see Section 14 for Editor's Picks management)</li>
+  </ul>
+  <p><strong>Badge display:</strong> Badges appear as icons next to the business name on listing cards, search results, and the business detail page. They are controlled by the ZaarHub system and cannot be manually toggled by business owners (except Editor's Pick, which is admin-controlled).</p>
+  <div class="tip-box">
+    <strong>💡 Tip:</strong> Use verification badges strategically. The "Verified Owner" badge is automatic once a claim is approved. Top Rated badges update automatically as new reviews come in. Editor's Pick is your manual curation tool for highlighting standout businesses.
+  </div>
+</div>
+
+
+
+<div class="card">
+  <h3><span class="emoji">⭐</span> Editor's Picks Configuration</h3>
+  <p>Editor's Picks are featured businesses hand-selected by admins to appear in a special "Editor's Picks" section on the directory and ZaarHub frontend. They're part of the ZaarHub curation system.</p>
+  <ul>
+    <li><strong>Add an Editor's Pick</strong> — Go to the business listing admin panel, find the business, and click <strong>Mark as Editor's Pick</strong>. The business receives the Editor's Pick badge.</li>
+    <li><strong>Display order</strong> — Editor's Picks can be reordered via drag-and-drop in the admin panel. The order controls the display sequence on the frontend.</li>
+    <li><strong>Remove</strong> — Click the Editor's Pick badge or status toggle to remove curation. The badge disappears immediately from the public listing.</li>
+    <li><strong>ZaarHub visibility</strong> — Editor's Picks appear in the ZaarHub carousel alongside featured deals and spotlights, giving them cross-directory exposure.</li>
+  </ul>
   <div class="warn-box">
-    <strong>🔒 Places API (New) — the SERVER key.</strong> This is the key that powers <strong>business search, discovery and the data-enrichment cycle</strong> inside the app. Those calls are made by the <strong>server</strong>, so in the Google Cloud console this key must be restricted by <strong>server IP address</strong> — <strong>never</strong> by website referrer. Google's console may list the API as <strong>Places API</strong> or <strong>Places API (New)</strong>: enable the Places API, and if both names appear, both.
-  </div>
-
-  <div class="tip-box">
-    <strong>🗺️ Maps JavaScript API — the BROWSER key.</strong> Only needed if a <strong>map is actually drawn on a page in the visitor's browser</strong>. Because that key travels to the browser and is visible in the page source, it <strong>must</strong> be restricted by <strong>website / HTTP referrer</strong> to your own domains (<code>*.zaarhub.com</code> plus any custom domains). It <strong>cannot</strong> do the server-side search job — a Maps JavaScript key sitting in the Places field is the single most common cause of "The provided API key is invalid".
-  </div>
-
-  <div class="danger-box">
-    <strong>🚫 Do not use one "master" key with both APIs enabled.</strong> It is convenient and it is the <strong>least safe</strong> option. A key that has to work from both a browser and a server cannot be tightened to either, so one leak exposes everything — and the browser copy is public by nature. Create <strong>two</strong> keys, each properly restricted, and never a combined one. (David deleted his combined key for exactly this reason — don't add one back.)
-  </div>
-
-  <h4>Where each key goes — exact screens and fields</h4>
-  <ul>
-    <li><strong>Places API (New) — server key:</strong> <strong>Admin Panel → 🔑 Provider API Keys → the "Google Places" row → "Paste API key" → ＋ Add key</strong>. The same key can also be saved from <strong>ZaarHub Admin → Populate tab → "Google Places API Key" → Save Key</strong>. Both write the same stored key.</li>
-    <li><strong>Maps JavaScript API — browser key:</strong> the directory's <strong>SEO settings → "Google Maps API Key"</strong> field (it feeds map embeds). ZaarHub's public maps are drawn with Leaflet/OpenStreetMap and need <em>no</em> Google key at all — set this one only if a page actually renders a Google map, and keep it on referrer restriction when you do.</li>
-  </ul>
-
-  <h4>Set it once — not once per city</h4>
-  <p>A key is <strong>scoped</strong>: platform-wide, to one <strong>network</strong>, or to one <strong>directory</strong>. A key saved at <strong>network level is inherited by every city in that network</strong>, so the ZaarHub Google Places key is pasted <strong>once</strong> and all cities use it — do not paste the same key into every city. A standalone directory that is not inside a network keeps its own key. Pick the scope in the <strong>Scope</strong> dropdown in the row (platform-wide / a network / one directory) before pressing <strong>＋ Add key</strong>; the <strong>🔎 Which key is in force for a directory</strong> panel below it then shows, per provider, whether the winning key is the directory's <strong>own</strong>, <strong>inherited from its network</strong>, or the <strong>platform</strong> key — always masked.</p>
-
-  <h4>Changing a key — you do not need the old value</h4>
-  <ul>
-    <li><strong>Just paste the new one</strong> into the same field and save. There is no "confirm the old key first" step.</li>
-    <li>Keys are <strong>stored encrypted</strong> on the server, and the panel only ever shows a <strong>masked preview — the first 4 and last 4 characters</strong>. The full value is never sent back to the browser.</li>
-    <li>An <strong>empty field never means "no key"</strong>. The row itself states whether a key is stored and <strong>when it was last changed</strong> — read that, not the blank input.</li>
-  </ul>
-
-  <h4>Never paste a key into a chat, a ticket, a document or a code file</h4>
-  <p>Keys are entered <strong>in the panel</strong>, full stop. If a key has ever been shared anywhere — a chat, an email, a doc, a screenshot, in source code — treat it as leaked and <strong>rotate it</strong>: create a new key in Google Cloud, save it in the panel, then delete the old one in Google Cloud.</p>
-
-  <h4>Wrong key type, or restricted wrong — the symptom and the fix</h4>
-  <ul>
-    <li><strong>"The provided API key is invalid"</strong> on a search or an enrichment run → the wrong <em>type</em> of key, most often a <strong>Maps JavaScript</strong> key pasted into the <strong>Google Places</strong> field, or a key that was deleted/regenerated in Google Cloud. Create a <strong>Places API (New)</strong> key and paste that instead.</li>
-    <li><strong>"… is not authorized to use this service"</strong> / <strong>"API not enabled"</strong> → the Places API is not enabled on that Google Cloud project, or the key's <em>API restrictions</em> exclude it. Enable the Places API and add it to the key's allowed APIs.</li>
-    <li><strong>"Requests from referrer … are blocked"</strong> on a server-side search → the key is restricted by <strong>website referrer</strong> instead of the server's IP. Switch the restriction to <strong>IP addresses</strong> and enter the server's IP.</li>
-    <li><strong>"This IP, site or mobile application is not authorized…"</strong> when a map loads in the browser → the browser key is IP-restricted, or your domain is missing from it. Switch it to <strong>HTTP referrers</strong> and add <code>*.zaarhub.com</code> plus each custom domain.</li>
-    <li><strong>Search works but the map is blank</strong> → the server key is fine and the <strong>browser</strong> key is missing or wrong. Set the directory's <strong>Google Maps API Key</strong> in SEO settings.</li>
-  </ul>
-
-  <div class="tip-box">
-    <strong>📘 Full detail:</strong> <a href="api-keys-setup.html#google-two-keys">the API Keys Setup Guide — "Which Google key for which job"</a>, and the click-by-click Cloud-console steps under <a href="api-keys-setup.html#provider-google_places">Google Places</a>.
+    <strong>⚠️ Note:</strong> Editor's Picks are purely a curation tool — they don't change the business's subscription tier or billing. Businesses don't pay for Editor's Pick status; it's earned through admin recognition of quality.
   </div>
 </div>
 
-<!-- 20. Satellite towns (W31). Written GENERICALLY on purpose: no real town or city name
-     appears anywhere in the guides, because each directory detects its own towns from its own
-     listings and the list changes as the network grows. Screen names must match the panel:
-     nav + card "🏘 Satellite Towns", checkbox "Include satellite towns", buttons
-     "Approve this town" / "Take this town offline", statuses draft / approved / live. -->
-<div class="card" id="satellite-towns">
-  <h3><span class="emoji">🏘</span> 20. Satellite towns — the smaller towns around a city <span class="badge">Optional</span></h3>
-  <p>Every directory is built around <strong>one main city</strong>. The smaller towns around that city can each
-     get their own page on the site, with their own address, their own title and their own listings. This
-     feature is <strong>optional</strong> — a directory works completely without it — and nothing is ever published
-     by accident: <strong>a town page only goes live after you approve that town.</strong></p>
-  <p style="font-size:.85rem">You never type town names. The list is taken from the addresses of the city's own
-     listings, so it fills itself in as listings are imported or added — which is why this guide talks about
-     towns in general and never names any.</p>
 
-  <h4>Walkthrough — do this, in this order</h4>
-  <div class="step-item">
-    <div class="step-num">1</div>
-    <div class="step-text"><p>Sign in and open <code>/admin-panel.html</code>. In the left menu click
-      <strong>🏘 Satellite Towns</strong> (the card sits beside <strong>🔎 Search-engine submission</strong>).</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">2</div>
-    <div class="step-text"><p>Pick the city in the <strong>dropdown at the top of the card</strong>. The tabs below are
-      that city's own towns, and the line beside <strong>↻ Refresh</strong> says how many towns it found and how many
-      are live.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">3</div>
-    <div class="step-text"><p>Tick <strong>Include satellite towns</strong> if this city should have town pages at all.
-      Unticking it takes <em>every</em> town page of that city down at once — the approvals you already gave are kept,
-      so ticking it again brings the approved ones straight back.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">4</div>
-    <div class="step-text"><p>Click a town's tab. It shows <strong>how many listings</strong> that town has and one of
-      three states:</p>
-      <ul>
-        <li><strong>draft — not published anywhere</strong>: nobody can see a page for this town.</li>
-        <li><strong>approved — waiting for at least 3 listings before its page can publish</strong>: your decision is
-          recorded, but the page stays unpublished until the town has enough real listings.</li>
-        <li><strong>live — page is published and in the sitemap</strong>: the page exists, is linked from the city page
-          and is advertised to search engines. A live tab also prints the public address under the city.</li>
-      </ul></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">5</div>
-    <div class="step-text"><p>Press <strong>Approve this town</strong> to publish it, or <strong>Take this town offline</strong>
-      to unpublish it. The live site follows immediately — no rebuild, no waiting.</p></div>
-  </div>
 
-  <h4>What a live town actually gets</h4>
-  <ul>
-    <li>Its <strong>own address under the city</strong>, self-canonical, with a title and description of its own — never
-      a copy of the city page.</li>
-    <li>Its businesses listed with <strong>real links</strong>, a link back up to the city, and links across to the
-      city's other towns.</li>
-    <li>A line in the <strong>sitemap</strong>, and a place in the city page's town list — so the two point at each other
-      both ways.</li>
-    <li>A town with fewer than <strong>3 listings is never advertised anywhere</strong>, so you never publish an empty page
-      that makes the site look thin.</li>
-  </ul>
+<h3 id="mod-businesses">Businesses & Suppliers</h3><p>Listings, claimed businesses, opening hours, deals and B2B suppliers.</p><p><b>Per-business detail (2026-12-02).</b> Every business row now carries two extra buttons: <b>📢 Ads</b> opens every ad creative that business submitted, with its zone, size and editorial state; <b>🧾 Services</b> opens its bookable service catalogue, where you edit a row (name, price, currency, minutes, active) and press <b>Save</b>, or press <b>Delete</b> to remove it. The <b>B2B requests (RFQs)</b> card lists every request for quote and opens one to show its description, budget, deadline and bid count.</p>
 
-  <h4>Articles and towns</h4>
-  <p>In the blog editor every article can be <strong>assigned to one town</strong>. That article then appears on the
-     town's page and in the city's blog index, keeps <strong>one</strong> address, and links down into that town's real
-     businesses. An article assigned to a town the directory does not hold is refused, so a typo cannot create a page.</p>
+<h3 class="sub-item">🏬 Suppliers / B2B</h3>
 
-  <div class="tip-box">
-    <strong>⚠️ Approving a town is not a switch for extra content.</strong> If the town has fewer than three listings,
-    approving it changes nothing public — the page stays unpublished until the listings arrive. That is deliberate:
-    an approved-but-thin page is exactly what search engines treat as a low-quality page.
-  </div>
-</div>
-
-<!-- 21. API access & webhooks (W31). Screen names verified against admin-panel.html:
-     nav "🧩 API Access & Webhooks", buttons "+ Create key", "View", "Regenerate",
-     "+ Add webhook", "↻ Refresh". A customer sees only their OWN key; the platform-wide
-     list of keys and every delivery log is operator-only. -->
-<div class="card" id="api-access">
-  <h3><span class="emoji">🧩</span> 21. Connecting other software — API keys and webhooks <span class="badge">Optional</span></h3>
-  <p>Two optional ways to let something outside the panel work with your directory. Neither is needed to run a
-     directory — they exist so a buyer can plug the platform into their own website, CRM or reporting tool
-     <strong>without asking a developer</strong>.</p>
-
-  <h4>API keys — letting another app act as you</h4>
-  <div class="step-item">
-    <div class="step-num">1</div>
-    <div class="step-text"><p>Open <code>/admin-panel.html</code> and click <strong>🧩 API Access &amp; Webhooks</strong> in
-      the left menu.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">2</div>
-    <div class="step-text"><p>Under <strong>API keys</strong> type a <strong>Name</strong> you will recognise later
-      ("Website integration"), optionally type <strong>Scopes</strong> (comma-separated, e.g. <code>read, write</code>),
-      then press <strong>+ Create key</strong>. The key appears in the list with the date it was created.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">3</div>
-    <div class="step-text"><p><strong>View</strong> shows the key — you are asked for your password again, because this is
-      the one screen that reveals a secret. <strong>Regenerate</strong> replaces the key (the old one stops working
-      immediately — that is how you revoke a leaked key). <strong>Delete</strong> removes it for good.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">4</div>
-    <div class="step-text"><p>Give the key to the outside app <strong>once</strong>. It carries your own permissions, so
-      treat it exactly like your password: never put it in a chat, a document or a public page. A customer account sees
-      only its own key — it can never list or touch anyone else's.</p></div>
-  </div>
-
-  <h4>Webhooks — telling another system when something happens</h4>
-  <div class="step-item">
-    <div class="step-num">1</div>
-    <div class="step-text"><p>Same screen, lower half. Paste the <strong>Endpoint URL</strong> of the system that should
-      be told about changes (for example <code>https://example.com/hooks/zaarhub</code>). Optionally add a
-      <strong>Signing secret</strong>, which lets that system verify the message really came from your directory.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">2</div>
-    <div class="step-text"><p>Tick the <strong>Events</strong> you care about (business created / updated / deleted,
-      reviews created / approved / rejected, directories, and so on) — or tick <code>*</code> for all of them — then
-      press <strong>+ Add webhook</strong>. A webhook with no event ticked is refused.</p></div>
-  </div>
-  <div class="step-item">
-    <div class="step-num">3</div>
-    <div class="step-text"><p>Deliveries arrive a few seconds after the change. <strong>↻ Refresh</strong> reloads the
-      list, the <strong>Events</strong> column shows what that webhook is subscribed to, and under it you can see recent
-      deliveries with their result and the other system's response code — so you can prove it is receiving, without
-      reading any log file. <strong>Pause</strong> stops deliveries without deleting the webhook.</p></div>
-  </div>
-
-  <div class="tip-box">
-    <strong>⚠️ If the other end is wrong, nothing is lost.</strong> A failed delivery is recorded against the webhook
-    with its error, and your data is unaffected. Fix the address and the next change goes through. The platform-wide list
-    of every key and every delivery belongs to the platform operator, not to an individual directory owner.
-  </div>
-</div>
-
-<!-- 22. Plans, subscriptions and featured deals (2026-11-11, W31).
-     Real control names taken from admin-panel.html: "💠 Plan Tiers", "🧾 Plan Subscriptions",
-     "🎁 Deals" (Filter / only spotlighted / ↻ Refresh). No city or town names, on purpose. -->
 <div class="card">
-  <h3><span class="emoji">💠</span> 22. Plans, subscriptions and featured deals <span class="badge">Optional</span></h3>
-  <p>If you charge businesses for a paid plan, or sell a spotlight position to a deal, these are the three
-     cards that do it. A directory that never charges anyone works perfectly with all three left alone —
-     which is why this section is marked optional.</p>
-
-  <h4>💠 Plan Tiers — the plans you offer</h4>
+  <h3><span class="emoji">📋</span> B2B Pages Monitoring</h3>
+  <p>Three server-rendered B2B pages are available for your directory network. As an admin, you should monitor their usage and content:</p>
   <ul>
-    <li><strong>Where:</strong> <strong>Admin Panel → 💠 Plan Tiers</strong>.</li>
-    <li><strong>What you edit:</strong> each tier's <strong>price</strong>, its <strong>limits</strong> and its
-      <strong>feature gates</strong> (which parts of the product that tier unlocks), then press <strong>Save</strong>.
-      Changes apply immediately to every directory that uses the tier — there is no rebuild and no waiting.</li>
-    <li><strong>Monthly point allowance</strong> — the loyalty credit a subscription prepays each month. Size it
-      against what a point actually costs you to pay out, not against its face value, or a generous plan costs
-      you money on every active member.</li>
-    <li><strong>Checkout embeds (Monthly + Yearly)</strong> — paste an <strong>iframe URL or embed code</strong> for
-      EACH billing cycle. ScalePay's <code>priceConfig</code> holds one price object, so monthly and yearly are two
-      separate checkouts — a business buying monthly gets the monthly embed, yearly gets the yearly one.
-      <strong>Payment page link</strong> is the fallback: a hosted page that opens in a new tab (Stripe/PayPal
-      checkout pages can't be iframed, so keep that link separate).</li>
-  </ul>
-
-  <h4>🧾 Plan Subscriptions — who is on a paid plan</h4>
-  <ul>
-    <li><strong>Where:</strong> <strong>Admin Panel → 🧾 Plan Subscriptions</strong>.</li>
-    <li><strong>Adding one:</strong> press <strong>Add a subscription</strong>, then type at least two letters in
-      <strong>Business</strong> to search for the business, pick its <strong>Plan</strong>, and record the
-      <strong>amount</strong>, the <strong>billing cycle</strong> and the <strong>dates</strong>.</li>
-    <li><strong>Paid somewhere else?</strong> If the customer pays through another checkout, paste that
-      subscription or order reference in the reference box — the record then says who is paying, how much and
-      through what, instead of guessing.</li>
-    <li><strong>Changing or ending one:</strong> open the row and edit or remove it. Nothing here takes money by
-      itself; it is the record of what a business owes and what it is entitled to.</li>
-  </ul>
-
-  <h4>🎁 Deals — putting a deal in the spotlight</h4>
-  <ul>
-    <li><strong>Where:</strong> <strong>Admin Panel → 🎁 Deals</strong>. Every deal across every directory is listed
-      here; <strong>Filter → only spotlighted</strong> narrows it, <strong>↻ Refresh</strong> reloads the list.</li>
-    <li><strong>The two flags:</strong> <strong>Featured</strong> puts the deal in its own directory's featured feed
-      (the address is <code>/deals/featured</code>); <strong>ZaarHub</strong> lifts it into the network-wide
-      spotlight on the home page. A business can set these from its own portal; this card is how the operator does
-      the same on their behalf.</li>
-    <li><strong>Dates come first:</strong> a deal only reaches a shopper while its own <strong>Runs</strong> dates
-      cover today. An expired deal shows to nobody, no matter which flag is on — press <strong>Renew 30 days</strong>
-      first, then flag it.</li>
+    <li><strong>RFQ Marketplace</strong> (<code>/rfq-marketplace</code>) — Businesses post Request-for-Quote listings. Review RFQ volume and supplier response rates periodically to gauge marketplace health.</li>
+    <li><strong>Co-op Hub</strong> (<code>/coop-hub</code>) — Cooperative purchasing and partnership hub. Monitor which directories are participating and flag any inappropriate partnership listings.</li>
+    <li><strong>Lead Exchange</strong> (<code>/lead-exchange</code>) — Business lead marketplace. Watch for lead quality and ensure all participants follow directory terms of service.</li>
   </ul>
   <div class="tip-box">
-    <strong>💡 Nothing here is required to launch.</strong> Set the plans before you sell a plan, and flag a deal only
-    when the business has paid for the position.
+    <strong>💡 Tip:</strong> All three B2B pages are server-side rendered for SEO and fast loading. They use the same design system as the rest of the platform. Check each page after major deployments to ensure rendering is working correctly.
   </div>
 </div>
 
-<!-- 23. Adding your own code to a city's pages (2026-11-11, W31).
-     Real control names from portal.html drawSEO(): "🔍 SEO Settings" card, "Custom Header HTML (head)",
-     "Custom Body HTML (after <body>)", "Custom Footer HTML (before </body>)", 💾 Save. -->
+
+
+<h3 class="sub-item">🧭 Supplier Prospecting</h3>
+
+<h3 id="mod-suppliers">Supplier prospecting</h3><p>Internal sourcing: search, save a prospect, convert it to a supplier.</p>
+
+<h2 class="menu-section" id="content-seo">Content &amp; SEO</h2>
+
+<h3 class="sub-item">🧩 Services &amp; Cities</h3>
+
+<p class="brief">The service catalogue and its service-location pages.</p>
+
+<h3 class="sub-item">🧱 Programmatic Pages</h3>
+
+<p class="brief">City SSR pages and other programmatically generated pages.</p>
+
+<h3 class="sub-item">🗓 Topics &amp; Authors</h3>
+
+<p class="brief">Blog topics and authors.</p>
+
+<h3 class="sub-item">⚙️ SEO &amp; Schema</h3>
+
+<h3 id="mod-seo">SEO, content & articles</h3><p>Sitemaps, search-engine submission, content families and sponsored articles.</p>
+
 <div class="card">
-  <h3><span class="emoji">🧷</span> 23. Adding your own code to a city's pages <span class="badge">Optional</span></h3>
+  <h3><span class="emoji">🧷</span> Adding your own code to a city's pages <span class="badge">Optional</span></h3>
   <p>Some things cannot be done with a checkbox: a verification tag from an advertising platform, a chat widget,
      a tracking snippet. For those there are <strong>three code boxes</strong> that inject what you paste into one
      city's pages. Use them only when a provider has given you an exact snippet to paste.</p>
@@ -943,136 +1275,26 @@ a:hover{text-decoration:underline}
   </div>
 </div>
 
-<!-- 24. What only the owner can do — the setup checklist (2026-09-23).
-     Items 1-6 are panel-only and a VA can do them; 7 needs a decision, 8 needs DNS access.
-     Item 7 is deliberately marked PENDING: the CoreSwift connection API exists but has no
-     admin screen yet, so the guide must NOT send anyone to a screen that is not there. -->
-<div class="card" id="david-setup-checklist">
-  <h3><span class="emoji">✅</span> 24. What only you can do — the setup checklist</h3>
-  <p>Everything below needs something a machine can't supply: a key from a provider console, a business
-     decision (which gateway, which CRM account), or a DNS record. <strong>None of it is done yet</strong>,
-     and none of it can be done from code. Tick each line as it's finished — every line names the
-     <strong>exact panel screen</strong>, so a VA can work straight down the list.</p>
-  <p style="font-size:.85rem">The panel lives at <code>https://zaarhub.com/admin-panel.html</code>. Each
-     screen below is a section on that page, in the order the links appear at the top.</p>
 
-  <div class="step-item">
-    <div class="step-num">1</div>
-    <div class="step-text">
-      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Rotate the two Google keys.</strong></label><br>
-      <strong>Why:</strong> the keys were shared in a chat/message, so treat them as <strong>seen</strong> and replace them.<br>
-      <strong>How:</strong> Google Cloud console → <strong>Credentials</strong> → create a new key → restrict it
-      (<strong>Places API (New)</strong> by <strong>server IP address</strong>; <strong>Maps JavaScript</strong> by
-      <strong>website / HTTP referrer</strong>) → paste it into the matching labelled field below → then
-      <strong>delete the old key</strong> in Google Cloud. Which key is which is section 19 above.<br>
-      <strong>Where:</strong> the server key goes in <strong>Admin Panel → 🔑 Provider API Keys → the "Google Places"
-      row → "Paste API key" → ＋ Add key</strong>; the browser key goes in the directory's
-      <strong>SEO settings → "Google Maps API Key"</strong>.<br>
-      <strong>Rule:</strong> keys are entered <em>in the panel</em> — never in a chat, ticket, document or code
-      file. The panel only ever shows a <strong>masked preview (first 4 + last 4 characters)</strong>, and an
-      <strong>empty box never means "no key"</strong>; the row itself says when a key is stored and when it last changed.</p>
-    </div>
-  </div>
 
-  <div class="step-item">
-    <div class="step-num">2</div>
-    <div class="step-text">
-      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Pick a payment provider and enter its key.</strong></label><br>
-      <strong>Why:</strong> <strong>no gateway is set</strong>, so checkout refuses and payouts stay pending.<br>
-      <strong>Where:</strong> <strong>Admin Panel → 💳 Payment Gateways</strong> — connect Stripe and/or PayPal.
-      A gateway <strong>cannot be switched on without its webhook verification value</strong>, and the receiver
-      refuses any event it can't verify, so enter that too.</p>
-    </div>
-  </div>
+<p class="brief">Page title, description, keywords, schema and the three code-injection boxes.</p>
 
-  <div class="step-item">
-    <div class="step-num">3</div>
-    <div class="step-text">
-      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Enter email credentials, per directory.</strong></label><br>
-      <strong>Why:</strong> with none set, <strong>statement emails and reminders are skipped</strong> — the panel
-      reports the service as "not configured".<br>
-      <strong>Where:</strong> <strong>Admin Panel → ✉️ Email / SMTP</strong> — choose the directory, fill
-      <strong>From name</strong>, <strong>From email</strong>, <strong>Reply-to</strong> and the transport
-      credentials, then press <strong>Send test email</strong> and confirm it arrives.</p>
-    </div>
-  </div>
+<h3 class="sub-item">♻️ Repurpose &amp; Links</h3>
 
-  <div class="step-item">
-    <div class="step-num">4</div>
-    <div class="step-text">
-      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Turn ZaarCash earning ON.</strong></label><br>
-      <strong>Why:</strong> the <strong>ZaarCash-per-redemption rate is still 0</strong>, so customers earn
-      <strong>nothing</strong> when they redeem.<br>
-      <strong>Where:</strong> <strong>Admin Panel → ⭐ Loyalty Programmes</strong> — set the units per
-      <strong>redemption</strong> (and per <strong>check-in</strong> and <strong>visit</strong> if you use them).
-      A rate of <strong>0 switches that source off</strong>, so a 0 here is a deliberate "no earning", not a default.</p>
-    </div>
-  </div>
+<p class="brief">Repurpose content and manage internal links.</p>
 
-  <div class="step-item">
-    <div class="step-num">5</div>
-    <div class="step-text">
-      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Set the clearinghouse settlement settings.</strong></label><br>
-      <strong>Where:</strong> <strong>Admin Panel → 🏦 Clearinghouse Settlement</strong> — set
-      <strong>Settlement enabled</strong>, <strong>Cycle day (1–28)</strong>, the issue/redeem rates, minimum
-      payout and <strong>ZaarCash expiry (days)</strong>, then <strong>Save settlement settings</strong>.<br>
-      <strong>Note:</strong> with no payment provider configured (item 2) a settlement run cannot pay out — it
-      stays <strong>pending</strong>, by design.</p>
-    </div>
-  </div>
+<h3 class="sub-item">🗺️ Sitemaps</h3>
 
-  <div class="step-item">
-    <div class="step-num">6</div>
-    <div class="step-text">
-      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Author the onboarding questionnaire(s), then test the flow.</strong></label><br>
-      <strong>Where:</strong> <strong>Admin Panel → ✍️ Onboarding Questionnaires</strong> — write the questions
-      for each audience (<strong>customer, supplier, business</strong>), then <strong>Publish</strong> it: a
-      <strong>draft never reaches the public</strong>. Finally walk each onboarding flow end to end yourself.<br>
-      <strong>What it does:</strong> completing a questionnaire credits the network currency
-      (<strong>100 units = US$1</strong>) through the native loyalty programme and pushes the answers to
-      CoreSwift; if the CRM is unreachable the answers and the currency still land, and the reason is recorded
-      on the response.</p>
-    </div>
-  </div>
+<p class="brief">Sitemaps and search-engine submission.</p>
 
-  <div class="step-item" style="border-color:#fcd34d;background:#fffbeb">
-    <div class="step-num" style="background:#d97706">7</div>
-    <div class="step-text">
-      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Decide the canonical CoreSwift account for the ZaarHub network, and connect it.</strong> <span style="color:#d97706;font-weight:700">⏳ PENDING — not yet a screen in the panel</span></label><br>
-      <strong>Decision (do this now):</strong> from the candidates in the audit, choose the <strong>one</strong>
-      CoreSwift account the ZaarHub network should own its leads in.<br>
-      <strong>Connect (wait for the screen):</strong> the connection is <strong>not yet available from the
-      panel</strong> — the "Integration settings →" button leads to a section that does not exist. Until that
-      screen ships, the connection <strong>cannot be made from the panel</strong>. This is written down here
-      as <strong>pending</strong> rather than sending you to a screen that is not there.</p>
-    </div>
-  </div>
+<h3 class="sub-item">🏢 B2B Toggles</h3>
 
-  <div class="step-item">
-    <div class="step-num">8</div>
-    <div class="step-text">
-      <p><label><input type="checkbox" style="margin-right:8px;transform:scale(1.2);vertical-align:middle"><strong>Point DNS for whatever domain mapping is chosen.</strong></label><br>
-      <strong>Where:</strong> <strong>Admin Panel → 🌐 Domains, Subdomains &amp; Subfolders</strong> — choose
-      <strong>a subdomain of the network</strong> (e.g. <code>palm-bay.zaarhub.com</code>), <strong>its own
-      custom domain</strong>, or <strong>a subfolder of a host</strong> (e.g. <code>zaarhub.com/palm-bay</code>),
-      then <strong>＋ Add mapping</strong>.<br>
-      <strong>Why it needs you:</strong> the code side can be done from the panel, but a mapping only goes live
-      once <strong>DNS resolves</strong>. After creating the record, press <strong>Check live</strong> — a host
-      whose DNS still resolves elsewhere is reported <strong>not live</strong>, never as working.</p>
-    </div>
-  </div>
+<p class="brief">Turn the B2B surfaces (RFQ marketplace, co-op hub, lead exchange) on or off per directory.</p>
 
-  <div class="tip-box">
-    <strong>✅ How to use this list:</strong> items <strong>1–6</strong> are panel-only work a VA can complete
-    with a provider login. Item <strong>7</strong> needs your decision first (and a screen that doesn't exist
-    yet). Item <strong>8</strong> needs the domain's DNS access. Nothing below item 1 is optional — until each
-    is done, the matching feature is silent, refusing, or earning zero.
-  </div>
-</div>
-
+<h3 class="sub-item">📝 Blog Features</h3>
 
 <div class="card" id="city-blog">
-  <h3><span class="emoji">📝</span> 18. City Blog &amp; Guides</h3>
+  <h3><span class="emoji">📝</span> City Blog &amp; Guides</h3>
   <p>Every city has its own blog at <code>/&lt;city&gt;/blog</code>. It is not a separate site and has no theme of
      its own: it inherits the city's colours, fonts, header and navigation automatically, so it always looks like
      part of the directory.</p>
@@ -1125,158 +1347,181 @@ a:hover{text-decoration:underline}
 </div>
 
 
-<div class="card" id="night-day">
-  <h3><span class="emoji">🌓</span> 25. Night and day mode</h3>
-  <p>Every console has a <strong>Night mode / Day mode</strong> switch so it is not stuck in one look. It lives in the
-     header of the admin panel and each portal: <code>/admin-panel</code>, <code>/portal</code>, <code>/visitor</code>,
-     <code>/supplier</code>.</p>
+
+
+<h3 id="mod-blog">Blog features</h3><p>Content decay, internal links, AEO scoring, schema, guardrails, business facts and community posts.</p><p><b>What each row can do (2026-12-02).</b> Business facts rows have <b>Edit</b> (change the text, saved with PUT) and <b>Delete</b>. The Internal Links tab has a <b>Remove an existing link</b> card: pick the post that carries the link and the post it points at, then press <b>Remove link</b>. The new <b>🗣️ Community posts</b> tab lists published community posts and opens one to read the exact record a visitor sees.</p>
+
+<h2 class="menu-section" id="ads-campaigns">Ads &amp; Campaigns</h2>
+
+<h3 class="sub-item">📢 Ad Zones</h3>
+
+<h3 id="mod-ads">Ad zones, revenue, bookings & polls</h3><p>The six ad slots per directory, earnings, bookings and polls.</p><p><b>Sponsored listings (2026-12-02).</b> The Sponsored Listings card lists every paid slot. <b>Pause</b> takes a sponsorship down without deleting it, <b>Activate</b> puts it back, and <b>Delete</b> removes the paid slot record once the run is over.</p>
+
+<h3 class="sub-item">💰 Ad Revenue</h3>
+
+<p class="brief">Earnings from the ad slots.</p>
+
+<h3 class="sub-item">📅 Ad Bookings</h3>
+
+<p class="brief">Bookings for ad slots.</p>
+
+<h3 class="sub-item">🗳️ Polls</h3>
+
+<div class="card">
+  <h3><span class="emoji">📊</span> Micro-Polls</h3>
+  <p>Create one-question polls for your directory:</p>
   <ul>
-    <li>Click <strong>☀️ Day mode</strong> or <strong>🌙 Night mode</strong> to flip it.</li>
-    <li>The choice is remembered between visits and survives signing out.</li>
-    <li>Until a person chooses, the console follows the device's own light/dark setting — no one is handed the wrong theme.</li>
-    <li>There is no flash on load: the theme is applied before the page paints.</li>
+    <li><strong>Polls tab</strong> — create polls with question + up to 8 options + optional end date</li>
+    <li><strong>Auto-close</strong> polls on end date, or close manually anytime</li>
+    <li><strong>Visitors vote once</strong> per poll, see live percentage bars after voting</li>
+    <li>Polls appear as a sidebar widget on directory pages</li>
   </ul>
 </div>
 
-<div class="card" id="mcp-bot">
-  <h3><span class="emoji">🤖</span> 26. MCP / Bot Access</h3>
-  <p>Multi-Directory is administered by bots over two doors. The admin panel's <strong>🤖 MCP / Bot Access</strong> tab
-     shows both addresses, and <strong>🧩 API Access &amp; Webhooks</strong> is where a directory key is issued and replaced.</p>
-  <p>The <strong>MCP / Bot Access</strong> tab shows a <strong>key card at the top</strong>: pick a directory and its key is
-     listed by prefix only, with <strong>View</strong> (shows the full key — one click, and every view is recorded) and
-     <strong>Copy</strong> (puts it on your clipboard without showing it on screen). That card never rotates a key. To
-     replace one, go to <strong>🧩 API Access &amp; Webhooks → Directory keys (MCP door)</strong>, which keeps
-     <strong>View, Copy, Rotate and Revoke</strong>.</p>
-  <p>Give a bot both addresses plus a directory's API key. The key is what keeps directories separate: a directory
-     owner's key reaches only their own directory; the operator's key reaches every directory. A bot for one directory
-     can never control another.</p>
-  <p>MCP here is for the platform operator or a directory's own key, not for a company account. An account-level key
-     (one with no directory) is refused at the MCP door by design.</p>
+
+
+<h3 class="sub-item">📰 Sponsored Articles</h3>
+
+<p class="brief">Sponsored articles and content.</p>
+
+<h3 class="sub-item">✉️ Newsletters</h3>
+
+<p class="brief">Newsletter campaigns.</p>
+
+<h3 class="sub-item">📬 Newsletter Adverts</h3>
+
+<p class="brief">Adverts inside newsletters.</p>
+
+<h3 class="sub-item">🚀 Landing Pages</h3>
+
+<p class="brief">Landing pages.</p>
+
+<h3 class="sub-item">📰 Blog Templates</h3>
+
+<p class="brief">Blog templates.</p>
+
+<h2 class="menu-section" id="loyalty-rewards">Loyalty &amp; Rewards</h2>
+
+<h3 class="sub-item">⭐ Loyalty Programmes</h3>
+
+<div class="card">
+  <h3><span class="emoji">🏆</span> Native Loyalty &amp; Clearinghouse Architecture</h3>
+  <p>The ZaarHub Loyalty Program is <strong>native to the Multi-Directory platform</strong>. Loyalty capability is built into every directory — there is no separate IncentiveSwift engine. Each directory admin creates and configures their own loyalty programmes, and members are the directory's visitor accounts. The native <strong>clearinghouse</strong> handles ZaarCash billing, reimbursement, and expiry.</p>
+
+  <p><strong>The programme rules the guides state as fact (ZaarHub's current settings):</strong></p>
+  <ul>
+    <li><strong>Currency:</strong> ZaarCash 💎 — never "points" or "credits"</li>
+    <li><strong>Earn:</strong> 1 ZaarCash per $1.00 of earnable spend at any participating business</li>
+    <li><strong>Value:</strong> 100 ZaarCash = $1.00 (1 ZaarCash = 1¢)</li>
+    <li><strong>Redemption cap:</strong> at most 10% of a bill may be paid with ZaarCash</li>
+    <li><strong>Minimum:</strong> a member must bank at least 100 ZaarCash before redeeming</li>
+    <li><strong>Free items:</strong> free or fully discounted items earn nothing — only the paid subtotal earns</li>
+    <li><strong>Network-wide:</strong> earned and spent across every ZaarHub city; new cities join the same programme automatically</li>
+    <li><strong>Opt-in:</strong> only businesses that sign up participate — they show the ZaarCash 💎 badge</li>
+    <li><strong>Native:</strong> it is ZaarHub's own programme, not a third-party service</li>
+  </ul>
+  <div class="warn-box">
+    <strong>⭐ Every one of those numbers is a per-programme setting, not a constant.</strong> Edit them in the admin panel's <strong>⭐ Loyalty Programmes</strong> card: the <strong>earn rate</strong> (ZaarCash per $1 spent), the <strong>redemption cap %</strong> (max % of a bill payable), the <strong>minimum balance to redeem</strong>, whether <strong>free items earn nothing</strong>, and the currency's <strong>name and icon</strong> — plus the <strong>per-check-in</strong>, <strong>per-visit</strong> and <strong>per-redemption</strong> rates. A programme may be scoped to one directory or a whole network (ZaarHub runs a single network-wide programme). Another directory could call its currency something else and run different numbers — same code, different settings.
+  </div>
+
+  <h3 id="zaarcash-loyalty">🛡️ Your ZaarCash obligations — the administrator's view</h3>
+  <p>The settings above are more than configuration: because the programme is customer-facing, <strong>the numbers you choose are the promises customers see</strong>. Publish your terms — earning rates, cap, minimum and expiry — and keep them accurate here, in the loyalty guide, and in the panel. Promotional and gift-card style rules vary by state and country; confirm what applies to you before launch, including whether unredeemed balances must be honoured or may expire.</p>
+  <p style="margin-top:14px;"><a href="loyalty-guide.html#for-administrators"><strong>Read the full ZaarCash programme guide for administrators →</strong></a></p>
+  <div style="background:#fef2f2;border:1px solid #fca5a5;border-left:6px solid #ef4444;border-radius:0 10px 10px 0;padding:18px 22px;margin:20px 0 8px;">
+    <span style="display:block;font-size:0.72rem;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#b91c1c;margin-bottom:8px;">⚠️ Disclaimer — for administrators</span>
+    <p style="margin:0 0 10px;color:#7f1d1d;font-size:0.88rem;line-height:1.65;">You are configuring a customer-facing rewards scheme, so the settings you choose are the promises customers see. Publish your terms (earning rates, cap, minimum, expiry) and keep them accurate in this guide and in the panel.</p>
+    <p style="margin:0 0 10px;color:#7f1d1d;font-size:0.88rem;line-height:1.65;">Promotional and gift-card style rules vary by state and country — confirm what applies to you before launch, including whether unredeemed balances must be honoured or may expire.</p>
+    <p style="margin:0;color:#7f1d1d;font-size:0.88rem;line-height:1.65;">The platform stores and applies your settings; it does not decide them, does not reimburse redeemed value, and gives no warranty that a particular configuration is lawful or profitable in your jurisdiction.</p>
+  </div>
+
+    <p><strong>Where you manage all of this:</strong> the <strong>⭐ Loyalty Programmes</strong> card in the admin panel. From there you create a programme, set its earn rate, cap and minimum balance, add membership tiers, build the reward catalogue, and approve pending redemptions.</p>
+
+  <p><strong>The scanner:</strong> a participating business uses a phone camera to scan a customer's QR code and record a check-in, a purchase (which earns ZaarCash on the paid amount) or a redemption. It works offline and stores nothing on the phone.</p>
+
+  <p><strong>What a customer sees:</strong> on every business page, a signed-in member sees their tier badge, their ZaarCash balance and their own scannable QR code. A visitor who hasn't joined yet sees a <strong>Join</strong> button.</p>
+
+  <p><strong>Per-directory switch:</strong> loyalty can be turned on or off for each directory from the panel, so a directory that isn't ready simply doesn't show loyalty to its visitors.</p>
 </div>
 
-<div class="card" id="your-companies-vs-customers">
-  <h3><span class="emoji">🏢</span> 27. Your companies vs Customers — and giving a company its own account</h3>
-  <p>The <strong>🔑 Support Sessions</strong> tab has two lists, and the difference decides what you see where:</p>
+
+
+<p class="brief">The earn rate, redemption cap, minimum balance and free-item treatment are all per-programme settings edited on the <strong>⭐ Loyalty Programmes</strong> card; a rate of 0 switches that earning source off.</p>
+
+<h3 class="sub-item">⭐ ZaarCash Messaging</h3>
+
+<h3 id="mod-loyalty">Loyalty programmes & ZaarCash messaging</h3><p>Earning rates, tiers, badges and loyalty messages.</p>
+
+<h3 class="sub-item">🎁 Referrals</h3>
+
+<h3 id="mod-rewards">Referrals & signup rewards</h3><p>The referral programme and the reward granted at signup.</p>
+
+<div class="card">
+  <h3><span class="emoji">👥</span> Referrals &amp; ZaarCash</h3>
+  <p>Admins verify and manage referrals:</p>
   <ul>
-    <li><strong>Your companies</strong> — the directories <em>you</em> own. These are your own businesses, not
-        customers, so they never appear in the customer list.</li>
-    <li><strong>Customers</strong> — the accounts that belong to paying customers. Only these are customers.</li>
+    <li><strong>Referrals tab</strong> — tabbed view: Pending | Verified | Paid</li>
+    <li><strong>Pending</strong> — shows referrer, referee, direction, and action buttons</li>
+    <li><strong>Verify</strong> button — marks referral as paid and grants ZaarCash to the referrer via the native loyalty engine</li>
+    <li><strong>Reject</strong> button — marks as rejected</li>
+    <li>Summary cards: Total referrals, Pending count, Total ZaarCash awarded</li>
+    <li>Amounts by direction: visitor→visitor: 50, business→business: 200 (2×), business→visitor: 50, visitor→business: 100</li>
   </ul>
-  <p>Each company row shows what is actually behind it. A company that exists only as a directory says
-     <strong>“No account”</strong> and offers <strong>“Give it an account”</strong>: pressing it creates a real,
-     separate login for that company (its own name, address and password). The account is marked as
-     <strong>yours</strong> the moment it is created, so it <strong>stays out of the Customers list</strong> — a
-     second press tells you the account already exists and creates nothing.</p>
-  <p><strong>Sign in as</strong> opens the account the row actually points at — the company's own account. It never
-     drops you into your own admin account, and a company with no account of its own offers no button at all.</p>
-  <h4>Seeing your companies inside the customer list</h4>
-  <p>Tick <strong>“Include your own companies' accounts (badged)”</strong> above the Customers table. Your companies'
-     accounts then appear there wearing a <strong>YOUR COMPANY</strong> badge, and the count line separates them:
-     <em>“1 customer · 1 of your own (badged)”</em>. With the box unticked they are gone again. The badge is the
-     signal that the row is yours, not a customer — the count of customers never includes them.</p>
-  <p><strong>Why it works like this:</strong> a company is a directory you own; its account is a separate login.
-     Those are two different things, and the panel keeps them apart so a company of yours can never be mistaken
-     for — or counted as — a customer of your own platform.</p>
 </div>
+
+
+
+<h3 class="sub-item">🪙 Signup Rewards</h3>
+
+<p class="brief">The reward granted at signup.</p>
+
+<h3 class="sub-item">🧠 Loyalty</h3>
+
+<p class="brief">Advanced loyalty management — credit rates, purchase PINs, offers, badges, QR codes and scan history.</p>
+
+<h2 class="menu-section" id="insights-moderation">Insights &amp; Moderation</h2>
+
+<div class="card">
+  <h3><span class="emoji">🔍</span> Fraud Monitoring</h3>
+  <p>Fraud detection is one of the most critical admin functions. The system flags suspicious transactions automatically, but you need to investigate.</p>
+  <p><strong>What to look for:</strong></p>
+  <ul>
+    <li><strong>Unusual patterns</strong> — A single customer earning ZaarCash at many different businesses in a short period, or a business seeing unusual redemption spikes</li>
+    <li><strong>PIN misuse</strong> — Multiple verification failures with the same PIN, or verifications occurring at odd hours with no customers present</li>
+    <li><strong>Self-referral loops</strong> — Multiple accounts referring themselves using different emails or phone numbers</li>
+    <li><strong>Inflated purchase amounts</strong> — A business consistently reporting purchases much higher than their average ticket, especially when the customer is a frequent visitor</li>
+    <li><strong>Collusion indicators</strong> — The same customer and business transacting many times in a day with identical amounts</li>
+  </ul>
+  <div class="step-item">
+    <div class="step-num">🔎</div>
+    <div class="step-text"><p><strong>Review process:</strong> Open the flagged transaction → review the customer history and business history → check for matching IPs or account creation dates → make a determination: dismiss flag, warn the party, or escalate for suspension.</p></div>
+  </div>
+  <div class="danger-box">
+    <strong>🚨 Escalation:</strong> If you confirm fraud, immediately suspend the involved accounts and document everything. Notify your supervisor and the security team within 24 hours.
+  </div>
+</div>
+
+
+
+<h3 class="sub-item">📈 Demand Analytics</h3>
+
+<h3 id="mod-analytics">Demand analytics & calls</h3><p>Demand curves, rollups, exports and call logs.</p>
+
+<h3 class="sub-item">📞 Calls</h3>
+
+<p class="brief">Call logs.</p>
+
+<h3 class="sub-item">📥 Submission Queue</h3>
+
+<h3 id="mod-submissions">Submission queue & reviews</h3><p>Public business submissions and reviews awaiting moderation.</p>
+
+<h3 class="sub-item">⭐ Reviews</h3>
+
+<p class="brief">Reviews awaiting moderation.</p>
 
 <a href="/guides/index.html" class="back-link">← Back to All Guides</a>
 
 </div>
 
-
-<div class="card" id="console-modules">
-  <h2>🧩 The operator console, one module per area</h2>
-  <p>The admin console is one page built from module files — one file per area — served at
-  <code>/admin-panel</code>. Nothing lives in an unlinked page any more: the admin pages that used
-  to have their own URLs (Branding &amp; Company, Blog Features, Analytics, Pricing, the raw Operator
-  Console) are modules of this console, and their old addresses redirect here to the matching screen.</p>
-  <p>Every screen carries an inline <b>📘 How this screen works</b> panel with the short version;
-  this table is the long version and the anchors below are what those panels link to.</p>
-  <table style="width:100%;border-collapse:collapse;font-size:.9rem">
-    <thead><tr><th style="text-align:left;padding:6px">Screen</th><th style="text-align:left;padding:6px">What it does</th></tr></thead>
-    <tbody>
-<tr><td><a href="#mod-directories">Directories</a></td><td>Create city or standalone directories; platform stats.</td></tr>
-<tr><td><a href="#mod-businesses">Businesses & Suppliers</a></td><td>Listings, claimed businesses, opening hours, deals and B2B suppliers.</td></tr>
-<tr><td><a href="#mod-trust">Trust & Guarantee</a></td><td>Guarantee copy, cost guides and per-directory local notices.</td></tr>
-<tr><td><a href="#mod-api-keys">Integration Center / API keys</a></td><td>Provider keys and per-directory API keys for the MCP door.</td></tr>
-<tr><td><a href="#mod-settings">Directory details, domains & networks</a></td><td>The canonical identity record, subdomains, networks and directory events.</td></tr>
-<tr><td><a href="#mod-plans">Plans, subscriptions & payment gateways</a></td><td>Tiers, subscriptions, Stripe/PayPal credentials, clearinghouse and pricing.</td></tr>
-<tr><td><a href="#mod-email">Email, templates & audience</a></td><td>Sending identity, templates, campaigns, subscribers and audience lists.</td></tr>
-<tr><td><a href="#mod-analytics">Demand analytics & calls</a></td><td>Demand curves, rollups, exports and call logs.</td></tr>
-<tr><td><a href="#mod-ads">Ad zones, revenue, bookings & polls</a></td><td>The six ad slots per directory, earnings, bookings and polls.</td></tr>
-<tr><td><a href="#mod-operator">Operator tools</a></td><td>Support sessions, legal pages and site configuration. Also the raw endpoint console.</td></tr>
-<tr><td><a href="#mod-webhooks">API access, webhooks & CoreSwift</a></td><td>Operator API keys, webhooks, the CoreSwift connection and entity sync.</td></tr>
-<tr><td><a href="#mod-seo">SEO, content & articles</a></td><td>Sitemaps, search-engine submission, content families and sponsored articles.</td></tr>
-<tr><td><a href="#mod-loyalty">Loyalty programmes & ZaarCash messaging</a></td><td>Earning rates, tiers, badges and loyalty messages.</td></tr>
-<tr><td><a href="#mod-branding">Homepage & branding</a></td><td>Homepage sections, featured listings, legal pages, branding and company populate.</td></tr>
-<tr><td><a href="#mod-rewards">Referrals & signup rewards</a></td><td>The referral programme and the reward granted at signup.</td></tr>
-<tr><td><a href="#mod-transfers">Ownership transfers</a></td><td>Move a listing or directory to another owner, with fee and audit trail.</td></tr>
-<tr><td><a href="#mod-data">Data enrichment, data company & export</a></td><td>Enrichment cycles, Places/Yelp lookup and complete export.</td></tr>
-<tr><td><a href="#mod-submissions">Submission queue & reviews</a></td><td>Public business submissions and reviews awaiting moderation.</td></tr>
-<tr><td><a href="#mod-cities">Satellite towns & network data</a></td><td>Satellite towns and every per-city dataset in one filtered list.</td></tr>
-<tr><td><a href="#mod-categories">Industries / categories</a></td><td>The template_categories taxonomy behind listings and onboarding.</td></tr>
-<tr><td><a href="#mod-responses">Onboarding questionnaires & responses</a></td><td>Build questionnaires, publish them and read every answer.</td></tr>
-<tr><td><a href="#mod-suppliers">Supplier prospecting</a></td><td>Internal sourcing: search, save a prospect, convert it to a supplier.</td></tr>
-<tr><td><a href="#mod-blog">Blog features</a></td><td>Content decay, internal links, AEO scoring, schema, guardrails and business facts.</td></tr>
-    </tbody>
-  </table>
-  <h3 id="mod-navigation">Console navigation — Network / Directory levels (2026-12-15)</h3>
-  <p>The sidebar is organised around <b>directories</b>, not one long list. At the top is the
-  <b>directory gallery</b> — a grid of every directory you have created, standalone or a member of a
-  network, each tagged with its city, business count and network. Click one to open it.</p>
-  <p>A segmented toggle — <b>[ Network | Directory ]</b> — swaps between the two levels.
-  <b>Platform operators</b> (the <code>super_admin</code> account) see both levels; a
-  <b>directory admin</b> signs in to the <b>Directory</b> level only and never sees the toggle, and
-  every Network-level screen stays refused (403) server-side for that account regardless of what the
-  menu shows.</p>
-  <p><b>Network</b> is the whole network plus platform-wide controls, in accordion groups collapsed
-  by default with the group you are in open: <b>Directory Gallery</b>, <b>Networks</b>,
-  <b>Billing &amp; Plans</b>, <b>Brand, Domains &amp; Legal</b>, <b>Connections &amp; Developers</b>,
-  <b>Email &amp; Audience</b> and <b>Platform Operations</b>.</p>
-  <p><b>Directory</b> is one directory at a time, in the same accordion groups: <b>Directory</b>,
-  <b>Listings &amp; Suppliers</b>, <b>Content &amp; SEO</b>, <b>Ads &amp; Campaigns</b>,
-  <b>Loyalty &amp; Rewards</b> and <b>Insights &amp; Moderation</b>. Your profile and sign-out stay
-  in the header (avatar menu), never in the nav, and clicking any tab scrolls the page to the top.</p>
-  <p><b>Day / night mode</b> lives on <b>public pages only</b> (☀️/🌙), follows your operating-system
-  colour scheme by default, remembers your choice, and never appears in the console sidebar.</p>
-  <p><b>Integration Center</b> is a data-backed catalogue grid — header, subtitle, a live
-  <b>N connected</b> count, a category filter and one card per provider the platform actually uses
-  (name, category, description, a “Sign up at …” link where known). <b>Connect</b> opens the key
-  form in place: name the key, paste it, choose its scope (platform-wide, a network, or one
-  directory), then Save — with <b>Test</b> once a key is saved. Providers the app does not use are
-  simply not listed — no provider wall, no coming-soon cards, no dead buttons.</p>
-  <h3 id="mod-modules">If a screen is missing</h3>
-  <p>Each area is a separate file under <code>frontend/admin/modules/</code>. A missing area means
-  that module file (or its nav entry) was removed — the rest of the console is unaffected. That is
-  the point of the split: deleting one module removes exactly that feature.</p>
-</div>
-
-<div class="card" id="console-module-details"><h2>Screen by screen</h2>
-<h3 id="mod-directories">Directories</h3><p>Create city or standalone directories; platform stats.</p>
-<h3 id="mod-businesses">Businesses & Suppliers</h3><p>Listings, claimed businesses, opening hours, deals and B2B suppliers.</p><p><b>Per-business detail (2026-12-02).</b> Every business row now carries two extra buttons: <b>📢 Ads</b> opens every ad creative that business submitted, with its zone, size and editorial state; <b>🧾 Services</b> opens its bookable service catalogue, where you edit a row (name, price, currency, minutes, active) and press <b>Save</b>, or press <b>Delete</b> to remove it. The <b>B2B requests (RFQs)</b> card lists every request for quote and opens one to show its description, budget, deadline and bid count.</p>
-<h3 id="mod-trust">Trust & Guarantee</h3><p>Guarantee copy, cost guides and per-directory local notices.</p>
-<h3 id="mod-api-keys">Integration Center / API keys</h3><p>Provider keys and per-directory API keys for the MCP door.</p>
-<h3 id="mod-settings">Directory details, domains & networks</h3><p>The canonical identity record, subdomains, networks and directory events.</p><p><b>Event provider feeds (2026-12-02).</b> Under Directory Events, pick a directory, press <b>Load feeds</b>, then re-point a feed (city, state, radius) and press <b>Save</b>, or press <b>Delete</b> to remove it. The sync schedule is unchanged; only the feed definition moves.</p>
-<h3 id="mod-plans">Plans, subscriptions & payment gateways</h3><p>Tiers, subscriptions, Stripe/PayPal credentials, clearinghouse and pricing.</p><p><b>Plan subscriptions.</b> Each row in Plan Subscriptions has <b>Save</b> and <b>Remove</b>.</p>
-<h3 id="mod-email">Email, templates & audience</h3><p>Sending identity, templates, campaigns, subscribers and audience lists.</p>
-<h3 id="mod-analytics">Demand analytics & calls</h3><p>Demand curves, rollups, exports and call logs.</p>
-<h3 id="mod-ads">Ad zones, revenue, bookings & polls</h3><p>The six ad slots per directory, earnings, bookings and polls.</p><p><b>Sponsored listings (2026-12-02).</b> The Sponsored Listings card lists every paid slot. <b>Pause</b> takes a sponsorship down without deleting it, <b>Activate</b> puts it back, and <b>Delete</b> removes the paid slot record once the run is over.</p>
-<h3 id="mod-operator">Operator tools</h3><p>Support sessions, legal pages and site configuration. Also the raw endpoint console.</p>
-<h3 id="mod-webhooks">API access, webhooks & CoreSwift</h3><p>Operator API keys, webhooks, the CoreSwift connection and entity sync.</p>
-<h3 id="mod-seo">SEO, content & articles</h3><p>Sitemaps, search-engine submission, content families and sponsored articles.</p>
-<h3 id="mod-loyalty">Loyalty programmes & ZaarCash messaging</h3><p>Earning rates, tiers, badges and loyalty messages.</p>
-<h3 id="mod-branding">Homepage & branding</h3><p>Homepage sections, featured listings, legal pages, branding and company populate.</p>
-<h3 id="mod-rewards">Referrals & signup rewards</h3><p>The referral programme and the reward granted at signup.</p>
-<h3 id="mod-transfers">Ownership transfers</h3><p>Move a listing or directory to another owner, with fee and audit trail.</p>
-<h3 id="mod-data">Data enrichment, data company & export</h3><p>Enrichment cycles, Places/Yelp lookup and complete export.</p>
-<h3 id="mod-submissions">Submission queue & reviews</h3><p>Public business submissions and reviews awaiting moderation.</p>
-<h3 id="mod-cities">Satellite towns & network data</h3><p>Satellite towns and every per-city dataset in one filtered list.</p>
-<h3 id="mod-categories">Industries / categories</h3><p>The template_categories taxonomy behind listings and onboarding.</p>
-<h3 id="mod-responses">Onboarding questionnaires & responses</h3><p>Build questionnaires, publish them and read every answer.</p>
-<h3 id="mod-suppliers">Supplier prospecting</h3><p>Internal sourcing: search, save a prospect, convert it to a supplier.</p>
-<h3 id="mod-blog">Blog features</h3><p>Content decay, internal links, AEO scoring, schema, guardrails, business facts and community posts.</p><p><b>What each row can do (2026-12-02).</b> Business facts rows have <b>Edit</b> (change the text, saved with PUT) and <b>Delete</b>. The Internal Links tab has a <b>Remove an existing link</b> card: pick the post that carries the link and the post it points at, then press <b>Remove link</b>. The new <b>🗣️ Community posts</b> tab lists published community posts and opens one to read the exact record a visitor sees.</p>
-<h3 id="mod-library">Library — Legal</h3><p>The <b>Library</b> section (top of the sidebar, reachable from both Network and Directory levels) holds one tab, <b>Legal</b>: each directory's privacy policy, terms of service and listing rules, stored once. A listing or deal inherits the directory default; editing the default updates every item still pointing at it, with no redeploy. A blank body falls back to the network default.</p><p><b>How to edit (2026-12-15).</b> Pick the directory from the drop-down, press <b>✏️ Edit</b> on a document, set the title, body and optional acknowledgement line, then <b>Save</b>. The version increments and every surface that resolves that document — the shared <code>/legal/:slug</code> page and the point-of-use pop-up — shows the new text at once. See the <a href="legal-library-admin-guide.html">Legal Library Admin Guide</a> for the full walkthrough.</p>
-</div>
 <nav class="zh-onward" aria-label="Keep exploring"><h2>Keep exploring</h2><ul><li><a href="/guides/index.html">All guides</a></li><li><a href="/guides/api-keys-setup.html">API keys setup</a></li><li><a href="/guide.html">Platform guide</a></li><li><a href="/guides/merchant-guide.html">Merchant guide</a></li><li><a href="/zaarhub">Browse directories</a></li></ul></nav>
 </body>
 </html>
