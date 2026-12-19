@@ -28,7 +28,7 @@ use crate::AppState;
 use axum::extract::{Path, State};
 use axum::http::{header, StatusCode};
 use axum::response::{IntoResponse, Response};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::PgPool;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -417,9 +417,8 @@ fn parse_sitemap(xml: &str) -> Vec<SitemapEntry> {
         };
         let block = &xml[start..end];
         if let Some(loc) = text_of(block, "loc") {
-            let lastmod = text_of(block, "lastmod")
-                .and_then(|raw| DateTime::parse_from_rfc3339(raw.trim()).ok())
-                .map(|dt| dt.with_timezone(&Utc))
+            let lastmod = parse_lastmod(block)
+                .or_else(|| lastmod_timestamp(block))
                 .or(previous);
             if let Some(lastmod) = lastmod {
                 previous = Some(lastmod);
@@ -432,6 +431,31 @@ fn parse_sitemap(xml: &str) -> Vec<SitemapEntry> {
         cursor = end + "</url>".len();
     }
     out
+}
+
+/// Parse `<lastmod>`, which the publication sitemaps switched from RFC3339 to bare
+/// `YYYY-MM-DD` on 2026-12-13. A bare date resolves to UTC midnight of that day so the
+/// entry keeps its date instead of failing `parse_from_rfc3339` and emptying the feed.
+fn parse_lastmod(block: &str) -> Option<DateTime<Utc>> {
+    let raw = text_of(block, "lastmod")?;
+    let raw = raw.trim();
+    DateTime::parse_from_rfc3339(raw)
+        .ok()
+        .map(|dt| dt.with_timezone(&Utc))
+        .or_else(|| {
+            NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+                .ok()
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
+                .map(|ndt| ndt.and_utc())
+        })
+}
+
+/// Fall back to `<lastmodtimestamp>` (epoch milliseconds) when `<lastmod>` is missing or
+/// unparseable, so an entry is never dropped for lack of a parseable date.
+fn lastmod_timestamp(block: &str) -> Option<DateTime<Utc>> {
+    let raw = text_of(block, "lastmodtimestamp")?;
+    let ms: i64 = raw.trim().parse().ok()?;
+    DateTime::from_timestamp_millis(ms)
 }
 
 fn text_of(block: &str, tag: &str) -> Option<String> {
