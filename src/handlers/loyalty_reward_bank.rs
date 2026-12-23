@@ -579,3 +579,123 @@ pub async fn list_customers(
     .await?;
     Ok(Json(rows))
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BADGES — per-directory, admin-uploaded (bytes in runtime dir, URL in DB)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// GET /directories/:slug/loyalty/badges — the directory's uploaded badges, keyed by tier slug.
+pub async fn list_badges(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+    let rows: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_object_agg(tier_slug, badge_url), '{}') FROM loyalty_badges WHERE directory_id = $1",
+    )
+    .bind(directory_id)
+    .fetch_one(&s.db)
+    .await?;
+    Ok(Json(rows))
+}
+
+/// POST /directories/:slug/loyalty/badges — upload a badge for one tier. Multipart fields:
+///   `tier_slug` (text) and `badge` (the image file). Bytes go to the runtime uploads dir; only
+///   the public URL is stored. An empty slot simply has no row.
+pub async fn upload_badge(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    mut multipart: axum::extract::Multipart,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+
+    let mut tier_slug: Option<String> = None;
+    let mut bytes: Option<Vec<u8>> = None;
+    let mut ext: Option<String> = None;
+
+    while let Ok(Some(field)) = multipart.next_field().await {
+        let Some(name) = field.name().map(|n| n.to_string()) else {
+            continue;
+        };
+        match name.as_str() {
+            "tier_slug" => {
+                tier_slug = Some(field.text().await.unwrap_or_default().trim().to_string());
+            }
+            "badge" => {
+                let fname = field.file_name().unwrap_or("").to_string();
+                let data = field.bytes().await.unwrap_or_default();
+                if data.is_empty() {
+                    continue;
+                }
+                // Sanitize extension to a safe allowlist.
+                let e = std::path::Path::new(&fname)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(|e| e.to_lowercase())
+                    .unwrap_or_else(|| "png".to_string());
+                ext = Some(match e.as_str() {
+                    "png" | "jpg" | "jpeg" | "webp" | "svg" => e,
+                    _ => "png".to_string(),
+                });
+                bytes = Some(data.to_vec());
+            }
+            _ => continue,
+        }
+    }
+
+    let (Some(tier_slug), Some(bytes), Some(ext)) = (tier_slug, bytes, ext) else {
+        return Err(AppError::BadRequest(
+            "Provide 'tier_slug' and 'badge' fields".to_string(),
+        ));
+    };
+    if tier_slug.is_empty() {
+        return Err(AppError::Validation("tier_slug is required".to_string()));
+    }
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err(AppError::Validation(
+            "Badge image must be under 8 MB".to_string(),
+        ));
+    }
+
+    // Write under the runtime uploads root (bind-mounted, survives rebuilds) — never frontend/.
+    let root = crate::handlers::audience::uploads_root();
+    let dir = format!("{root}/loyalty-badges/{directory_id}");
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to create badge dir: {e}")))?;
+    let stored_name = format!("{tier_slug}.{ext}");
+    let path = format!("{dir}/{stored_name}");
+    tokio::fs::write(&path, &bytes)
+        .await
+        .map_err(|e| AppError::Internal(format!("Failed to write badge: {e}")))?;
+
+    let public_url = format!("/uploads/loyalty-badges/{directory_id}/{stored_name}");
+    sqlx::query(
+        "INSERT INTO loyalty_badges (directory_id, tier_slug, badge_url) VALUES ($1, $2, $3)
+         ON CONFLICT (directory_id, tier_slug) DO UPDATE SET badge_url = EXCLUDED.badge_url, updated_at = now()",
+    )
+    .bind(directory_id)
+    .bind(&tier_slug)
+    .bind(&public_url)
+    .execute(&s.db)
+    .await?;
+
+    sqlx::query("INSERT INTO loy_audit (directory_id, actor, action, detail) VALUES ($1, $2, 'loyalty.badge_uploaded', $3)")
+        .bind(directory_id)
+        .bind(&claims.sub)
+        .bind(json!({"tier": tier_slug, "url": public_url}))
+        .execute(&s.db)
+        .await?;
+
+    Ok(Json(
+        json!({"tier_slug": tier_slug, "badge_url": public_url}),
+    ))
+}

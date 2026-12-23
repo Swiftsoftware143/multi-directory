@@ -206,6 +206,10 @@ pub fn create_router(s: AppState) -> Router {
             get(loyalty_reward_bank::list_customers),
         )
         .route(
+            "/directories/:slug/loyalty/badges",
+            get(loyalty_reward_bank::list_badges).post(loyalty_reward_bank::upload_badge),
+        )
+        .route(
             "/networks/:slug/clear/scan",
             post(clearinghouse::clearhouse_scan),
         )
