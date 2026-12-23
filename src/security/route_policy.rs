@@ -205,6 +205,14 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
         "/directories/:slug/businesses",
         "public-city-business-list",
     ),
+    // The reward shelf a shopper sees BEFORE signing in — the directory's own reward ladder
+    // (dining / hotel savings / complimentary stays) with point prices. Public so a crawler and a
+    // logged-out visitor can see what the city offers; it never exposes any member's wallet.
+    (
+        "GET",
+        "/directories/:slug/loyalty/rewards/public",
+        "public-loyalty-reward-shelf",
+    ),
     (
         "GET",
         "/directories/:slug/businesses/:business_id/reviews",
@@ -831,10 +839,12 @@ mod tests {
         // plus the legal-library resolved reads (GET /zaarhub/legal/resolved and
         // GET /zaarhub/legal/business/:id — the point-of-use pop-up reads a directory's published
         // privacy/terms/listing rules anonymously; fleet standard 2026-12-15).
+        // plus the public loyalty reward shelf (GET /directories/:slug/loyalty/rewards/public —
+        // the reward ladder a logged-out shopper sees; no member wallet is exposed).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            176,
-            "allowlist size moved off the measured 165 (+1 IndexNow key file, +1 B187 api-key verify, +1 blog RSS self url, +1 public article read, +1 directory branding, +1 public business reviews, +1 zaarhub company footer, +1 public listing photo proxy, +1 photo cache stats, +5 sitemap section children, +1 admin MCP door, -4 dead routes 909df28 bookmarks×3 + zaarhub/featured, +1 publication RSS feeds t_f199b266, +1 auth/set-password signup link)"
+            177,
+            "allowlist size moved off the measured 176 (+1 public loyalty reward shelf)"
         );
     }
 }
