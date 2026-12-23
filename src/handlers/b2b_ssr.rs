@@ -59,11 +59,13 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
     for r in &rows {
         let slug: String = r.try_get("slug").unwrap_or_default();
         let title: String = r.try_get("title").unwrap_or_default();
-        links.push_str(&format!(
-            "<a href=\"/legal/{}\">{}</a>",
-            h(&slug),
-            h(&title)
-        ));
+        // David 2026-12-23: privacy + terms are canonical on the l.zaarhub.com legal host.
+        let href = match slug.as_str() {
+            "privacy" => "https://l.zaarhub.com/privacy-policy".to_string(),
+            "terms" => "https://l.zaarhub.com/terms-condition".to_string(),
+            other => format!("/legal/{}", other),
+        };
+        links.push_str(&format!("<a href=\"{}\">{}</a>", h(&href), h(&title)));
     }
 
     format!(
@@ -75,7 +77,7 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
 
 /// Cookie consent banner
 const COOKIE_BANNER: &str = r#"<div id="cookie-banner" style="position:fixed;bottom:0;left:0;right:0;background:#1a1a2e;color:white;padding:20px 24px;z-index:9999;display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;box-shadow:0 -4px 20px rgba(0,0,0,.3);font-size:13px;line-height:1.5">
-<div style="max-width:900px">We use cookies for essential site functionality and analytics to improve your experience. By continuing to use ZaarHub, you accept our <a href="/legal/privacy" style="color:#f27f2f">Privacy Policy</a> and <a href="/legal/terms" style="color:#f27f2f">Terms of Service</a>.</div>
+<div style="max-width:900px">We use cookies for essential site functionality and analytics to improve your experience. By continuing to use ZaarHub, you accept our <a href="https://l.zaarhub.com/privacy-policy" style="color:#f27f2f">Privacy Policy</a> and <a href="https://l.zaarhub.com/terms-condition" style="color:#f27f2f">Terms of Service</a>.</div>
 <div style="display:flex;gap:10px">
 <button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','1')" style="background:#f27f2f;color:white;border:none;padding:10px 24px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap">Accept All</button>
 <button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','essential')" style="background:transparent;color:white;border:1px solid rgba(255,255,255,.3);padding:10px 24px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap">Essential Only</button>

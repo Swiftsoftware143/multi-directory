@@ -144,11 +144,13 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
     for r in &rows {
         let slug: String = r.try_get("slug").unwrap_or_default();
         let title: String = r.try_get("title").unwrap_or_default();
-        links.push_str(&format!(
-            "<a href=\"/legal/{}\">{}</a>",
-            h(&slug),
-            h(&title)
-        ));
+        // David 2026-12-23: privacy + terms are canonical on the l.zaarhub.com legal host.
+        let href = match slug.as_str() {
+            "privacy" => "https://l.zaarhub.com/privacy-policy".to_string(),
+            "terms" => "https://l.zaarhub.com/terms-condition".to_string(),
+            other => format!("/legal/{}", other),
+        };
+        links.push_str(&format!("<a href=\"{}\">{}</a>", h(&href), h(&title)));
     }
 
     format!(
@@ -160,7 +162,7 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
 
 /// Cookie consent banner HTML — shown at page bottom until accepted
 const COOKIE_BANNER: &str = r#"<div id="cookie-banner" style="position:fixed;bottom:0;left:0;right:0;background:#1a1a2e;color:white;padding:20px 24px;z-index:9999;display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;box-shadow:0 -4px 20px rgba(0,0,0,.3);font-size:13px;line-height:1.5">
-<div style="max-width:900px">We use cookies for essential site functionality and analytics to improve your experience. By continuing to use ZaarHub, you accept our <a href="/legal/privacy" style="color:#f27f2f">Privacy Policy</a> and <a href="/legal/terms" style="color:#f27f2f">Terms of Service</a>.</div>
+<div style="max-width:900px">We use cookies for essential site functionality and analytics to improve your experience. By continuing to use ZaarHub, you accept our <a href="https://l.zaarhub.com/privacy-policy" style="color:#f27f2f">Privacy Policy</a> and <a href="https://l.zaarhub.com/terms-condition" style="color:#f27f2f">Terms of Service</a>.</div>
 <div style="display:flex;gap:10px">
 <button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','1')" style="background:#f27f2f;color:white;border:none;padding:10px 24px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap">Accept All</button>
 <button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','essential')" style="background:transparent;color:white;border:1px solid rgba(255,255,255,.3);padding:10px 24px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap">Essential Only</button>
@@ -812,7 +814,23 @@ pub async fn render_legal_page(
     Path(slug): Path<String>,
     Query(q): Query<LegalPageQuery>,
     State(state): State<AppState>,
-) -> impl axum::response::IntoResponse {
+) -> axum::response::Response {
+    // David 2026-12-23: the 10DLC legal copy (privacy + terms) is canonical on the
+    // l.zaarhub.com legal host. The apex /legal/* pages 301 there so a clean rebuild can
+    // never re-emit a duplicate copy (or the empty shell it used to fall back to).
+    let canonical_redirect: Option<&'static str> = match slug.as_str() {
+        "privacy" => Some("https://l.zaarhub.com/privacy-policy"),
+        "terms" => Some("https://l.zaarhub.com/terms-condition"),
+        _ => None,
+    };
+    if let Some(dest) = canonical_redirect {
+        return (
+            axum::http::StatusCode::MOVED_PERMANENTLY,
+            [(axum::http::header::LOCATION, dest)],
+        )
+            .into_response();
+    }
+
     let doc_key = crate::handlers::legal_library::slug_to_doc_key(&slug);
 
     // The admin/portfolio shared page links to ONE page per doc kind and resolves through the
@@ -850,7 +868,9 @@ pub async fn render_legal_page(
                 } else {
                     return (
                         axum::http::StatusCode::NOT_FOUND,
-                        axum::response::Html("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Page Not Found | ZaarHub</title><style>body{font-family:system-ui,sans-serif;background:#f8f9fc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}h1{font-size:48px;color:#2b3255}a{color:#f27f2f}</style></head><body><div style=\"text-align:center\"><h1>404</h1><p>Page not found.</p><a href=\"/zaarhub\">← Back to ZaarHub</a></div></body></html>".to_string()));
+                        axum::response::Html("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Page Not Found | ZaarHub</title><style>body{font-family:system-ui,sans-serif;background:#f8f9fc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}h1{font-size:48px;color:#2b3255}a{color:#f27f2f}</style></head><body><div style=\"text-align:center\"><h1>404</h1><p>Page not found.</p><a href=\"/zaarhub\">← Back to ZaarHub</a></div></body></html>".to_string()),
+                    )
+                        .into_response();
                 }
             }
         }
@@ -876,10 +896,10 @@ pub async fn render_legal_page(
     // Card W36: onward links for a legal page — never back to itself.
     let mut legal_links: Vec<(&str, &str)> = vec![("All cities", "/zaarhub"), ("Home", "/")];
     if slug != "terms" {
-        legal_links.push(("Terms of service", "/legal/terms"));
+        legal_links.push(("Terms of service", "https://l.zaarhub.com/terms-condition"));
     }
     if slug != "privacy" {
-        legal_links.push(("Privacy policy", "/legal/privacy"));
+        legal_links.push(("Privacy policy", "https://l.zaarhub.com/privacy-policy"));
     }
     legal_links.push(("Claim your listing", "/claim"));
     legal_links.push(("Add your business", "/submit-business.html"));
@@ -937,4 +957,5 @@ footer a{{color:#f27f2f;text-decoration:none}}
             shell = shell_chrome(None, ""),
         )),
     )
+        .into_response()
 }
