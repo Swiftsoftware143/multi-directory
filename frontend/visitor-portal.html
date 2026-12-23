@@ -200,6 +200,20 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
       </div>
     </div>
 
+    <!-- ZaarCash Rewards — the reward shelf + redeem (David 2026-12-22). -->
+    <div class="section" id="zaarcashRewardsSection">
+      <div class="section-title">🎁 ZaarCash Rewards</div>
+      <div class="section-subtitle">Redeem your ZaarCash for real rewards — dining, hotel savings and complimentary stays. Save up for the big one, or cash out smaller.</div>
+      <div class="pk-controls" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <label style="font-size:.8rem;display:flex;flex-direction:column;gap:3px;min-width:220px">Directory
+          <select class="input" id="zc-dir" onchange="window.__zcLoad()"></select></label>
+        <button class="btn btn-ghost btn-sm" type="button" onclick="window.__zcLoad()">↻ Refresh</button>
+      </div>
+      <div id="zc-shelf"></div>
+      <div class="section-title" style="margin-top:18px">🧾 My Vouchers</div>
+      <div id="zc-vouchers"></div>
+    </div>
+
     <!-- Card t_14927725: My offer claims — GET /api/v1/zaarhub/claims/:visitor_id.
          Until now the route existed but nothing in the visitor's own portal read it, so a
          visitor could claim an offer at a till and never see the code again. The list is
@@ -434,6 +448,10 @@ async function loadDashboard() {
 
     // Loyalty wallet (points + QR + activity)
     loadWallet();
+
+    // ZaarCash reward shelf + redeem + vouchers (David 2026-12-22)
+    zcFillDirs();
+    zcLoad();
 
     // Card t_14927725: the visitor's own claims, and the network activity feed.
     loadMyClaims(v.id);
@@ -743,6 +761,131 @@ function renderWalletQRCodes(attempt) {
     }
   }
 }
+
+/* === ZaarCash Rewards (David 2026-12-22) ===
+   The reward shelf + redeem + vouchers, driven by the directory's own loyalty
+   program. Reads the public shelf, lets the signed-in visitor redeem (name/phone/
+   email in, certificate sent to phone + email), and lists their vouchers. */
+function zcAuthHeaders() {
+  var h = { 'Content-Type': 'application/json' };
+  var token = localStorage.getItem('visitorToken');
+  if (token) h['Authorization'] = 'Bearer ' + token;
+  return h;
+}
+
+function zcFillDirs() {
+  var sel = $('zc-dir');
+  if (!sel) return;
+  // Directories come from the visitor wallet context when available; otherwise the
+  // shelf lists whatever the current directory is. Keep the picker lightweight.
+  if (sel.options.length) return;
+  var stored = null;
+  try { stored = JSON.parse(localStorage.getItem('visitorInfo') || 'null'); } catch (e) {}
+  if (stored && stored.directory_slug) {
+    var o = document.createElement('option');
+    o.value = stored.directory_slug;
+    o.textContent = stored.directory_slug;
+    sel.appendChild(o);
+  }
+}
+
+async function zcLoad() {
+  var sel = $('zc-dir');
+  var slug = sel && sel.value;
+  var shelf = $('zc-shelf');
+  var vouch = $('zc-vouchers');
+  if (!shelf) return;
+  if (!slug) {
+    try {
+      var dirs = await g('/directories');
+      var list = dirs.data || dirs || [];
+      if (list.length) {
+        sel.innerHTML = '';
+        list.forEach(function (d) {
+          var o = document.createElement('option');
+          o.value = d.slug;
+          o.textContent = d.name + ' (' + d.slug + ')';
+          sel.appendChild(o);
+        });
+        slug = sel.value;
+      }
+    } catch (e) {
+      shelf.innerHTML = '<div class="empty-state"><h3>Pick a directory to see rewards</h3></div>';
+      return;
+    }
+  }
+  if (!slug) { shelf.innerHTML = '<div class="empty-state"><h3>No directory</h3></div>'; return; }
+
+  try {
+    var rewards = await g('/directories/' + encodeURIComponent(slug) + '/loyalty/rewards/public');
+    var list = (rewards && rewards.length) ? rewards : [];
+    if (!list.length) {
+      shelf.innerHTML = '<div class="empty-state"><div class="icon">🎁</div><h3>No rewards yet</h3><p>This directory is setting up its reward shelf.</p></div>';
+    } else {
+      var html = '<div class="card-grid">';
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        var its = (r.items || []).map(function (t) { return t.item.value_label || t.item.name; }).join(' · ');
+        html += '<div class="card" style="text-align:center">' +
+          '<h4>' + esc(r.name) + '</h4>' +
+          '<div style="font-size:1.6rem;font-weight:800;color:#0d9488">' + r.points + '</div>' +
+          '<div style="font-size:.75rem;color:#6b7280">ZaarCash</div>' +
+          '<div style="font-size:.78rem;margin-top:6px;color:#6b7280">' + esc(its) + '</div>' +
+          '<button class="btn btn-accent btn-sm" style="margin-top:10px" onclick="window.__zcRedeem(\'' + r.id + '\', \'' + r.points + '\', \'' + esc(r.name).replace(/'/g, '') + '\')">Redeem</button>' +
+          '</div>';
+      }
+      html += '</div>';
+      shelf.innerHTML = html;
+    }
+  } catch (e) {
+    shelf.innerHTML = '<div class="empty-state"><h3>Could not load rewards</h3><p>' + esc(e.message) + '</p></div>';
+  }
+
+  try {
+    var me = await g('/directories/' + encodeURIComponent(slug) + '/loyalty/me');
+    var vouchers = (me && me.vouchers) || [];
+    if (!vouch) return;
+    if (!vouchers.length) {
+      vouch.innerHTML = '<div class="empty-state"><div class="icon">🧾</div><h3>No vouchers yet</h3></div>';
+    } else {
+      var vh = '<table style="width:100%;font-size:.85rem;border-collapse:collapse">';
+      vouchers.forEach(function (v) {
+        vh += '<tr style="border-bottom:1px solid #e5e7eb"><td style="padding:6px 0">' +
+          esc(v.voucher_no || '') + ' · ' + esc(v.full_name || '') + '</td>' +
+          '<td style="text-align:right;white-space:nowrap">' + esc(v.status || '') + '</td></tr>';
+      });
+      vh += '</table>';
+      vouch.innerHTML = vh;
+    }
+  } catch (e) {
+    if (vouch) vouch.innerHTML = '';
+  }
+}
+
+function zcRedeem(rewardId, points, name) {
+  var slug = ($('zc-dir') && $('zc-dir').value) || '';
+  if (!slug) { alert('Pick a directory first.'); return; }
+  var fullName = prompt('Redeem "' + name + '" (' + points + ' ZaarCash)?\n\nYour full name:', '');
+  if (fullName === null) return;
+  var email = prompt('Your email (the certificate is sent here):', '');
+  if (email === null) return;
+  var phone = prompt('Your phone (optional):', '');
+  if (!fullName || !email) { alert('Name and email are required.'); return; }
+  var body = { full_name: fullName, email: email };
+  if (phone) body.phone = phone;
+  fetch(API + '/directories/' + encodeURIComponent(slug) + '/loyalty/rewards/' + rewardId + '/redeem', {
+    method: 'POST', headers: zcAuthHeaders(), body: JSON.stringify(body)
+  }).then(function (r) {
+    return r.json().then(function (d) {
+      if (!r.ok) throw new Error(d.message || ('Failed ' + r.status));
+      alert('Reward redeemed! ' + (d.provider_outcome ? d.provider_outcome : 'Your certificate will be sent.'));
+      zcLoad();
+    });
+  }).catch(function (e) { alert('Redemption failed: ' + e.message); });
+}
+
+window.__zcLoad = zcLoad;
+window.__zcRedeem = zcRedeem;
 
 /* === Referral Section === */
 function showReferralSection(){
