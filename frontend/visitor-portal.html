@@ -214,6 +214,43 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
       <div id="zc-vouchers"></div>
     </div>
 
+    <!-- Neighborhood (David 2026-12-23) — the hyperlocal community feed + neighbor Q&A. -->
+    <div class="section" id="neighborhoodSection">
+      <div class="section-title">🏘️ Your Neighborhood</div>
+      <div class="section-subtitle">Ask your neighbors, recommend local businesses, and see what's happening near you. Posts are reviewed before they go live.</div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="pk-controls" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <label style="font-size:.8rem;display:flex;flex-direction:column;gap:3px;min-width:200px">Directory
+            <select class="input" id="nb-dir" onchange="window.__nbLoad()"></select></label>
+          <label style="font-size:.8rem;display:flex;flex-direction:column;gap:3px">Type
+            <select class="input" id="nb-kind">
+              <option value="">All posts</option>
+              <option value="question">❓ Questions</option>
+              <option value="recommendation">👍 Recommendations</option>
+              <option value="update">📣 Updates</option>
+            </select></label>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="window.__nbLoad()">↻ Refresh</button>
+        </div>
+        <div id="nb-feed"></div>
+      </div>
+      <div class="card">
+        <h3 style="font-size:1rem;margin-bottom:8px">Post to your neighborhood</h3>
+        <div class="pk-controls" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <label style="font-size:.8rem;display:flex;flex-direction:column;gap:3px;min-width:160px">Type
+            <select class="input" id="nb-post-kind">
+              <option value="question">❓ Ask a question</option>
+              <option value="recommendation">👍 Recommend a business</option>
+              <option value="update">📣 Post an update</option>
+            </select></label>
+          <label style="font-size:.8rem;display:flex;flex-direction:column;gap:3px;min-width:160px">Topic (optional)
+            <input class="input" id="nb-post-topic" placeholder="plumbing, parks, safety…"></label>
+        </div>
+        <textarea class="input" id="nb-post-body" rows="3" placeholder="What do you want to ask or share?" style="width:100%;margin-bottom:8px"></textarea>
+        <button class="btn btn-accent btn-sm" type="button" onclick="window.__nbPost()">Post (goes to review)</button>
+        <div class="feature-status" id="nb-post-status"></div>
+      </div>
+    </div>
+
     <!-- Card t_14927725: My offer claims — GET /api/v1/zaarhub/claims/:visitor_id.
          Until now the route existed but nothing in the visitor's own portal read it, so a
          visitor could claim an offer at a till and never see the code again. The list is
@@ -452,6 +489,10 @@ async function loadDashboard() {
     // ZaarCash reward shelf + redeem + vouchers (David 2026-12-22)
     zcFillDirs();
     zcLoad();
+
+    // Neighborhood community feed (David 2026-12-23)
+    nbFillDirs();
+    nbLoad();
 
     // Card t_14927725: the visitor's own claims, and the network activity feed.
     loadMyClaims(v.id);
@@ -886,6 +927,109 @@ function zcRedeem(rewardId, points, name) {
 
 window.__zcLoad = zcLoad;
 window.__zcRedeem = zcRedeem;
+
+/* === Neighborhood community feed (David 2026-12-23) === */
+function nbFillDirs() {
+  var sel = $('nb-dir');
+  if (!sel || sel.options.length) return;
+  var stored = null;
+  try { stored = JSON.parse(localStorage.getItem('visitorInfo') || 'null'); } catch (e) {}
+  if (stored && stored.directory_slug) {
+    var o = document.createElement('option');
+    o.value = stored.directory_slug;
+    o.textContent = stored.directory_slug;
+    sel.appendChild(o);
+  }
+}
+
+async function nbLoad() {
+  var sel = $('nb-dir');
+  var slug = sel && sel.value;
+  var feed = $('nb-feed');
+  if (!feed) return;
+  if (!slug) {
+    try {
+      var dirs = await g('/directories');
+      var list = dirs.data || dirs || [];
+      if (list.length && sel) {
+        sel.innerHTML = '';
+        list.forEach(function (d) {
+          var o = document.createElement('option');
+          o.value = d.slug;
+          o.textContent = d.name + ' (' + d.slug + ')';
+          sel.appendChild(o);
+        });
+        slug = sel.value;
+      }
+    } catch (e) {
+      feed.innerHTML = '<div class="empty-state"><h3>Pick a directory</h3></div>';
+      return;
+    }
+  }
+  if (!slug) { feed.innerHTML = '<div class="empty-state"><h3>No directory</h3></div>'; return; }
+  var q = '/directories/' + encodeURIComponent(slug) + '/community/feed';
+  var kind = $('nb-kind').value;
+  if (kind) q += '?kind=' + encodeURIComponent(kind);
+  try {
+    var d = await g(q);
+    var posts = d.posts || [];
+    var events = d.events || [];
+    var deals = d.deals || [];
+    var html = '';
+    if (!posts.length && !events.length && !deals.length) {
+      html = '<div class="empty-state"><div class="icon">🏘️</div><h3>Nothing here yet</h3><p>Be the first to post to your neighborhood.</p></div>';
+    } else {
+      posts.forEach(function (p) {
+        var icon = p.kind === 'question' ? '❓' : (p.kind === 'recommendation' ? '👍' : '📣');
+        var b = p.business ? ' · <b>' + esc(p.business.name || '') + '</b>' : '';
+        html += '<div style="border-bottom:1px solid #e5e7eb;padding:10px 0">' +
+          '<div style="font-size:.8rem;color:#6b7280">' + icon + ' <b>' + esc(p.author_name || 'A neighbor') + '</b>' +
+          (p.topic ? ' · ' + esc(p.topic) : '') + '</div>' +
+          '<div style="margin-top:4px">' + esc(p.body) + b + '</div></div>';
+      });
+      if (events.length) {
+        html += '<div style="font-size:.8rem;color:#6b7280;margin-top:10px"><b>Upcoming:</b> ' +
+          events.map(function (e) { return esc(e.title || e.name); }).join(' · ') + '</div>';
+      }
+    }
+    feed.innerHTML = html;
+  } catch (e) {
+    feed.innerHTML = '<div class="empty-state"><h3>Could not load the neighborhood</h3><p>' + esc(e.message) + '</p></div>';
+  }
+}
+
+function nbPost() {
+  var slug = ($('nb-dir') && $('nb-dir').value) || '';
+  var kind = $('nb-post-kind').value;
+  var body = $('nb-post-body').value.trim();
+  var topic = $('nb-post-topic').value.trim();
+  if (!slug) { alert('Pick a directory first.'); return; }
+  if (!body) { alert('Write something first.'); return; }
+  var token = localStorage.getItem('visitorToken');
+  if (!token) { alert('Sign in to post.'); return; }
+  var payload = { kind: kind, body: body };
+  if (topic) payload.topic = topic;
+  fetch(API + '/directories/' + encodeURIComponent(slug) + '/community/posts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    body: JSON.stringify(payload)
+  }).then(function (r) {
+    return r.json().then(function (d) {
+      if (!r.ok) throw new Error(d.message || ('Failed ' + r.status));
+      $('nb-post-body').value = '';
+      $('nb-post-topic').value = '';
+      var st = $('nb-post-status');
+      if (st) { st.textContent = 'Posted! It will appear once reviewed.'; st.style.color = '#22c55e'; }
+      nbLoad();
+    });
+  }).catch(function (e) {
+    var st = $('nb-post-status');
+    if (st) { st.textContent = e.message; st.style.color = '#f87171'; }
+  });
+}
+
+window.__nbLoad = nbLoad;
+window.__nbPost = nbPost;
 
 /* === Referral Section === */
 function showReferralSection(){
