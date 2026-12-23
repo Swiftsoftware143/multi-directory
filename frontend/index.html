@@ -468,7 +468,6 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .zh-loading-full .zh-logo-load{font-size:2.2rem;font-weight:800;color:#fff;letter-spacing:-.5px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
 .zh-loading-full .zh-logo-load .logo-emoji-splash{font-size:2rem}
 .zh-loading-full .zh-logo-load span{color:var(--secondary)}
-.zh-loading-full .zh-logo-load .zh-brand-word{color:#fff}
 .zh-loading-full .zh-tagline{color:#a8a29e;font-size:.9rem;margin-bottom:32px}
 .zh-loader-bar{width:120px;height:3px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden}
 .zh-loader-bar-inner{height:100%;width:0;background:linear-gradient(90deg,var(--primary),#e06e1a);border-radius:4px;animation:loaderProgress 1.2s ease-in-out infinite}
@@ -727,7 +726,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 </style>
 
 <div class="zh-loading-full" id="splash-load">
-  <div class="zh-logo-load" style="margin-bottom:4px"><span class="logo-emoji-splash">🌐</span><span class="zh-brand-word">Zaar<span>Hub</span></span><span style="font-weight:400;font-size:.9rem;color:#94a3b8">Community</span></div>
+  <div class="zh-logo-load" style="margin-bottom:4px"><span class="logo-emoji-splash">🌐</span> Zaar<span>Hub</span> <span style="font-weight:400;font-size:.9rem;color:#94a3b8">Community</span></div>
   <div class="zh-tagline">Discover your local community</div>
   <div class="zh-loader-bar"><div class="zh-loader-bar-inner"></div></div>
 </div>
@@ -1429,10 +1428,6 @@ function renderShell(){
       <a href="#/about">About Us</a>
       <a href="#" onclick="zhRequestCity('');return false">Request a City</a>
       <a href="mailto:info&#64;zaarhub.com">Contact</a>
-    </div>
-    <div><h4>Legal</h4>
-      <a href="https://l.zaarhub.com/privacy-policy">Privacy Policy</a>
-      <a href="https://l.zaarhub.com/terms-condition">Terms of Service</a>
     </div>
   </div>
   <div class="zh-footer-bottom"><span id="zh-hq-line" style="display:none">🏢 Headquarters: <span id="zh-hq-value"></span><br></span>© ${new Date().getFullYear()} ZaarHub — Discover & Support Your Local Community</div>

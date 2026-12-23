@@ -801,31 +801,6 @@ footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{c
     .into_response()
 }
 
-/// 10DLC legal footer gap (2026-12-23): the canonical privacy/terms pages live on PopLinks
-/// (l.zaarhub.com); the in-app /legal/privacy and /legal/terms shells are empty. Permanent-redirect
-/// both so no empty shell stays indexed (David's Dec 23 ruling: l. pages are canonical).
-pub async fn redirect_legal_privacy() -> axum::response::Response {
-    (
-        axum::http::StatusCode::MOVED_PERMANENTLY,
-        [(
-            axum::http::header::LOCATION,
-            "https://l.zaarhub.com/privacy-policy",
-        )],
-    )
-        .into_response()
-}
-
-pub async fn redirect_legal_terms() -> axum::response::Response {
-    (
-        axum::http::StatusCode::MOVED_PERMANENTLY,
-        [(
-            axum::http::header::LOCATION,
-            "https://l.zaarhub.com/terms-condition",
-        )],
-    )
-        .into_response()
-}
-
 #[derive(serde::Deserialize)]
 pub struct LegalPageQuery {
     pub directory_id: Option<Uuid>,

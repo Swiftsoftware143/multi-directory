@@ -3024,13 +3024,6 @@ pub fn create_router(s: AppState) -> Router {
         .route("/zaarhub/:slug", get(zaarhub_ssr::render_city_page))
         .route("/zaarhub", get(zaarhub_ssr::render_cities_index))
         // ??? ZaarHub legal pages (public SSR)
-        // 10DLC legal footer gap (2026-12-23): privacy + terms are canonical on PopLinks
-        // l.zaarhub.com; the in-app /legal/{privacy,terms} shells are empty, so 301 away.
-        .route(
-            "/legal/privacy",
-            get(zaarhub_ssr::redirect_legal_privacy),
-        )
-        .route("/legal/terms", get(zaarhub_ssr::redirect_legal_terms))
         .route("/legal/:slug", get(zaarhub_ssr::render_legal_page))
         // ??? B2B Moat SSR pages (public: RFQ marketplace, co-op hub, lead exchange)
         .route("/rfq-marketplace", get(b2b_ssr::render_rfq_marketplace))
