@@ -42,6 +42,11 @@ pub enum AppError {
     #[error("Too many requests: {0}")]
     TooManyRequests(String),
 
+    /// The request is valid but its window has closed (e.g. a daily puzzle finished after its
+    /// day ended). Nothing about the request is wrong; retrying tomorrow will succeed.
+    #[error("{0}")]
+    Gone(String),
+
     #[error("Hashing error: {0}")]
     Hash(String),
 
@@ -77,6 +82,7 @@ impl IntoResponse for AppError {
             AppError::Validation(msg) => (StatusCode::UNPROCESSABLE_ENTITY, msg.clone()),
             AppError::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg.clone()),
             AppError::TooManyRequests(msg) => (StatusCode::TOO_MANY_REQUESTS, msg.clone()),
+            AppError::Gone(msg) => (StatusCode::GONE, msg.clone()),
             AppError::ServiceUnavailable(msg) => {
                 tracing::error!("Unavailable (not configured): {}", msg);
                 (StatusCode::SERVICE_UNAVAILABLE, msg.clone())

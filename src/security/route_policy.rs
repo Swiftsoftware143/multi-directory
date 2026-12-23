@@ -397,6 +397,15 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     ("GET", "/sitemap-articles.xml", "outer-ssr"),
     // --- /spotlight --------------------------------------------------
     ("GET", "/spotlight/:directory_id", "spotlight"),
+    // --- /games -------------------------------------------------------
+    // Daily puzzles (ZaarHub app add-on): anonymous neighbors play with a guest_id in the body,
+    // so these are public and the handlers read the optional visitor token themselves.
+    ("POST", "/games/visit", "games-guest"),
+    ("POST", "/games/start", "games-guest"),
+    ("POST", "/games/attempts/:id/hint", "games-guest"),
+    ("POST", "/games/attempts/:id/finish", "games-guest"),
+    ("GET", "/games/leaderboard", "games-guest"),
+    ("POST", "/games/save-streak", "games-guest"),
     // --- /submissions ------------------------------------------------
     ("POST", "/submissions", "public-submission"),
     // --- /subscriptions ----------------------------------------------
@@ -851,10 +860,12 @@ mod tests {
         // the reward ladder a logged-out shopper sees; no member wallet is exposed).
         // plus the public community feed (GET /directories/:slug/community/feed — published
         // neighbourhood posts/events/deals a resident reads before signing in).
+        // plus the daily-puzzles games routes (6 of the 7 /games/* doors — guest-capable, the
+        // handlers read the optional visitor token; PUT /games/leaderboard/me stays private).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            178,
-            "allowlist size moved off the measured 177 (+1 public community feed)"
+            184,
+            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes)"
         );
     }
 }

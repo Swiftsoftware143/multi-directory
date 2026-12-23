@@ -28,6 +28,7 @@ mod config;
 mod db;
 mod error;
 mod feeds;
+mod games_rules;
 mod handlers;
 mod lead_input;
 mod mcp;

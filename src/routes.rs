@@ -2168,6 +2168,41 @@ pub fn create_router(s: AppState) -> Router {
             "/visitor/referrals/generate",
             post(feed::generate_referral_code),
         )
+        // ? Daily puzzles (ZaarHub app add-on) — guest-capable, optionally signed-in. Public:
+        // the games are played by anonymous neighbors (guest_id in the body) as well as signed-in
+        // ones; the handlers read the optional visitor token themselves.
+        .route(
+            "/games/visit",
+            post(games::visit).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
+        )
+        .route(
+            "/games/start",
+            post(games::start).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
+        )
+        .route(
+            "/games/attempts/:id/hint",
+            post(games::hint).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
+        )
+        .route(
+            "/games/attempts/:id/finish",
+            post(games::finish).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
+        )
+        .route("/games/leaderboard", get(games::leaderboard))
+        .route("/games/leaderboard/me", put(games::join_board))
+        .route(
+            "/games/save-streak",
+            post(games::save_streak).route_layer(middleware::from_fn(
+                crate::security::rate_limit::public_write_rate_limit,
+            )),
+        )
         // ── Referral programme (card B48) — operator-guarded admin half ─────────────────────
         // The visitor half (own code + stats) is directly above; these are the operator
         // controls: the pending queue, verify/reject, and the per-directory reward amounts.
