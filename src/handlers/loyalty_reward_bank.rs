@@ -410,6 +410,17 @@ pub async fn upsert_reward(
     }
 
     let mut tx = s.db.begin().await?;
+    // A reward lives on a program, but the admin should be able to build the shelf before (or
+    // without) locking a mode. Ensure the program row exists with the default currency; the mode
+    // is chosen separately and locked by `set_mode`.
+    sqlx::query(
+        "INSERT INTO loy_programs (directory_id, currency_name, currency_icon, mode)
+         VALUES ($1, 'ZaarCash', '💎', 'offers_only')
+         ON CONFLICT (directory_id) DO NOTHING",
+    )
+    .bind(directory_id)
+    .execute(&mut *tx)
+    .await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO loy_rewards (id, directory_id, shelf, name, description, points, min_businesses, max_per_month, needs_approval, active)
          VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10)
