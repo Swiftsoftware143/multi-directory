@@ -103,6 +103,7 @@ pub mod blog_qa;
 pub mod blog_seo;
 pub mod category_system;
 pub mod clearinghouse;
+pub mod community;
 pub mod connected_services;
 pub mod content_research;
 pub mod dynamic_og;

@@ -230,6 +230,20 @@ pub fn create_router(s: AppState) -> Router {
             "/directories/:slug/loyalty/claim",
             post(loyalty_flow::claim),
         )
+        // ── Community layer (David 2026-12-23) ──
+        .route(
+            "/directories/:slug/community/posts",
+            post(community::create_post),
+        )
+        .route(
+            "/directories/:slug/community/feed",
+            get(community::list_feed),
+        )
+        .route("/admin/community/posts", get(community::list_moderation))
+        .route(
+            "/admin/community/posts/:id/moderate",
+            post(community::moderate),
+        )
         .route(
             "/networks/:slug/clear/scan",
             post(clearinghouse::clearhouse_scan),

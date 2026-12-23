@@ -213,6 +213,14 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
         "/directories/:slug/loyalty/rewards/public",
         "public-loyalty-reward-shelf",
     ),
+    // The hyperlocal community feed — published posts + events + deals a resident (and a crawler)
+    // reads before signing in. Moderation-first: only published rows surface; no author contact
+    // detail is exposed.
+    (
+        "GET",
+        "/directories/:slug/community/feed",
+        "public-community-feed",
+    ),
     (
         "GET",
         "/directories/:slug/businesses/:business_id/reviews",
@@ -841,10 +849,12 @@ mod tests {
         // privacy/terms/listing rules anonymously; fleet standard 2026-12-15).
         // plus the public loyalty reward shelf (GET /directories/:slug/loyalty/rewards/public —
         // the reward ladder a logged-out shopper sees; no member wallet is exposed).
+        // plus the public community feed (GET /directories/:slug/community/feed — published
+        // neighbourhood posts/events/deals a resident reads before signing in).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            177,
-            "allowlist size moved off the measured 176 (+1 public loyalty reward shelf)"
+            178,
+            "allowlist size moved off the measured 177 (+1 public community feed)"
         );
     }
 }
