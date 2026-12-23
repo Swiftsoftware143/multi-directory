@@ -1542,6 +1542,7 @@ pub async fn set_game_config(
 ) -> ApiResult<Json<Value>> {
     let claims = claims_from_headers(&headers, &s.config.jwt_secret)?;
     let directory_id = assert_directory_admin_by_slug(&s.db, &claims, &slug).await?;
+    let updated_by = Uuid::parse_str(&claims.sub).ok();
 
     // Canonicalise: only known daily-game ids, in the fixed display order, deduped.
     let ordered: Vec<String> = DAILY_GAMES
@@ -1563,7 +1564,7 @@ pub async fn set_game_config(
     )
     .bind(directory_id)
     .bind(&ordered)
-    .bind(&claims.sub)
+    .bind(updated_by)
     .execute(&s.db)
     .await?;
 
