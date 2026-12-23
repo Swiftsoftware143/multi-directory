@@ -209,6 +209,27 @@ pub fn create_router(s: AppState) -> Router {
             "/directories/:slug/loyalty/badges",
             get(loyalty_reward_bank::list_badges).post(loyalty_reward_bank::upload_badge),
         )
+        // ── Customer flow (visitor) ──
+        .route(
+            "/directories/:slug/loyalty/me",
+            get(loyalty_flow::my_loyalty),
+        )
+        .route(
+            "/directories/:slug/loyalty/rewards/public",
+            get(loyalty_flow::public_rewards),
+        )
+        .route(
+            "/directories/:slug/loyalty/rewards/:id/redeem",
+            post(loyalty_flow::redeem),
+        )
+        .route(
+            "/directories/:slug/loyalty/businesses/:biz/earn-code",
+            post(loyalty_flow::earn_code),
+        )
+        .route(
+            "/directories/:slug/loyalty/claim",
+            post(loyalty_flow::claim),
+        )
         .route(
             "/networks/:slug/clear/scan",
             post(clearinghouse::clearhouse_scan),

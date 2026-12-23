@@ -22,6 +22,8 @@ pub mod impersonate;
 pub mod import_export;
 pub mod legal;
 pub mod legal_library;
+pub mod loyalty_delivery;
+pub mod loyalty_flow;
 pub mod loyalty_messaging;
 pub mod loyalty_reward_bank;
 pub mod monetization;
