@@ -942,7 +942,9 @@ fn registry(pool: PgPool) -> Registry {
         reg = reg.with_fn(
             ToolSpec::write(
                 "md_moderate_community_post",
-                "Publish or reject one pending community post. `action` is publish | reject; `post_id` \\\n                 is the post's uuid. A post is published to the public neighbourhood feed only by \\\n                 this door (or the admin console). Scoped to the caller's own directory.",
+                "Publish, reject or delete one community post. `action` is publish | reject | delete; \
+                 `post_id` is the post's uuid. publish moves it to the public feed, reject hides it, \
+                 delete hard-removes a violating post. Scoped to the caller's own directory.",
             )
             .idempotent(),
             move |ctx, args| {
@@ -959,12 +961,20 @@ fn registry(pool: PgPool) -> Registry {
                     .map_err(db_err)?
                     .ok_or(ToolError::NotFound)?;
                     require_directory(&ctx, directory_id)?;
+                    if action == "delete" {
+                        sqlx::query("DELETE FROM community_posts WHERE id = $1")
+                            .bind(post_id)
+                            .execute(&pool)
+                            .await
+                            .map_err(db_err)?;
+                        return Ok(json!({ "post_id": post_id.to_string(), "status": "deleted" }));
+                    }
                     let new_status = match action.as_str() {
                         "publish" => "published",
                         "reject" => "rejected",
                         _ => {
                             return Err(ToolError::Invalid(
-                                "`action` must be publish or reject".into(),
+                                "`action` must be publish, reject or delete".into(),
                             ))
                         }
                     };

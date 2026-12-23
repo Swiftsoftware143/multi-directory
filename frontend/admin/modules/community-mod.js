@@ -36,8 +36,9 @@ MDAdmin.queue(function () {
         host.innerHTML = list.map(function (p) {
           var actions = p.status === 'pending'
             ? '<button class="btn btn-accent btn-sm" style="margin-right:6px" onclick="window.__cmMod(\'' + p.id + '\',\'publish\')">Publish</button>' +
-              '<button class="btn btn-ghost btn-sm" onclick="window.__cmMod(\'' + p.id + '\',\'reject\')">Reject</button>'
+              '<button class="btn btn-ghost btn-sm" style="margin-right:6px" onclick="window.__cmMod(\'' + p.id + '\',\'reject\')">Reject</button>'
             : '';
+          actions += '<button class="btn btn-ghost btn-sm" style="color:#dc2626" onclick="window.__cmMod(\'' + p.id + '\',\'delete\')">Delete</button>';
           var icon = p.kind === 'question' ? '❓' : (p.kind === 'recommendation' ? '👍' : (p.kind === 'announcement' ? '📢' : '📣'));
           return '<div style="border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px">' +
             '<div style="font-size:.78rem;color:var(--text-secondary)">' + icon + ' ' + (p.kind || '') + ' · ' + (p.author_name || '') +
@@ -57,7 +58,7 @@ MDAdmin.queue(function () {
     var dirId = d ? (d.id || sel.value) : sel.value;
     // directory_id is resolved server-side from the post; the moderate endpoint only needs the id.
     apiPost('/admin/community/posts/' + id + '/moderate', { action: action })
-      .then(function () { showToast(action === 'publish' ? 'Post published' : 'Post rejected'); window.__cmLoad(); })
+      .then(function () { showToast(action === 'publish' ? 'Post published' : action === 'delete' ? 'Post deleted' : 'Post rejected'); window.__cmLoad(); })
       .catch(function (e) { cmStatus(e.message, false); });
   };
 });

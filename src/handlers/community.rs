@@ -138,15 +138,15 @@ pub async fn list_feed(
     // The same feed also carries the directory's upcoming events and live deals, so a resident
     // gets "what's happening here" in one scroll.
     let events: Value = sqlx::query_scalar(
-        "SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.start_at ASC), '[]')
-         FROM events e WHERE e.directory_id = $1 AND e.start_at >= now() LIMIT 10",
+        "SELECT COALESCE(jsonb_agg(to_jsonb(e) ORDER BY e.event_date ASC), '[]')
+         FROM community_events e WHERE e.directory_id = $1 AND e.event_date >= now() LIMIT 10",
     )
     .bind(directory_id)
     .fetch_one(&s.db)
     .await?;
     let deals: Value = sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(to_jsonb(d) ORDER BY d.created_at DESC), '[]')
-         FROM deals d WHERE d.directory_id = $1 AND d.active = true LIMIT 10",
+         FROM deals d WHERE d.directory_id = $1 AND d.is_active = true LIMIT 10",
     )
     .bind(directory_id)
     .fetch_one(&s.db)
@@ -224,12 +224,22 @@ pub async fn moderate(
     assert_directory_admin_by_slug(&s.db, &claims, &dir).await?;
 
     // A business's own announcement can be published by the business; residents always wait.
+    // `delete` hard-removes a violating post (it does not linger anywhere); `publish`/`reject`
+    // move it between statuses.
+    if b.action == "delete" {
+        sqlx::query("DELETE FROM community_posts WHERE id = $1")
+            .bind(id)
+            .execute(&s.db)
+            .await?;
+        let _ = author_kind;
+        return Ok(Json(json!({"ok": true, "status": "deleted"})));
+    }
     let new_status = match b.action.as_str() {
         "publish" => "published",
         "reject" => "rejected",
         _ => {
             return Err(AppError::Validation(
-                "action must be publish or reject".into(),
+                "action must be publish, reject or delete".into(),
             ))
         }
     };
