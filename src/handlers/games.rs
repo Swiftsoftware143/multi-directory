@@ -15,7 +15,9 @@ use crate::games_rules::{
     bonus_open, fastest, grant, hint as rule_hint, is_solved, rank_time, Grant, Streak,
     HINT_SECONDS, MAX_FREEZES, RATES, STREAK_BADGES,
 };
-use crate::handlers::tenant_scope::directory_id_by_slug;
+use crate::handlers::tenant_scope::{
+    assert_directory_admin_by_slug, claims_from_headers, directory_id_by_slug,
+};
 use crate::handlers::visitors::extract_visitor_id_optional;
 use crate::AppState;
 use axum::{
@@ -31,13 +33,35 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 // ── Launch control ────────────────────────────────────────────────────────────
-// The `visit` games list holds ONLY these, in this order. Palms & Waves and City
-// Blocks are released later by adding their id here (server decides, no app release).
-const ENABLED_GAMES: &[&str] = &["causeway", "bonus"];
+// The daily games a directory runs are admin-controlled (per-directory, from the
+// console "Games" panel — table `game_directory_config`). The `bonus` game is NOT
+// a toggle: it is always appended by the handler and locked unless the 7-day
+// streak opens it. The canonical display order of the DAILY games is fixed here;
+// an admin choosing "all three" gets causeway, palms, blocks in that order.
+const DAILY_GAMES: &[&str] = &["causeway", "palms", "blocks"];
 const MAX_HINTS: i32 = 60;
 
-fn game_enabled(game: &str) -> bool {
-    ENABLED_GAMES.contains(&game)
+/// The daily games enabled for a directory, in canonical order. An empty/absent config row
+/// falls back to the launch default (causeway only), matching David's launch decision.
+async fn enabled_daily_games(db: &PgPool, directory_id: Uuid) -> Result<Vec<String>, AppError> {
+    let stored: Option<Vec<String>> = sqlx::query_scalar(
+        "SELECT enabled_games FROM game_directory_config WHERE directory_id = $1",
+    )
+    .bind(directory_id)
+    .fetch_optional(db)
+    .await?;
+
+    let list = stored.unwrap_or_else(|| vec!["causeway".to_string()]);
+    // Only known daily game ids, in the canonical order, deduped. Never empty.
+    let mut out: Vec<String> = DAILY_GAMES
+        .iter()
+        .filter(|g| list.iter().any(|s| s == **g))
+        .map(|s| s.to_string())
+        .collect();
+    if out.is_empty() {
+        out.push("causeway".to_string());
+    }
+    Ok(out)
 }
 
 // ── Time (days roll at midnight America/New_York) ─────────────────────────────
@@ -542,9 +566,11 @@ async fn build_visit(
     .await?;
 
     let mut games = Vec::new();
-    for game in ENABLED_GAMES {
+    let mut daily = enabled_daily_games(db, directory_id).await?;
+    daily.push("bonus".to_string()); // bonus is always offered, locked unless the 7-day streak opens it
+    for game in &daily {
         let found = attempts.iter().find(|(g, _, _, _)| g == game);
-        let (status, seconds, hints) = if *game == "bonus" && !bonus_open(live_days, played_today) {
+        let (status, seconds, hints) = if game == "bonus" && !bonus_open(live_days, played_today) {
             ("locked", None, 0)
         } else if let Some((_, fin, sec, h)) = found {
             if fin.is_some() {
@@ -755,13 +781,15 @@ pub async fn start(
     headers: HeaderMap,
     Json(body): Json<StartBody>,
 ) -> ApiResult<Json<Value>> {
-    if !game_enabled(&body.game) {
+    let directory_id = directory_id_by_slug(&s.db, &body.directory_slug).await?;
+    let mut allowed = enabled_daily_games(&s.db, directory_id).await?;
+    allowed.push("bonus".to_string());
+    if !allowed.contains(&body.game) {
         return Err(AppError::Forbidden("This game isn't ready yet".into()));
     }
     let visitor_id = extract_visitor_id_optional(&headers, &s.config.jwt_secret);
     let guest_id = guest_id_of(&body.guest_id)?;
     identity(visitor_id, guest_id)?;
-    directory_id_by_slug(&s.db, &body.directory_slug).await?;
     let (today, today_day) = today_ny();
 
     let player = find_or_create_player(&s.db, visitor_id, guest_id).await?;
@@ -1475,4 +1503,72 @@ pub async fn save_streak(
     );
 
     Ok(Json(json!({ "saved": true })))
+}
+
+// ── Admin: per-directory game enablement (David 2026-12-23) ────────────────────
+// Each directory's console has a "Games" panel: the admin turns daily games on/off
+// (causeway / palms / blocks). `bonus` is never stored — the handler appends it.
+// The shared config row is scoped to the directory the admin controls.
+
+#[derive(Deserialize)]
+pub struct SetGamesBody {
+    /// Ordered daily-game ids to enable, e.g. ["causeway"] or ["causeway","palms","blocks"].
+    enabled_games: Vec<String>,
+}
+
+/// GET /directories/:slug/games/config — the daily games this directory runs.
+pub async fn get_game_config(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_from_headers(&headers, &s.config.jwt_secret)?;
+    let directory_id = assert_directory_admin_by_slug(&s.db, &claims, &slug).await?;
+    let games = enabled_daily_games(&s.db, directory_id).await?;
+    Ok(Json(json!({
+        "directory_slug": slug,
+        "enabled_games": games,
+        "available": DAILY_GAMES,
+        "bonus": "always offered; locked unless the 7-day streak opens it",
+    })))
+}
+
+/// PUT /directories/:slug/games/config — set the daily games this directory runs.
+pub async fn set_game_config(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    Json(body): Json<SetGamesBody>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_from_headers(&headers, &s.config.jwt_secret)?;
+    let directory_id = assert_directory_admin_by_slug(&s.db, &claims, &slug).await?;
+
+    // Canonicalise: only known daily-game ids, in the fixed display order, deduped.
+    let ordered: Vec<String> = DAILY_GAMES
+        .iter()
+        .filter(|g| body.enabled_games.iter().any(|s| s == **g))
+        .map(|s| s.to_string())
+        .collect();
+    if ordered.is_empty() {
+        return Err(AppError::Validation(
+            "Pick at least one daily game (causeway, palms or blocks).".into(),
+        ));
+    }
+
+    sqlx::query(
+        "INSERT INTO game_directory_config (directory_id, enabled_games, updated_by, updated_at)
+         VALUES ($1, $2, $3, now())
+         ON CONFLICT (directory_id) DO UPDATE SET enabled_games = EXCLUDED.enabled_games,
+           updated_by = EXCLUDED.updated_by, updated_at = now()",
+    )
+    .bind(directory_id)
+    .bind(&ordered)
+    .bind(&claims.sub)
+    .execute(&s.db)
+    .await?;
+
+    Ok(Json(json!({
+        "directory_slug": slug,
+        "enabled_games": ordered,
+    })))
 }

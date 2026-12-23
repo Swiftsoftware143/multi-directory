@@ -2203,6 +2203,12 @@ pub fn create_router(s: AppState) -> Router {
                 crate::security::rate_limit::public_write_rate_limit,
             )),
         )
+        // Per-directory games config (admin panel) — directory-admin scoped, like the loyalty
+        // shelf; the handler itself asserts the caller administers that directory.
+        .route(
+            "/directories/:slug/games/config",
+            get(games::get_game_config).put(games::set_game_config),
+        )
         // ── Referral programme (card B48) — operator-guarded admin half ─────────────────────
         // The visitor half (own code + stats) is directly above; these are the operator
         // controls: the pending queue, verify/reject, and the per-directory reward amounts.
