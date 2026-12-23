@@ -118,7 +118,7 @@ pub async fn list_feed(
         .unwrap_or(50)
         .clamp(1, 200);
 
-    let posts: Vec<Value> = sqlx::query_scalar(
+    let posts: Value = sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(to_jsonb(p) || jsonb_build_object(
              'business', (SELECT to_jsonb(b) FROM businesses b WHERE b.id = p.business_id)
          ) ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC), '[]')
