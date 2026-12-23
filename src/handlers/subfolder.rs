@@ -1358,8 +1358,8 @@ fn shell_end(site_name: &str, hq: Option<&str>) -> String {
 <a href=\"/visitor\">Customer sign in</a>\
 <a href=\"/portal\">Business login</a>\
 <a href=\"/distributor\">Supplier login</a>\
-<a href=\"/legal/terms\">Terms</a>\
-<a href=\"/legal/privacy\">Privacy</a></div>\
+<a href=\"https://l.zaarhub.com/terms-condition\">Terms</a>\
+<a href=\"https://l.zaarhub.com/privacy-policy\">Privacy</a></div>\
 {hq_line}<p>\u{00a9} {year} {site} \u{2014} local business directory</p></footer></body></html>",
         js = NEWSLETTER_JS,
         hq_line = hq_line,
