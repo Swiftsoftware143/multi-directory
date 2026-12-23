@@ -1,5 +1,6 @@
-//! Multi-Directory's MCP door: twelve tools (eleven read + one legal-library write), one
-//! admin/operator credential + per-directory credentials (kanban t_6a165e41).
+//! Multi-Directory's MCP door: fourteen tools (twelve read + two writes — legal-library and
+//! community moderation), one admin/operator credential + per-directory credentials
+//! (kanban t_6a165e41).
 //!
 //! Credential: `api_keys` (`md_…` keys). Two shapes, one resolver:
 //!   * the OPERATOR key — `directory_id IS NULL` and the owning user is `super_admin` — sees every
@@ -886,6 +887,107 @@ fn registry(pool: PgPool) -> Registry {
         );
     }
 
+    // 13 ── md_list_community_posts ────────────────────────────────────────────
+    {
+        let pool = pool.clone();
+        reg = reg.with_fn(
+            ToolSpec::read(
+                "md_list_community_posts",
+                "List a directory's neighbourhood community posts by status. `status` is pending | \\\n                 published | rejected (default pending, the moderation queue). Returns author name, \\\n                 kind, topic, body and business. `directory_id` is required; an operator may read \\\n                 any directory, a directory key only its own.",
+            ),
+            move |ctx, args| {
+                let pool = pool.clone();
+                Box::pin(async move {
+                    let directory_id = ctx.uuid_arg(&args, "directory_id")?;
+                    require_directory(&ctx, directory_id)?;
+                    let status = ctx
+                        .str_arg(&args, "status")
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|_| "pending".to_string());
+                    let rows = sqlx::query(
+                        "SELECT id, author_name, kind, topic, title, body, status, business_id, created_at, published_at \
+                           FROM community_posts WHERE directory_id = $1 AND status = $2 ORDER BY created_at ASC LIMIT 200",
+                    )
+                    .bind(directory_id)
+                    .bind(&status)
+                    .fetch_all(&pool)
+                    .await
+                    .map_err(db_err)?;
+                    let items: Vec<Value> = rows
+                        .iter()
+                        .map(|r| {
+                            json!({
+                                "id": r.get::<Uuid, _>("id"),
+                                "author_name": r.get::<String, _>("author_name"),
+                                "kind": r.get::<String, _>("kind"),
+                                "topic": r.get::<Option<String>, _>("topic"),
+                                "title": r.get::<String, _>("title"),
+                                "body": r.get::<String, _>("body"),
+                                "status": r.get::<String, _>("status"),
+                                "business_id": r.get::<Option<Uuid>, _>("business_id"),
+                                "created_at": r.get::<Option<DateTime<Utc>>, _>("created_at"),
+                                "published_at": r.get::<Option<DateTime<Utc>>, _>("published_at"),
+                            })
+                        })
+                        .collect();
+                    Ok(json!({ "count": items.len(), "items": items }))
+                })
+            },
+        );
+    }
+
+    // 14 ── md_moderate_community_post ─────────────────────────────────────────
+    {
+        let pool = pool.clone();
+        reg = reg.with_fn(
+            ToolSpec::write(
+                "md_moderate_community_post",
+                "Publish or reject one pending community post. `action` is publish | reject; `post_id` \\\n                 is the post's uuid. A post is published to the public neighbourhood feed only by \\\n                 this door (or the admin console). Scoped to the caller's own directory.",
+            )
+            .idempotent(),
+            move |ctx, args| {
+                let pool = pool.clone();
+                Box::pin(async move {
+                    let post_id = ctx.uuid_arg(&args, "post_id")?;
+                    let action = ctx.str_arg(&args, "action")?.to_string();
+                    let (directory_id,): (Uuid,) = sqlx::query_as(
+                        "SELECT directory_id FROM community_posts WHERE id = $1",
+                    )
+                    .bind(post_id)
+                    .fetch_optional(&pool)
+                    .await
+                    .map_err(db_err)?
+                    .ok_or(ToolError::NotFound)?;
+                    require_directory(&ctx, directory_id)?;
+                    let new_status = match action.as_str() {
+                        "publish" => "published",
+                        "reject" => "rejected",
+                        _ => {
+                            return Err(ToolError::Invalid(
+                                "`action` must be publish or reject".into(),
+                            ))
+                        }
+                    };
+                    let row = sqlx::query(
+                        "UPDATE community_posts SET status = $2, reviewed_at = now(), \
+                         published_at = CASE WHEN $2 = 'published' THEN now() ELSE published_at END \
+                         WHERE id = $1 RETURNING status, published_at",
+                    )
+                    .bind(post_id)
+                    .bind(new_status)
+                    .fetch_one(&pool)
+                    .await
+                    .map_err(db_err)?;
+                    Ok(json!({
+                        "post_id": post_id.to_string(),
+                        "status": row.get::<String, _>("status"),
+                        "published_at": row.get::<Option<DateTime<Utc>>, _>("published_at"),
+                    }))
+                })
+            },
+        );
+    }
+
     reg
 }
 
@@ -905,8 +1007,9 @@ pub fn build_door(pool: PgPool) -> Result<Door, mcp_door::transport::DoorError> 
     .instructions(
         "Access to the ZaarHub directory network. An operator credential sees every directory; a \
          per-directory credential sees only its own directory's listings, sponsors, ads, \
-         submissions, reviews, categories and legal library. Read tools plus one legal-library \
-         write (`md_set_legal_document`) scoped to the caller's own directory.",
+         submissions, reviews, categories, legal library and community posts. Read tools plus two \
+         writes (`md_set_legal_document`, `md_moderate_community_post`) scoped to the caller's own \
+         directory.",
     )
     .build()
 }
