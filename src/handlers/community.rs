@@ -69,7 +69,7 @@ pub async fn create_post(
     }
     // The author's display name (first name or email prefix — no full email leak).
     let name: String = sqlx::query_scalar(
-        "SELECT COALESCE(NULLIF(first_name,''), split_part(email,'@',1)) FROM visitor_accounts WHERE id = $1",
+        "SELECT COALESCE(NULLIF(name,''), split_part(email,'@',1)) FROM visitor_accounts WHERE id = $1",
     )
     .bind(visitor_id)
     .fetch_optional(&s.db)
