@@ -425,7 +425,7 @@ const SAMPLE_VALUES: &[(&str, &str)] = &[
     ("city_name", "Palm Bay"),
     ("network_name", "ZaarHub"),
     ("state", "FL"),
-    ("contact_email", "support@zaarhub.com"),
+    ("contact_email", "info@zaarhub.com"),
     ("contact_phone", "(321) 555-0100"),
     ("current_year", "2026"),
 ];
