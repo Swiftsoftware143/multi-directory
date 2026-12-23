@@ -172,6 +172,39 @@ pub fn create_router(s: AppState) -> Router {
         // Counter scan — the browser scanner (zaarhub.com/scanner) credits/checks in/redeems
         // against the member's own programme. Needs a staff bearer token.
         .route("/loyalty/scan", post(loyalty_native::counter_scan))
+        // ── Loyalty Reward Bank + per-directory shelf (David 2026-12-22) ──
+        .route(
+            "/admin/reward-bank/items",
+            get(loyalty_reward_bank::list_bank).post(loyalty_reward_bank::upsert_bank_item),
+        )
+        .route(
+            "/admin/reward-bank/items/:id/verify",
+            post(loyalty_reward_bank::verify_bank_item),
+        )
+        .route(
+            "/admin/reward-bank/items/:id/codes",
+            post(loyalty_reward_bank::load_codes),
+        )
+        .route(
+            "/admin/reward-bank/providers/:id",
+            put(loyalty_reward_bank::set_provider),
+        )
+        .route(
+            "/directories/:slug/loyalty/rewards",
+            get(loyalty_reward_bank::list_rewards).post(loyalty_reward_bank::upsert_reward),
+        )
+        .route(
+            "/directories/:slug/loyalty/mode",
+            post(loyalty_reward_bank::set_mode),
+        )
+        .route(
+            "/directories/:slug/loyalty/businesses",
+            get(loyalty_reward_bank::list_businesses),
+        )
+        .route(
+            "/directories/:slug/loyalty/customers",
+            get(loyalty_reward_bank::list_customers),
+        )
         .route(
             "/networks/:slug/clear/scan",
             post(clearinghouse::clearhouse_scan),

@@ -1,0 +1,581 @@
+//! Loyalty Reward Bank + per-directory shelf (David, 2026-12-22).
+//!
+//! Two surfaces, deliberately separate:
+//!   * The REWARD BANK (global inventory) — `/admin/reward-bank/*`, platform operator only.
+//!     `loy_bank_items` / `loy_providers` / `loy_bank_codes` hold WHAT a certificate IS, its
+//!     fulfiller, its terms and its stock. Nothing here carries a point price.
+//!   * LOYALTY REWARDS (the per-directory shelf) — `/directories/:slug/loyalty/*`. The admin
+//!     picks which bank items a directory offers and sets the point price on each. The point
+//!     price lives HERE, because the same $25 dining voucher costs different points in different
+//!     directories (each directory has its own point economy).
+//!
+//! The four modes live on `loy_programs.mode`, chosen once and locked (a mode change is a
+//! deliberate admin action, not a free toggle).
+
+use crate::auth::models::Claims;
+use crate::error::{ApiResult, AppError};
+use crate::handlers::tenant_scope::{claims_from_headers, is_platform_operator};
+use crate::AppState;
+use axum::{
+    extract::{Path, Query, State},
+    http::HeaderMap,
+    Json,
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use uuid::Uuid;
+
+fn claims_of(s: &AppState, headers: &HeaderMap) -> Result<Claims, AppError> {
+    claims_from_headers(headers, &s.config.jwt_secret)
+}
+
+/// The reward bank is global inventory owned by the platform — the operator alone edits it.
+/// (A future per-directory bank would relax this to directory admins; ZaarHub's bank is one.)
+fn need_operator(claims: &Claims) -> Result<(), AppError> {
+    if is_platform_operator(claims) {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden(
+            "The reward bank is managed by the platform operator".into(),
+        ))
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REWARD BANK — global inventory
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// GET /admin/reward-bank/items — the providers and the inventory, with live stock for
+/// code-delivered items and the number already issued per item.
+pub async fn list_bank(State(s): State<AppState>, headers: HeaderMap) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    need_operator(&claims)?;
+    let v: Value = sqlx::query_scalar(
+        "SELECT jsonb_build_object(
+            'providers', (SELECT jsonb_agg(p ORDER BY p.id) FROM loy_providers p),
+            'items', (SELECT COALESCE(jsonb_agg(to_jsonb(b) || jsonb_build_object(
+                'stock', CASE WHEN b.delivery = 'code' THEN
+                    (SELECT COUNT(*) FROM loy_bank_codes k WHERE k.item_id = b.id AND k.redemption_id IS NULL) END,
+                'given', (SELECT COUNT(*) FROM loy_redemptions r WHERE r.item_id = b.id AND r.status <> 'rejected')
+            ) ORDER BY b.kind, b.value_label), '[]') FROM loy_bank_items b))",
+    )
+    .fetch_one(&s.service_db)
+    .await?;
+    Ok(Json(v))
+}
+
+#[derive(Deserialize)]
+pub struct BankItem {
+    #[serde(default)]
+    id: Option<Uuid>,
+    provider_id: String,
+    name: String,
+    kind: String,
+    value_label: String,
+    delivery: String,
+    #[serde(default)]
+    link: Option<String>,
+    #[serde(default)]
+    external_ref: Option<String>,
+    #[serde(default)]
+    cost_cents: i64,
+    #[serde(default)]
+    fees_note: Option<String>,
+    #[serde(default)]
+    terms_url: Option<String>,
+    #[serde(default)]
+    min_age: i32,
+    #[serde(default)]
+    household_days: i32,
+    #[serde(default = "default_activate_days")]
+    activate_days: i32,
+    #[serde(default)]
+    destination_note: Option<String>,
+}
+
+fn default_activate_days() -> i32 {
+    30
+}
+
+/// POST /admin/reward-bank/items — create or edit a bank item. Any edit sends the item back to
+/// "not verified", so a changed certificate must be re-checked before it shows to a customer.
+pub async fn upsert_bank_item(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Json(b): Json<BankItem>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    need_operator(&claims)?;
+
+    for u in [&b.link, &b.terms_url].into_iter().flatten() {
+        if !u.is_empty() && !u.starts_with("https://") {
+            return Err(AppError::Validation(
+                "Links must start with https://".into(),
+            ));
+        }
+    }
+    // Stays must say "complimentary", never "free", and carry the 21+ / one-per-household limits.
+    if matches!(b.kind.as_str(), "hotel_stay" | "resort") {
+        let words = format!(
+            "{} {} {}",
+            b.name,
+            b.value_label,
+            b.destination_note.as_deref().unwrap_or("")
+        )
+        .to_lowercase();
+        if words
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|w| w == "free")
+        {
+            return Err(AppError::Validation(
+                "Say \"complimentary\", not \"free\".".into(),
+            ));
+        }
+        if b.fees_note.as_deref().unwrap_or("").trim().is_empty() {
+            return Err(AppError::Validation(
+                "Stays need a note about the taxes and fees the customer pays.".into(),
+            ));
+        }
+        if b.household_days < 365 || b.min_age < 21 {
+            return Err(AppError::Validation(
+                "Stays must be 21+ and limited to one per household per year.".into(),
+            ));
+        }
+    }
+
+    let mut tx = s.service_db.begin().await?;
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO loy_bank_items (id, provider_id, name, kind, value_label, delivery, link, external_ref, cost_cents, fees_note, terms_url, min_age, household_days, activate_days, destination_note)
+         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9, NULLIF($10, ''), NULLIF($11, ''), $12, $13, $14, NULLIF($15, ''))
+         ON CONFLICT (id) DO UPDATE SET provider_id = $2, name = $3, kind = $4, value_label = $5, delivery = $6,
+           link = NULLIF($7, ''), external_ref = NULLIF($8, ''), cost_cents = $9,
+           fees_note = NULLIF($10, ''), terms_url = NULLIF($11, ''), min_age = $12,
+           household_days = $13, activate_days = $14, destination_note = NULLIF($15, ''),
+           active = false, verified_at = NULL, verified_by = NULL
+         RETURNING id",
+    )
+    .bind(b.id)
+    .bind(&b.provider_id)
+    .bind(&b.name)
+    .bind(&b.kind)
+    .bind(&b.value_label)
+    .bind(&b.delivery)
+    .bind(&b.link)
+    .bind(&b.external_ref)
+    .bind(b.cost_cents)
+    .bind(&b.fees_note)
+    .bind(&b.terms_url)
+    .bind(b.min_age)
+    .bind(b.household_days)
+    .bind(b.activate_days)
+    .bind(&b.destination_note)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    let actor = claims.sub.clone();
+    sqlx::query("INSERT INTO loy_audit (actor, action, detail) VALUES ($1, 'bank.item_saved', $2)")
+        .bind(&actor)
+        .bind(json!({"item": id, "value": b.value_label}))
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"id": id})))
+}
+
+#[derive(Deserialize)]
+pub struct Verify {
+    live: bool,
+}
+
+/// POST /admin/reward-bank/items/:id/verify — the audit gate: a person confirms this exact
+/// certificate exists in the member account, then it may go live.
+pub async fn verify_bank_item(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(b): Json<Verify>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    need_operator(&claims)?;
+
+    let mut tx = s.service_db.begin().await?;
+    let (delivery, link, ext): (String, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT delivery, link, external_ref FROM loy_bank_items WHERE id = $1 FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| AppError::NotFound("Item".into()))?;
+
+    if b.live && delivery == "api" && ext.is_none() {
+        return Err(AppError::Validation(
+            "Add the certificate ID the delivery API uses first.".into(),
+        ));
+    }
+    if b.live && delivery == "link" && link.is_none() {
+        return Err(AppError::Validation(
+            "Add the certificate link first.".into(),
+        ));
+    }
+
+    sqlx::query(
+        "UPDATE loy_bank_items SET active = $2, verified_at = CASE WHEN $2 THEN now() ELSE verified_at END, verified_by = CASE WHEN $2 THEN $3 ELSE verified_by END WHERE id = $1",
+    )
+    .bind(id)
+    .bind(b.live)
+    .bind(&claims.sub)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query("INSERT INTO loy_audit (actor, action, detail) VALUES ($1, $2, $3)")
+        .bind(&claims.sub)
+        .bind(if b.live {
+            "bank.item_verified"
+        } else {
+            "bank.item_paused"
+        })
+        .bind(json!({"item": id}))
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+#[derive(Deserialize)]
+pub struct Codes {
+    codes: Vec<String>,
+}
+
+/// POST /admin/reward-bank/items/:id/codes — pre-load single-use certificate codes.
+pub async fn load_codes(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(b): Json<Codes>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    need_operator(&claims)?;
+
+    let list: Vec<String> = b
+        .codes
+        .iter()
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty())
+        .collect();
+    if list.is_empty() || list.len() > 5000 {
+        return Err(AppError::Validation(
+            "Paste between 1 and 5,000 certificates.".into(),
+        ));
+    }
+
+    let mut tx = s.service_db.begin().await?;
+    let n = sqlx::query(
+        "INSERT INTO loy_bank_codes (item_id, code) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING",
+    )
+    .bind(id)
+    .bind(&list)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+
+    sqlx::query(
+        "INSERT INTO loy_audit (actor, action, detail) VALUES ($1, 'bank.codes_loaded', $2)",
+    )
+    .bind(&claims.sub)
+    .bind(json!({"item": id, "added": n}))
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(
+        json!({"added": n, "duplicates": list.len() as u64 - n}),
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct Prov {
+    active: bool,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+/// PUT /admin/reward-bank/providers/:id — provider kill switch. Pausing hides every reward from
+/// this provider at once; vouchers already issued are untouched.
+pub async fn set_provider(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(b): Json<Prov>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    need_operator(&claims)?;
+
+    let mut tx = s.service_db.begin().await?;
+    sqlx::query(
+        "INSERT INTO loy_providers (id, name, active) VALUES ($1, COALESCE($2, $1), $3)
+         ON CONFLICT (id) DO UPDATE SET active = $3, name = COALESCE($2, loy_providers.name)",
+    )
+    .bind(&id)
+    .bind(&b.name)
+    .bind(b.active)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("INSERT INTO loy_audit (actor, action, detail) VALUES ($1, 'bank.provider', $2)")
+        .bind(&claims.sub)
+        .bind(json!({"provider": id, "active": b.active}))
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LOYALTY REWARDS — the per-directory shelf (point price lives here)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// GET /directories/:slug/loyalty/rewards — the directory's shelf.
+pub async fn list_rewards(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+    let rows: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_agg(to_jsonb(r) || jsonb_build_object(
+            'items', (SELECT jsonb_agg(jsonb_build_object('level', t.level, 'item', to_jsonb(i) || jsonb_build_object('provider', p.name, 'provider_id', p.id)) ORDER BY t.level)
+                       FROM loy_reward_tiers t JOIN loy_bank_items i ON i.id = t.item_id JOIN loy_providers p ON p.id = i.provider_id
+                       WHERE t.reward_id = r.id)
+         ) ORDER BY r.shelf), '[]')
+         FROM loy_rewards r WHERE r.directory_id = $1",
+    )
+    .bind(directory_id)
+    .fetch_one(&s.db)
+    .await?;
+    Ok(Json(rows))
+}
+
+#[derive(Deserialize)]
+pub struct RewardIn {
+    #[serde(default)]
+    id: Option<Uuid>,
+    #[serde(default)]
+    shelf: i32,
+    name: String,
+    #[serde(default)]
+    description: String,
+    points: i32,
+    #[serde(default = "one")]
+    min_businesses: i32,
+    #[serde(default = "one")]
+    max_per_month: i32,
+    #[serde(default)]
+    needs_approval: bool,
+    #[serde(default)]
+    active: bool,
+    /// The bank item(s) this reward maps to, per velocity level: [{level, item_id}].
+    #[serde(default)]
+    items: Vec<RewardTierIn>,
+}
+#[derive(Deserialize)]
+pub struct RewardTierIn {
+    level: i32,
+    item_id: Uuid,
+}
+fn one() -> i32 {
+    1
+}
+
+/// POST /directories/:slug/loyalty/rewards — create or edit a shelf reward, and (re)map its
+/// bank items per velocity level. The point price lives here, not on the bank item.
+pub async fn upsert_reward(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    Json(b): Json<RewardIn>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+    if b.points <= 0 {
+        return Err(AppError::Validation("points must be at least 1".into()));
+    }
+    if b.items.is_empty() {
+        return Err(AppError::Validation(
+            "Map at least one bank item to this reward".into(),
+        ));
+    }
+
+    let mut tx = s.db.begin().await?;
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO loy_rewards (id, directory_id, shelf, name, description, points, min_businesses, max_per_month, needs_approval, active)
+         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (id) DO UPDATE SET shelf = $3, name = $4, description = $5, points = $6,
+           min_businesses = $7, max_per_month = $8, needs_approval = $9, active = $10
+         RETURNING id",
+    )
+    .bind(b.id)
+    .bind(directory_id)
+    .bind(b.shelf)
+    .bind(&b.name)
+    .bind(&b.description)
+    .bind(b.points)
+    .bind(b.min_businesses)
+    .bind(b.max_per_month)
+    .bind(b.needs_approval)
+    .bind(b.active)
+    .fetch_one(&mut *tx)
+    .await?;
+
+    sqlx::query("DELETE FROM loy_reward_tiers WHERE reward_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    for t in &b.items {
+        sqlx::query("INSERT INTO loy_reward_tiers (reward_id, level, item_id) VALUES ($1, $2, $3)")
+            .bind(id)
+            .bind(t.level)
+            .bind(t.item_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    sqlx::query("INSERT INTO loy_audit (directory_id, actor, action, detail) VALUES ($1, $2, 'loyalty.reward_saved', $3)")
+        .bind(directory_id)
+        .bind(&claims.sub)
+        .bind(json!({"reward": id, "points": b.points}))
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"id": id})))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PROGRAM MODE — chosen once, locked
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[derive(Deserialize)]
+pub struct ModeIn {
+    mode: String,
+}
+
+/// POST /directories/:slug/loyalty/mode — set (and lock) the directory's loyalty mode.
+/// A mode change is a deliberate admin action: it records the previous mode and an honour
+/// window so rewards already earned under the old mode still work.
+pub async fn set_mode(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    Json(b): Json<ModeIn>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+    const MODES: [&str; 5] = [
+        "reward_bank",
+        "punch_card",
+        "directory_funded",
+        "clearinghouse",
+        "offers_only",
+    ];
+    if !MODES.contains(&b.mode.as_str()) {
+        return Err(AppError::Validation(format!(
+            "mode must be one of {}",
+            MODES.join(", ")
+        )));
+    }
+
+    let mut tx = s.db.begin().await?;
+    sqlx::query(
+        "INSERT INTO loy_programs (directory_id, currency_name, currency_icon, mode)
+         VALUES ($1, 'ZaarCash', '💎', $2)
+         ON CONFLICT (directory_id) DO UPDATE SET
+           prev_mode = loy_programs.mode,
+           mode = EXCLUDED.mode,
+           honor_until = CASE WHEN loy_programs.mode <> EXCLUDED.mode THEN now() + interval '90 days' ELSE loy_programs.honor_until END,
+           updated_at = now()",
+    )
+    .bind(directory_id)
+    .bind(&b.mode)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("INSERT INTO loy_audit (directory_id, actor, action, detail) VALUES ($1, $2, 'loyalty.mode_set', $3)")
+        .bind(directory_id)
+        .bind(&claims.sub)
+        .bind(json!({"mode": b.mode}))
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"ok": true, "mode": b.mode})))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BUSINESSES + CUSTOMERS — the filterable loyalty admin lists
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// GET /directories/:slug/loyalty/businesses?city=&niche=&tier=
+pub async fn list_businesses(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    Query(params): Query<HashMap<String, String>>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+
+    let rows: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_agg(to_jsonb(b) || jsonb_build_object(
+            'multiplier', COALESCE(t.loyalty_multiplier, 1.0),
+            'tier_slug', t.slug,
+            'earned', (SELECT COALESCE(SUM(CASE WHEN l.kind = 'earn' THEN l.points ELSE 0 END), 0)
+                         FROM loy_ledger l WHERE l.directory_id = b.directory_id AND l.business_id = b.business_id)
+         ) ORDER BY b.name), '[]')
+         FROM loy_businesses b
+         LEFT JOIN business_subscriptions bs ON bs.business_id = b.business_id AND bs.status = 'active'
+         LEFT JOIN plan_tiers t ON t.id = bs.tier_id
+         WHERE b.directory_id = $1
+           AND ($2::text IS NULL OR b.category = $2)
+           AND ($3::text IS NULL OR COALESCE(t.slug, 'unsubscribed') = $3)",
+    )
+    .bind(directory_id)
+    .bind(params.get("niche").map(|s| s.as_str()))
+    .bind(params.get("tier").map(|s| s.as_str()))
+    .fetch_one(&s.db)
+    .await?;
+    Ok(Json(rows))
+}
+
+/// GET /directories/:slug/loyalty/customers?city=&name=
+pub async fn list_customers(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    Query(params): Query<HashMap<String, String>>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+
+    let rows: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_agg(to_jsonb(w) || jsonb_build_object(
+            'earned', (SELECT COALESCE(SUM(l.points), 0) FROM loy_ledger l WHERE l.directory_id = w.directory_id AND l.user_id = w.user_id AND l.kind = 'earn'),
+            'redeemed', (SELECT COALESCE(SUM(-l.points), 0) FROM loy_ledger l WHERE l.directory_id = w.directory_id AND l.user_id = w.user_id AND l.kind = 'redeem'),
+            'vouchers', (SELECT COUNT(*) FROM loy_redemptions r WHERE r.directory_id = w.directory_id AND r.user_id = w.user_id AND r.status <> 'rejected')
+         ) ORDER BY w.balance DESC), '[]')
+         FROM loy_wallets w
+         WHERE w.directory_id = $1 AND w.pool = 'network'
+           AND ($2::text IS NULL OR w.user_id::text = $2)",
+    )
+    .bind(directory_id)
+    .bind(params.get("user_id").map(|s| s.as_str()))
+    .fetch_one(&s.db)
+    .await?;
+    Ok(Json(rows))
+}

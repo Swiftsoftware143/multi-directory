@@ -23,6 +23,7 @@ pub mod import_export;
 pub mod legal;
 pub mod legal_library;
 pub mod loyalty_messaging;
+pub mod loyalty_reward_bank;
 pub mod monetization;
 pub mod newsletter_admin;
 pub mod public;
