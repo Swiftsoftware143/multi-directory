@@ -440,6 +440,11 @@ async fn main() {
     // vendor — the detail endpoint only reads `business_walk_scores`.
     walk_scores::start_walk_score_cron(state.service_db.clone());
 
+    // Photo re-sync: monthly refresh of stored Google photo references, batched hourly. Stored
+    // Places photo names expire, so a ~30-day window keeps every listing's stored reference
+    // current without a business claiming anything; the public proxy still re-resolves on demand.
+    handlers::place_photos::start_photo_resync_cron(state.service_db.clone());
+
     // Start the enrichment cycle scheduler (T4) — the rotating re-enrichment that
     // was previously only a comment. It checks every 5 minutes for a due
     // enrichment_settings row and runs it; disabled settings are never touched.

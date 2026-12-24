@@ -39,6 +39,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::{Mutex as StdMutex, OnceLock};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
@@ -281,17 +282,15 @@ async fn media_bytes(client: &reqwest::Client, key: &str, name: &str) -> MediaOu
     }
 }
 
-/// The CURRENT photo name at `index` for a place, or `None` when the place has no photos.
-///
-/// One Place Details call with a single-field mask (`photos.name`) — the cheapest way to obtain a
-/// name Google will still honour.
-async fn fresh_photo_name(
+/// All CURRENT photo names for a place, in Google's order, or an empty Vec when the place has no
+/// photos. One Place Details call with a single-field mask (`photos.name`) — the cheapest way to
+/// obtain names Google will still honour.
+async fn fresh_photo_names(
     client: &reqwest::Client,
     key: &str,
     place_id: &str,
-    index: usize,
-) -> Result<Option<String>, String> {
-    let url = format!("{}/places/{}", PLACES_V1_BASE, place_id);
+) -> Result<Vec<String>, String> {
+    let url = format!("{}/places/{place_id}", PLACES_V1_BASE);
     photo_cache::note_google_call();
     let resp = client
         .get(&url)
@@ -321,6 +320,17 @@ async fn fresh_photo_name(
                 .collect()
         })
         .unwrap_or_default();
+    Ok(names)
+}
+
+/// The CURRENT photo name at `index` for a place, or `None` when the place has no photos.
+async fn fresh_photo_name(
+    client: &reqwest::Client,
+    key: &str,
+    place_id: &str,
+    index: usize,
+) -> Result<Option<String>, String> {
+    let names = fresh_photo_names(client, key, place_id).await?;
     if names.is_empty() {
         return Ok(None);
     }
@@ -506,14 +516,17 @@ pub async fn cache_stats() -> Json<Value> {
 /// How many photos one warm-up run fetches by default.
 ///
 /// A cold photo costs 2–3 BILLED Google Places requests, so this is a money bound rather than a
-/// pagination limit: at Google's ~7 USD per 1,000 photo requests, 30 photos is a few cents a run.
-/// The job is a background trickle, not a bulk import.
-pub const DEFAULT_WARM_PHOTOS: usize = 30;
+/// pagination limit. Raised from 30 to 200 (David, 2026-12-24) so a fully cold city can be warmed
+/// over a couple of daily runs instead of ten — the one-city-per-run rule keeps the spend bounded
+/// to one city at a time, and `MAX_WARM_PHOTOS` is still the hard ceiling.
+pub const DEFAULT_WARM_PHOTOS: usize = 200;
 /// Hard ceiling for one run, whatever the caller asks for (a typo must not start a 4,000-photo
 /// batch against the account's quota and budget).
 pub const MAX_WARM_PHOTOS: usize = 200;
 /// A run stops after this long, so an external scheduler's HTTP client never times out on it.
-const WARM_DEADLINE: Duration = Duration::from_secs(45);
+/// Raised alongside the cap so the higher cap is actually reachable; the daily cron's curl waits
+/// 180 s, so 110 s leaves margin for one slow final fetch.
+const WARM_DEADLINE: Duration = Duration::from_secs(110);
 
 #[derive(Debug, Deserialize)]
 pub struct WarmQuery {
@@ -747,6 +760,291 @@ pub async fn warm_up(
     })))
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Monthly photo re-sync
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Listings per re-sync batch. ~3,900 listings / 300 an hour completes a full pass in about half
+/// a day, well inside the monthly window, without hammering Google.
+const RESYNC_BATCH: i64 = 300;
+
+/// A listing's stored reference is re-resolved this often. Stored Google photo names expire (the
+/// module note measured them dead in under a month), so a ~30-day window keeps every listing's
+/// stored reference current without a business having to claim anything.
+const RESYNC_AFTER_DAYS: i32 = 30;
+
+/// Politeness delay between Place Details calls inside one batch.
+const RESYNC_CALL_SPACING: Duration = Duration::from_millis(120);
+
+/// One listing due for a re-sync, straight from the query.
+#[derive(Debug, sqlx::FromRow)]
+struct ResyncCandidate {
+    business_id: Uuid,
+    images: Option<Value>,
+}
+
+/// Outcome of one re-sync pass, for the log line.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ResyncReport {
+    pub attempted: u32,
+    pub refreshed: u32,
+    pub unchanged: u32,
+    pub failed: u32,
+}
+
+/// Start the hourly scheduler. Each tick re-resolves ONE bounded batch of listings whose stored
+/// photo references are older than a month — mirroring `walk_scores::start_walk_score_cron`.
+pub fn start_photo_resync_cron(db: sqlx::PgPool) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(3600));
+        loop {
+            interval.tick().await;
+            match refresh_due_photos(&db, RESYNC_BATCH).await {
+                Ok(r) if r.attempted > 0 => tracing::info!(
+                    "[photo_resync] attempted={} refreshed={} unchanged={} failed={}",
+                    r.attempted,
+                    r.refreshed,
+                    r.unchanged,
+                    r.failed
+                ),
+                Ok(_) => {}
+                Err(e) => tracing::error!("[photo_resync] refresh pass failed: {e}"),
+            }
+        }
+    });
+}
+
+/// Re-resolve up to `limit` listings whose stored Google photo references are due, and write the
+/// fresh names back. One Place Details call per place id (a listing's several photo names share a
+/// single place, so they are re-resolved in ONE call).
+pub async fn refresh_due_photos(
+    db: &sqlx::PgPool,
+    limit: i64,
+) -> Result<ResyncReport, sqlx::Error> {
+    // COST GATE: re-resolving a reference is a BILLED Google Places call. Pre-launch, when
+    // /opt/swift/state/place-photo-upstream.enabled is absent, do nothing — the same gate the
+    // byte-fetch path honours.
+    if !std::path::Path::new("/opt/swift/state/place-photo-upstream.enabled").exists() {
+        return Ok(ResyncReport::default());
+    }
+
+    let candidates = sqlx::query_as::<_, ResyncCandidate>(
+        r#"
+        SELECT b.id        AS business_id,
+               b.images    AS images
+        FROM businesses b
+        WHERE b.is_active = true
+          AND COALESCE(b.status, 'active') <> 'draft'
+          AND b.images::text LIKE '%/photos/%'
+          AND (b.photos_synced_at IS NULL
+               OR b.photos_synced_at < now() - make_interval(days => $1))
+        ORDER BY b.photos_synced_at ASC NULLS FIRST, b.id
+        LIMIT $2
+        "#,
+    )
+    .bind(RESYNC_AFTER_DAYS)
+    .bind(limit)
+    .fetch_all(db)
+    .await?;
+
+    let mut report = ResyncReport::default();
+    if candidates.is_empty() {
+        return Ok(report);
+    }
+
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(20))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::error!("[photo_resync] could not build HTTP client: {e}");
+            return Ok(report);
+        }
+    };
+
+    for c in &candidates {
+        report.attempted += 1;
+        match resync_listing(db, &client, c).await {
+            Ok(outcome) => match outcome {
+                ResyncOutcome::Refreshed => report.refreshed += 1,
+                ResyncOutcome::Unchanged => report.unchanged += 1,
+            },
+            Err(e) => {
+                // Stamp the attempt so the next try is a month out; the stale reference stays and
+                // the on-demand proxy still re-resolves it when a visitor asks.
+                if let Err(e2) = mark_photo_sync(db, c.business_id).await {
+                    tracing::error!(
+                        "[photo_resync] could not mark attempt for {}: {e2}",
+                        c.business_id
+                    );
+                }
+                tracing::warn!("[photo_resync] {}: {e}", c.business_id);
+                report.failed += 1;
+            }
+        }
+        tokio::time::sleep(RESYNC_CALL_SPACING).await;
+    }
+
+    Ok(report)
+}
+
+/// What `resync_listing` did to the stored reference.
+enum ResyncOutcome {
+    /// The stored `images` array changed and was written back.
+    Refreshed,
+    /// The fresh names already equal the stored ones (or there is nothing to refresh).
+    Unchanged,
+}
+
+/// Re-resolve one listing's stored photo names and write fresh ones back. Returns `Refreshed`
+/// when the stored value changed, `Unchanged` when the fresh names already equal the stored ones
+/// or there is nothing to refresh. Stamps `photos_synced_at` on every path that did not write a
+/// new value, so a due listing is not re-picked every hour for a month.
+async fn resync_listing(
+    db: &sqlx::PgPool,
+    client: &reqwest::Client,
+    c: &ResyncCandidate,
+) -> Result<ResyncOutcome, String> {
+    let images = c.images.clone().unwrap_or(Value::Null);
+    let Some(arr) = images.as_array().cloned() else {
+        mark_photo_sync(db, c.business_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        return Ok(ResyncOutcome::Unchanged);
+    };
+
+    // The array positions that hold a place-photo name, and the place id each belongs to.
+    let mut photo_slots: Vec<(usize, String)> = Vec::new();
+    for (idx, item) in arr.iter().enumerate() {
+        if let Some(name) = item.as_str() {
+            if let Some(pid) = place_id_of(name) {
+                photo_slots.push((idx, pid));
+            }
+        }
+    }
+    // The LIKE filter is broader than `is_place_photo_name`: a row whose `/photos/` text never
+    // parses as a valid name has nothing to refresh.
+    if photo_slots.is_empty() {
+        mark_photo_sync(db, c.business_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        return Ok(ResyncOutcome::Unchanged);
+    }
+
+    // Distinct place ids, in first-seen order.
+    let mut place_ids: Vec<String> = Vec::new();
+    for (_, pid) in &photo_slots {
+        if !place_ids.contains(pid) {
+            place_ids.push(pid.clone());
+        }
+    }
+
+    // Resolve fresh names per place (one Place Details call each). A place that can no longer
+    // answer is not fatal to the pass — keep going with the ones that did.
+    let mut fresh: HashMap<String, Vec<String>> = HashMap::new();
+    for pid in &place_ids {
+        match resolve_fresh_names(db, client, pid).await {
+            Ok(names) => {
+                fresh.insert(pid.clone(), names);
+            }
+            Err(e) => tracing::warn!("[photo_resync] place {pid}: {e}"),
+        }
+    }
+    if fresh.is_empty() {
+        mark_photo_sync(db, c.business_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        return Ok(ResyncOutcome::Unchanged);
+    }
+
+    // Group the photo slots by place, so each place's Nth slot takes that place's Nth fresh name.
+    let mut slots_by_place: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (idx, pid) in &photo_slots {
+        slots_by_place.entry(pid.as_str()).or_default().push(*idx);
+    }
+
+    // Rebuild the array, swapping each place-photo name for its fresh equivalent; every other
+    // entry (upload URL, path, legacy object) is left untouched.
+    let mut changed = false;
+    let mut new_arr = arr.clone();
+    for (pid, slots) in &slots_by_place {
+        let Some(names) = fresh.get(*pid) else {
+            continue;
+        };
+        for (ordinal, &idx) in slots.iter().enumerate() {
+            if let Some(fresh_name) = names.get(ordinal) {
+                if new_arr[idx].as_str() != Some(fresh_name.as_str()) {
+                    new_arr[idx] = Value::String(fresh_name.clone());
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    if changed {
+        let updated = Value::Array(new_arr);
+        sqlx::query("UPDATE businesses SET images = $1, photos_synced_at = now() WHERE id = $2")
+            .bind(&updated)
+            .bind(c.business_id)
+            .execute(db)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(ResyncOutcome::Refreshed)
+    } else {
+        mark_photo_sync(db, c.business_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(ResyncOutcome::Unchanged)
+    }
+}
+
+/// Resolve the current photo names for one place, trying each configured Google key until one
+/// answers (mirrors `respond`'s key loop, but for names only). Returns an empty Vec when the place
+/// has no photos.
+async fn resolve_fresh_names(
+    db: &sqlx::PgPool,
+    client: &reqwest::Client,
+    place_id: &str,
+) -> Result<Vec<String>, String> {
+    let candidates = order_candidates(
+        crate::handlers::satellite::google_key_candidates(db)
+            .await
+            .into_iter()
+            .filter(|(provider, ..)| provider.starts_with("google"))
+            .collect(),
+        answering_label().as_deref(),
+    );
+    let mut last_error = String::new();
+    for (_provider, key, _active, label) in candidates {
+        if key.trim().is_empty() {
+            continue;
+        }
+        match fresh_photo_names(client, &key, place_id).await {
+            Ok(names) => {
+                remember_answering_label(&label);
+                return Ok(names);
+            }
+            Err(e) => last_error = format!("{label}: {e}"),
+        }
+    }
+    Err(if last_error.is_empty() {
+        "no configured Google key".to_string()
+    } else {
+        last_error
+    })
+}
+
+/// Stamp `photos_synced_at` without changing the stored reference (used after a failed or
+/// unchanged pass so the listing is not re-picked every hour for a month).
+async fn mark_photo_sync(db: &sqlx::PgPool, business_id: Uuid) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE businesses SET photos_synced_at = now() WHERE id = $1")
+        .bind(business_id)
+        .execute(db)
+        .await
+        .map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -872,8 +1170,8 @@ mod tests {
     #[test]
     fn the_warm_cap_is_a_money_bound() {
         // Both constants are money bounds, not pagination: a cold photo is 2–3 billed Google
-        // requests, so a run must stay small and the ceiling must stay reachable-but-low.
-        assert!(DEFAULT_WARM_PHOTOS >= 10 && DEFAULT_WARM_PHOTOS <= 60);
+        // requests, so the default must stay under the hard ceiling and the ceiling stay low.
+        assert!(DEFAULT_WARM_PHOTOS >= 10 && DEFAULT_WARM_PHOTOS <= MAX_WARM_PHOTOS);
         assert!(MAX_WARM_PHOTOS >= DEFAULT_WARM_PHOTOS);
         assert!(MAX_WARM_PHOTOS <= 500);
     }
