@@ -79,38 +79,41 @@ async fn business_multiplier(
 // ── Customer: wallet + shelf + vouchers ─────────────────────────────────────
 
 /// GET /directories/:slug/loyalty/me — the visitor's own wallet, velocity and vouchers.
+/// The balance is PERSON-level (one ZaarCash balance across the whole network — earn in any city,
+/// spend in any city that accepts ZaarCash). The URL slug names the city context but does not scope
+/// the wallet: this endpoint returns the same single balance whichever city's endpoint it is called
+/// on, so the app shows one number everywhere (David 2026-12-24, ZaarHub-Mobile 1.0.8).
 pub async fn my_loyalty(
     State(s): State<AppState>,
     headers: HeaderMap,
-    Path(slug): Path<String>,
+    Path(_slug): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let visitor = extract_visitor_id(&headers, &s.config.jwt_secret)?;
-    let directory_id = directory_id_by_slug(&s.db, &slug).await?;
     let row: Option<Value> = sqlx::query_scalar(
         "SELECT jsonb_build_object(
-            'balance', COALESCE((SELECT balance FROM loy_wallets WHERE directory_id=$1 AND user_id=$2 AND pool='network'), 0),
-            'earned', (SELECT COALESCE(SUM(points),0) FROM loy_ledger WHERE directory_id=$1 AND user_id=$2 AND pool='network' AND kind IN ('earn','bonus')),
-            'vouchers', (SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.created_at DESC), '[]') FROM loy_redemptions r WHERE r.directory_id=$1 AND r.user_id=$2)
+            'balance', COALESCE((SELECT balance FROM loy_wallets WHERE user_id=$1 AND pool='network'), 0),
+            'earned', (SELECT COALESCE(SUM(points),0) FROM loy_ledger WHERE user_id=$1 AND pool='network' AND kind IN ('earn','bonus')),
+            'vouchers', (SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.created_at DESC), '[]') FROM loy_redemptions r WHERE r.user_id=$1)
          )",
     )
-    .bind(directory_id)
     .bind(visitor)
     .fetch_one(&s.db)
     .await?;
     let mut row = row.unwrap_or_else(|| json!({"balance": 0, "earned": 0, "vouchers": []}));
 
     // Recent activity (the app's wallet "Recent / All activity" — there was no visitor-facing
-    // route for it). Last ~10 ledger rows for this directory + user, business name joined when a
-    // business is referenced (kanban t_93996ee5, ASK d from the 1.0.8 contract).
+    // route for it). Last ~10 ledger rows for this visitor across the WHOLE network, business name
+    // and city slug joined so a person who travels between cities sees where each line came from
+    // (kanban t_93996ee5 + t_4e5a4558, ASK d from the 1.0.8 contract).
     let recent: Vec<Value> = sqlx::query(
-        r#"SELECT l.id, l.kind, l.points, l.ref, l.note, l.created_at, b.name AS business_name
+        r#"SELECT l.id, l.kind, l.points, l.ref, l.note, l.created_at, b.name AS business_name, d.slug AS directory_slug
            FROM loy_ledger l
            LEFT JOIN businesses b ON b.id = l.business_id
-           WHERE l.directory_id = $1 AND l.user_id = $2 AND l.pool = 'network'
+           LEFT JOIN directories d ON d.id = l.directory_id
+           WHERE l.user_id = $1 AND l.pool = 'network'
            ORDER BY l.created_at DESC
            LIMIT 10"#,
     )
-    .bind(directory_id)
     .bind(visitor)
     .fetch_all(&s.db)
     .await
@@ -123,6 +126,7 @@ pub async fn my_loyalty(
                     "points": r.try_get::<i32, _>("points").unwrap_or(0),
                     "ref": r.try_get::<Option<String>, _>("ref").unwrap_or_default(),
                     "business_name": r.try_get::<Option<String>, _>("business_name").unwrap_or_default(),
+                    "directory_slug": r.try_get::<Option<String>, _>("directory_slug").unwrap_or_default(),
                     "note": r.try_get::<Option<String>, _>("note").unwrap_or_default(),
                     "created_at": r
                         .try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at")
@@ -329,18 +333,18 @@ pub async fn redeem(
         let _ = min_age;
     }
 
-    // Debit the wallet atomically (lock_wallet + ledger post).
+    // Debit the wallet atomically (lock_wallet + ledger post). The wallet is PERSON-level — one
+    // balance across the network, so the debit hits the visitor's single wallet regardless of
+    // which city's reward shelf this redemption is on.
     sqlx::query(
-        "INSERT INTO loy_wallets (directory_id, user_id, pool) VALUES ($1, $2, 'network') ON CONFLICT DO NOTHING",
+        "INSERT INTO loy_wallets (user_id, pool) VALUES ($1, 'network') ON CONFLICT DO NOTHING",
     )
-    .bind(directory_id)
     .bind(visitor)
     .execute(&mut *tx)
     .await?;
     let (balance, frozen): (i32, bool) = sqlx::query_as(
-        "SELECT balance, frozen FROM loy_wallets WHERE directory_id=$1 AND user_id=$2 AND pool='network' FOR UPDATE",
+        "SELECT balance, frozen FROM loy_wallets WHERE user_id=$1 AND pool='network' FOR UPDATE",
     )
-    .bind(directory_id)
     .bind(visitor)
     .fetch_one(&mut *tx)
     .await?;
@@ -393,9 +397,8 @@ pub async fn redeem(
     .execute(&mut *tx)
     .await?;
     sqlx::query(
-        "UPDATE loy_wallets SET balance = balance - $3, last_activity = now() WHERE directory_id = $1 AND user_id = $2 AND pool = 'network'",
+        "UPDATE loy_wallets SET balance = balance - $2, last_activity = now() WHERE user_id = $1 AND pool = 'network'",
     )
-    .bind(directory_id)
     .bind(visitor)
     .bind(points)
     .execute(&mut *tx)
@@ -671,9 +674,8 @@ pub async fn claim(
     let total = pts + bonus;
 
     sqlx::query(
-        "INSERT INTO loy_wallets (directory_id, user_id, pool) VALUES ($1, $2, 'network') ON CONFLICT DO NOTHING",
+        "INSERT INTO loy_wallets (user_id, pool) VALUES ($1, 'network') ON CONFLICT DO NOTHING",
     )
-    .bind(directory_id)
     .bind(visitor)
     .execute(&mut *tx)
     .await?;
@@ -701,9 +703,8 @@ pub async fn claim(
         .await?;
     }
     sqlx::query(
-        "UPDATE loy_wallets SET balance = balance + $3, last_activity = now() WHERE directory_id = $1 AND user_id = $2 AND pool = 'network'",
+        "UPDATE loy_wallets SET balance = balance + $2, last_activity = now() WHERE user_id = $1 AND pool = 'network'",
     )
-    .bind(directory_id)
     .bind(visitor)
     .bind(total)
     .execute(&mut *tx)

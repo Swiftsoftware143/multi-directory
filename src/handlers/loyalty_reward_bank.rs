@@ -722,15 +722,21 @@ pub async fn list_customers(
         crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
             .await?;
 
+    // Customers of a directory = visitors with ledger activity in THIS directory. Their balance
+    // is the person-level (network-wide) wallet — one number across all cities — while earned /
+    // redeemed / vouchers stay per-directory so the admin's report is scoped to this city
+    // (t_4e5a4558).
     let rows: Value = sqlx::query_scalar(
-        "SELECT COALESCE(jsonb_agg(to_jsonb(w) || jsonb_build_object(
-            'earned', (SELECT COALESCE(SUM(l.points), 0) FROM loy_ledger l WHERE l.directory_id = w.directory_id AND l.user_id = w.user_id AND l.kind = 'earn'),
-            'redeemed', (SELECT COALESCE(SUM(-l.points), 0) FROM loy_ledger l WHERE l.directory_id = w.directory_id AND l.user_id = w.user_id AND l.kind = 'redeem'),
-            'vouchers', (SELECT COUNT(*) FROM loy_redemptions r WHERE r.directory_id = w.directory_id AND r.user_id = w.user_id AND r.status <> 'rejected')
-         ) ORDER BY w.balance DESC), '[]')
-         FROM loy_wallets w
-         WHERE w.directory_id = $1 AND w.pool = 'network'
-           AND ($2::text IS NULL OR w.user_id::text = $2)",
+        r#"SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.balance DESC), '[]')
+         FROM (
+           SELECT u.user_id,
+                  COALESCE((SELECT balance FROM loy_wallets WHERE user_id = u.user_id AND pool = 'network'), 0) AS balance,
+                  COALESCE((SELECT SUM(l.points) FROM loy_ledger l WHERE l.directory_id = $1 AND l.user_id = u.user_id AND l.kind = 'earn'), 0) AS earned,
+                  COALESCE((SELECT SUM(-l.points) FROM loy_ledger l WHERE l.directory_id = $1 AND l.user_id = u.user_id AND l.kind = 'redeem'), 0) AS redeemed,
+                  COALESCE((SELECT COUNT(*) FROM loy_redemptions r WHERE r.directory_id = $1 AND r.user_id = u.user_id AND r.status <> 'rejected'), 0) AS vouchers
+           FROM (SELECT DISTINCT user_id FROM loy_ledger WHERE directory_id = $1 AND pool = 'network') u
+           WHERE $2::text IS NULL OR u.user_id::text = $2
+         ) x"#,
     )
     .bind(directory_id)
     .bind(params.get("user_id").map(|s| s.as_str()))

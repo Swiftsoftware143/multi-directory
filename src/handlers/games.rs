@@ -221,22 +221,15 @@ async fn write_ledger(
     event_key: &str,
     amount: i32,
 ) -> Result<Uuid, AppError> {
-    // loy_wallets FKs loy_programs(directory_id); a signed-in player in a directory that has not
-    // locked a loyalty mode yet has no program row, which made the wallet insert violate
-    // loy_wallets_directory_id_fkey (games 500 in every city but palm-bay). Seed the parent row
-    // (default `offers_only`) first — ON CONFLICT leaves an already-chosen mode untouched.
+    // Wallets are PERSON-level (one balance per visitor across the whole network, keyed
+    // (user_id, pool)) — no directory FK to seed. The ledger row still carries directory_id so
+    // per-city reporting works (t_4e5a4558).
     sqlx::query(
-        "INSERT INTO loy_programs (directory_id, currency_name, currency_icon, mode) \
-         VALUES ($1, 'ZaarCash', '💎', 'offers_only') ON CONFLICT (directory_id) DO NOTHING",
+        "INSERT INTO loy_wallets (user_id, pool) VALUES ($1, 'network') ON CONFLICT DO NOTHING",
     )
-    .bind(directory_id)
+    .bind(visitor_account_id)
     .execute(&mut *conn)
     .await?;
-    sqlx::query("INSERT INTO loy_wallets (directory_id, user_id, pool) VALUES ($1, $2, 'network') ON CONFLICT DO NOTHING")
-        .bind(directory_id)
-        .bind(visitor_account_id)
-        .execute(&mut *conn)
-        .await?;
     let ledger_id: Uuid = sqlx::query_scalar(
         "INSERT INTO loy_ledger (directory_id, user_id, pool, kind, points, ref, note) \
          VALUES ($1, $2, 'network', 'bonus', $3, $4, 'daily puzzle') RETURNING id",
@@ -248,10 +241,9 @@ async fn write_ledger(
     .fetch_one(&mut *conn)
     .await?;
     sqlx::query(
-        "UPDATE loy_wallets SET balance = balance + $3, last_activity = now() \
-         WHERE directory_id = $1 AND user_id = $2 AND pool = 'network'",
+        "UPDATE loy_wallets SET balance = balance + $2, last_activity = now() \
+         WHERE user_id = $1 AND pool = 'network'",
     )
-    .bind(directory_id)
     .bind(visitor_account_id)
     .bind(amount)
     .execute(&mut *conn)
@@ -385,12 +377,10 @@ async fn played_on(db: &PgPool, player_id: Uuid, day: NaiveDate) -> Result<bool,
 async fn wallet_balance_tx(
     conn: &mut sqlx::PgConnection,
     visitor_account_id: Uuid,
-    directory_id: Uuid,
 ) -> Result<i32, AppError> {
     let n: i32 = sqlx::query_scalar(
-        "SELECT COALESCE((SELECT balance FROM loy_wallets WHERE directory_id = $1 AND user_id = $2 AND pool = 'network'), 0)",
+        "SELECT COALESCE((SELECT balance FROM loy_wallets WHERE user_id = $1 AND pool = 'network'), 0)",
     )
-    .bind(directory_id)
     .bind(visitor_account_id)
     .fetch_one(&mut *conn)
     .await?;
@@ -1143,7 +1133,7 @@ pub async fn finish(
     .await?;
 
     let balance = if let Some(vid) = player.visitor_id {
-        Some(wallet_balance_tx(&mut tx, vid, directory_id).await?)
+        Some(wallet_balance_tx(&mut tx, vid).await?)
     } else {
         None
     };
