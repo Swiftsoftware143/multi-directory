@@ -126,6 +126,10 @@ pub fn extract_visitor_id_optional(headers: &HeaderMap, jwt_secret: &str) -> Opt
 
     let claims = verify_token(token, jwt_secret).ok()?;
 
+    if claims.role != "visitor" {
+        return None;
+    }
+
     Uuid::parse_str(&claims.sub).ok()
 }
 
