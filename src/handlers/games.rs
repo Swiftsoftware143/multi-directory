@@ -521,7 +521,7 @@ pub async fn visit(
 
     // Link a signed-in account with a guest_id HERE and only here.
     if let (Some(_v), Some(_g)) = (visitor_id, guest_id) {
-        link_guest(&s.db, &player, guest_id, directory_id, today).await?;
+        link_guest(&s.db, &player, guest_id, directory_id).await?;
     }
 
     // Pay the visit (idempotent by `visit:<date>`).
@@ -639,7 +639,6 @@ async fn link_guest(
     account: &Player,
     guest_id: Option<Uuid>,
     directory_id: Uuid,
-    today: NaiveDate,
 ) -> Result<(), AppError> {
     let Some(gid) = guest_id else { return Ok(()) };
     let mut tx = db.begin().await?;
@@ -741,25 +740,25 @@ async fn link_guest(
     .execute(&mut *tx)
     .await?;
 
-    // Pay today's waiting points (a guest's earlier days are NOT paid).
-    pay_waiting_day(&mut tx, account.id, account.visitor_id, directory_id, today).await?;
+    // Pay every waiting point the guest earned before signing in (not just today's).
+    // The app promises "don't lose your points", so a guest who played across several
+    // days must see all of them land in the wallet when the account is created.
+    pay_waiting_points(&mut tx, account.id, account.visitor_id, directory_id).await?;
 
     tx.commit().await?;
     Ok(())
 }
 
-async fn pay_waiting_day(
+async fn pay_waiting_points(
     conn: &mut sqlx::PgConnection,
     player_id: Uuid,
     visitor_account_id: Option<Uuid>,
     directory_id: Uuid,
-    day: NaiveDate,
 ) -> Result<(), AppError> {
     let rows: Vec<(String, i32)> = sqlx::query_as(
-        "SELECT event_key, amount FROM game_points WHERE player_id = $1 AND day = $2 AND ledger_id IS NULL AND amount > 0",
+        "SELECT event_key, amount FROM game_points WHERE player_id = $1 AND ledger_id IS NULL AND amount > 0",
     )
     .bind(player_id)
-    .bind(day)
     .fetch_all(&mut *conn)
     .await?;
     for (event_key, amount) in rows {
