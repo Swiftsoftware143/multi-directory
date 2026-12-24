@@ -39,6 +39,11 @@ pub fn extract_visitor_id(headers: &HeaderMap, jwt_secret: &str) -> Result<Uuid,
 }
 
 /// Extract visitor ID from JWT if present, returns None if no auth header or invalid token.
+///
+/// A staff/directory/business (`users`) token is NOT a visitor account: its `sub` names a `users`
+/// row, not a `visitor_accounts` row, so returning it here would violate every visitor table's FK
+/// (measured: `POST /games/visit` with a staff token 500'd on `game_players_visitor_id_fkey`).
+/// Only a `visitor`-role token is treated as a signed-in visitor; anything else is anonymous.
 pub fn extract_visitor_id_optional(headers: &HeaderMap, jwt_secret: &str) -> Option<Uuid> {
     let auth_header = headers.get("Authorization").and_then(|v| v.to_str().ok())?;
 
@@ -46,7 +51,38 @@ pub fn extract_visitor_id_optional(headers: &HeaderMap, jwt_secret: &str) -> Opt
 
     let claims = verify_token(token, jwt_secret).ok()?;
 
+    if claims.role != "visitor" {
+        return None;
+    }
+
     Uuid::parse_str(&claims.sub).ok()
+}
+
+/// Extract the signed-in PLAYER's visitor id for the `/games/*` surface, distinguishing "not
+/// signed in" from "signed in as someone who cannot play".
+///
+/// * No / invalid token → `Ok(None)` (an anonymous guest; the handler falls back to `guest_id`).
+/// * A `visitor`-role token → `Ok(Some(id))`.
+/// * A valid token whose role is NOT `visitor` (a staff/directory/business `users` token) →
+///   `Err(Forbidden)`. Its `sub` names a `users` row, not a `visitor_accounts` row, so treating it
+///   as a player would violate `game_players_visitor_id_fkey` — refuse instead of 500.
+pub fn extract_visitor_id_for_play(
+    headers: &HeaderMap,
+    jwt_secret: &str,
+) -> Result<Option<Uuid>, AppError> {
+    let Some(auth_header) = headers.get("Authorization").and_then(|v| v.to_str().ok()) else {
+        return Ok(None);
+    };
+    let Some(token) = auth_header.strip_prefix("Bearer ") else {
+        return Ok(None);
+    };
+    let Ok(claims) = verify_token(token, jwt_secret) else {
+        return Ok(None);
+    };
+    if claims.role != "visitor" {
+        return Err(AppError::Forbidden("Sign in as a visitor to play".into()));
+    }
+    Ok(Uuid::parse_str(&claims.sub).ok())
 }
 
 // ── Data Types ──

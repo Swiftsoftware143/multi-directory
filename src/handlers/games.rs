@@ -18,7 +18,7 @@ use crate::games_rules::{
 use crate::handlers::tenant_scope::{
     assert_directory_admin_by_slug, claims_from_headers, directory_id_by_slug,
 };
-use crate::handlers::visitors::extract_visitor_id_optional;
+use crate::handlers::visitors::{extract_visitor_id_for_play, extract_visitor_id_optional};
 use crate::AppState;
 use axum::{
     extract::{Path, Query, State},
@@ -511,7 +511,7 @@ pub async fn visit(
     headers: HeaderMap,
     Json(body): Json<VisitBody>,
 ) -> ApiResult<Json<Value>> {
-    let visitor_id = extract_visitor_id_optional(&headers, &s.config.jwt_secret);
+    let visitor_id = extract_visitor_id_for_play(&headers, &s.config.jwt_secret)?;
     let guest_id = guest_id_of(&body.guest_id)?;
     identity(visitor_id, guest_id)?;
     let directory_id = directory_id_by_slug(&s.db, &body.directory_slug).await?;
@@ -797,7 +797,7 @@ pub async fn start(
     if !allowed.contains(&body.game) {
         return Err(AppError::Forbidden("This game isn't ready yet".into()));
     }
-    let visitor_id = extract_visitor_id_optional(&headers, &s.config.jwt_secret);
+    let visitor_id = extract_visitor_id_for_play(&headers, &s.config.jwt_secret)?;
     let guest_id = guest_id_of(&body.guest_id)?;
     identity(visitor_id, guest_id)?;
     let (today, today_day) = today_ny();
@@ -874,7 +874,7 @@ pub async fn hint(
     Path(attempt_id): Path<Uuid>,
     Json(body): Json<HintBody>,
 ) -> ApiResult<Json<Value>> {
-    let visitor_id = extract_visitor_id_optional(&headers, &s.config.jwt_secret);
+    let visitor_id = extract_visitor_id_for_play(&headers, &s.config.jwt_secret)?;
     let guest_id = guest_id_of(&body.guest_id)?;
     identity(visitor_id, guest_id)?;
     let player = find_or_create_player(&s.db, visitor_id, guest_id).await?;
@@ -938,7 +938,7 @@ pub async fn finish(
     Path(attempt_id): Path<Uuid>,
     Json(body): Json<FinishBody>,
 ) -> ApiResult<Json<Value>> {
-    let visitor_id = extract_visitor_id_optional(&headers, &s.config.jwt_secret);
+    let visitor_id = extract_visitor_id_for_play(&headers, &s.config.jwt_secret)?;
     let guest_id = guest_id_of(&body.guest_id)?;
     identity(visitor_id, guest_id)?;
     let player = find_or_create_player(&s.db, visitor_id, guest_id).await?;
@@ -1406,7 +1406,10 @@ pub async fn join_board(
     headers: HeaderMap,
     Json(body): Json<JoinBody>,
 ) -> ApiResult<Json<Value>> {
-    let visitor_id = crate::handlers::visitors::extract_visitor_id(&headers, &s.config.jwt_secret)?;
+    let visitor_id = match extract_visitor_id_for_play(&headers, &s.config.jwt_secret)? {
+        Some(id) => id,
+        None => return Err(AppError::Unauthorized),
+    };
     let player = find_or_create_player(&s.db, Some(visitor_id), None).await?;
     sqlx::query("UPDATE game_players SET on_board = $2 WHERE id = $1")
         .bind(player.id)
