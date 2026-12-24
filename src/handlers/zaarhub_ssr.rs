@@ -404,7 +404,7 @@ footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}footer
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
 {shell}
-<header><span class="logo">🌐 Zaar<span>Hub</span> <span style="font-weight:300;font-size:.85rem;opacity:.6;letter-spacing:0">Community</span></span></header>
+<header><span class="logo">Zaar<span>Hub</span></span></header>
 {crumbs}
 {hero}
 {picks}
@@ -771,7 +771,7 @@ footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{c
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
 {shell}
-<header><div class="inner"><a href="/zaarhub" class="logo">🌐 Zaar<span>Hub</span> <span style="font-weight:300;font-size:.85rem;opacity:.6;letter-spacing:0">Community</span></a><nav><a href="/zaarhub/{slug}">← Back to {city_name}</a></nav></div></header>
+<header><div class="inner"><a href="/zaarhub" class="logo">Zaar<span>Hub</span></a><nav><a href="/zaarhub/{slug}">← Back to {city_name}</a></nav></div></header>
 <div class="page">
 {crumbs}<div class="detail-header">{logo_html}<div class="detail-info">{fb}<h1>{name}</h1>{verified_html}{claimed_html}{cat_html}<div class="stars-row"><span class="stars">{stars}</span> {rating:.1} · {reviews} reviews</div>{desc_html}{freshness_html}</div></div>
 <div class="detail-meta">{addr_html}{phone_html}{web_html}{maps_html}</div>
@@ -947,7 +947,7 @@ footer a{{color:#157D97;text-decoration:none}}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
 {shell}
-<header><div class="inner"><a href="/zaarhub" class="logo">🌐 Zaar<span>Hub</span> <span style="font-weight:300;font-size:.85rem;opacity:.6;letter-spacing:0">Community</span></a><nav><a href="/zaarhub">← All Cities</a></nav></div></header>
+<header><div class="inner"><a href="/zaarhub" class="logo">Zaar<span>Hub</span></a><nav><a href="/zaarhub">← All Cities</a></nav></div></header>
 {crumbs}
 <div class="page"><h1>{title}</h1>{content}</div>
 {explore}
