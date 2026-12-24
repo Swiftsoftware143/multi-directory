@@ -35,6 +35,10 @@ pub fn extract_visitor_id(headers: &HeaderMap, jwt_secret: &str) -> Result<Uuid,
 
     let claims = verify_token(token, jwt_secret).map_err(|_| AppError::Unauthorized)?;
 
+    if claims.role != "visitor" {
+        return Err(AppError::Forbidden("Sign in as a visitor".into()));
+    }
+
     Uuid::parse_str(&claims.sub).map_err(|_| AppError::Unauthorized)
 }
 
