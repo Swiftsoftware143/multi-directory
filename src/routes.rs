@@ -199,7 +199,15 @@ pub fn create_router(s: AppState) -> Router {
         )
         .route(
             "/directories/:slug/loyalty/businesses",
-            get(loyalty_reward_bank::list_businesses),
+            get(loyalty_reward_bank::list_businesses).post(loyalty_reward_bank::enroll_business),
+        )
+        .route(
+            "/directories/:slug/loyalty/businesses/candidates",
+            get(loyalty_reward_bank::candidate_businesses),
+        )
+        .route(
+            "/directories/:slug/loyalty/businesses/:business_id",
+            delete(loyalty_reward_bank::deactivate_business),
         )
         .route(
             "/directories/:slug/loyalty/customers",

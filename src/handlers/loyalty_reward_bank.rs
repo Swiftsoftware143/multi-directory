@@ -562,6 +562,154 @@ pub async fn list_businesses(
     Ok(Json(rows))
 }
 
+#[derive(Deserialize)]
+pub struct BusinessEnrollIn {
+    business_id: Uuid,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    category: Option<String>,
+}
+
+/// POST /directories/:slug/loyalty/businesses — enroll (or re-enroll) a directory business in
+/// loyalty by writing its `loy_businesses` row. This is the WRITE side the read-side badges key
+/// off (search `loyalty` flag, `/businesses/public`, the admin list); before this card nothing
+/// wrote the table, so a real business could never flip the badge true.
+pub async fn enroll_business(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    Json(b): Json<BusinessEnrollIn>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+
+    // The business must be this directory's own; pull its canonical name + category so the
+    // denormalized loy_businesses row never drifts from the listing.
+    let row: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT b.name, cat.name AS category \
+         FROM businesses b \
+         LEFT JOIN directory_categories cat ON b.category_id = cat.id \
+         WHERE b.id = $1 AND b.directory_id = $2",
+    )
+    .bind(b.business_id)
+    .bind(directory_id)
+    .fetch_optional(&s.db)
+    .await?;
+    let (name, category) = row.ok_or_else(|| AppError::NotFound("Business".into()))?;
+    let name = b.name.unwrap_or(name);
+    let category = b.category.or(category);
+
+    let mut tx = s.db.begin().await?;
+    // loy_businesses references loy_programs; seed the program row (default `offers_only`) if the
+    // directory has no mode yet. ON CONFLICT leaves an already-chosen mode untouched.
+    sqlx::query(
+        "INSERT INTO loy_programs (directory_id) VALUES ($1) ON CONFLICT (directory_id) DO NOTHING",
+    )
+    .bind(directory_id)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO loy_businesses (directory_id, business_id, name, category, active)
+         VALUES ($1, $2, $3, $4, true)
+         ON CONFLICT (directory_id, business_id) DO UPDATE SET
+           name = EXCLUDED.name,
+           category = EXCLUDED.category,
+           active = true",
+    )
+    .bind(directory_id)
+    .bind(b.business_id)
+    .bind(&name)
+    .bind(category.as_deref())
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO loy_audit (directory_id, actor, action, detail) \
+         VALUES ($1, $2, 'loyalty.business_enrolled', $3)",
+    )
+    .bind(directory_id)
+    .bind(&claims.sub)
+    .bind(json!({"business_id": b.business_id, "name": name}))
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"business_id": b.business_id, "active": true})))
+}
+
+/// DELETE /directories/:slug/loyalty/businesses/:business_id — de-enroll (active=false) so the
+/// read-side `lb.active = true` filters drop the business and the loyalty badge flips off.
+pub async fn deactivate_business(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path((slug, business_id)): Path<(String, Uuid)>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+
+    let mut tx = s.db.begin().await?;
+    let n = sqlx::query(
+        "UPDATE loy_businesses SET active = false WHERE directory_id = $1 AND business_id = $2",
+    )
+    .bind(directory_id)
+    .bind(business_id)
+    .execute(&mut *tx)
+    .await?
+    .rows_affected();
+    if n == 0 {
+        return Err(AppError::NotFound("Business".into()));
+    }
+    sqlx::query(
+        "INSERT INTO loy_audit (directory_id, actor, action, detail) \
+         VALUES ($1, $2, 'loyalty.business_deenrolled', $3)",
+    )
+    .bind(directory_id)
+    .bind(&claims.sub)
+    .bind(json!({"business_id": business_id}))
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"business_id": business_id, "active": false})))
+}
+
+/// GET /directories/:slug/loyalty/businesses/candidates — every badgeable business in the
+/// directory with an `enrolled` flag, to populate the enroll picker on the loyalty admin panel.
+pub async fn candidate_businesses(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+
+    // Same visibility as the public listing: only businesses that can actually appear in search
+    // (and so earn the badge) are offered for enrollment.
+    let rows: Value = sqlx::query_scalar(
+        "SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.name), '[]') \
+         FROM ( \
+           SELECT b.id, b.name, cat.name AS category, \
+                  EXISTS (SELECT 1 FROM loy_businesses lb \
+                          WHERE lb.directory_id = $1 AND lb.business_id = b.id AND lb.active) AS enrolled \
+           FROM businesses b \
+           LEFT JOIN directory_categories cat ON b.category_id = cat.id \
+           WHERE b.directory_id = $1 \
+             AND COALESCE(b.is_active, true) \
+             AND COALESCE(b.business_type, 'local') = 'local' \
+             AND COALESCE(b.is_franchise, false) = false \
+             AND COALESCE(b.status, 'active') NOT IN ('draft', 'prospect') \
+         ) r",
+    )
+    .bind(directory_id)
+    .fetch_one(&s.db)
+    .await?;
+    Ok(Json(rows))
+}
+
 /// GET /directories/:slug/loyalty/customers?city=&name=
 pub async fn list_customers(
     State(s): State<AppState>,

@@ -69,7 +69,13 @@ MDAdmin.inject("loyalty-bank", `
         <select class="pk-input" id="lbiz-tier" onchange="window.__lbizLoad()"></select></label>
       <button class="btn btn-ghost btn-sm" onclick="window.__lbizLoad()">↻ Reload</button>
     </div>
+    <div class="pk-controls" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+      <label style="font-size:.8rem;display:flex;flex-direction:column;gap:3px">Enroll a business
+        <select class="pk-input" id="lbiz-cand"></select></label>
+      <button class="btn btn-accent btn-sm" onclick="window.__lbizEnroll()">Enroll in loyalty</button>
+    </div>
     <div id="lbiz-list"></div>
+    <div class="feature-status" id="lbiz-status"></div>
   </div>
 
   <div style="max-width:1200px;margin:24px auto;padding:0 24px">
@@ -219,18 +225,38 @@ MDAdmin.queue(function () {
   };
 });
 
-/* Businesses (filterable) */
+/* Businesses (filterable + enroll/de-enroll) */
 MDAdmin.queue(function () {
+  function besc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;'); }
+
+  window.__lbizCandidates = function () {
+    var slug = lbSlug('lbiz-dir');
+    var sel = document.getElementById('lbiz-cand');
+    if (!slug) { if (sel) sel.innerHTML = '<option value="">Pick a directory…</option>'; return; }
+    apiGet('/directories/' + encodeURIComponent(slug) + '/loyalty/businesses/candidates')
+      .then(function (rows) {
+        var list = (rows && rows.length) ? rows : [];
+        if (!sel) return;
+        sel.innerHTML = '<option value="">Select a business…</option>' + list.map(function (b) {
+          var lab = (b.name || '') + (b.category ? ' — ' + b.category : '');
+          return '<option value="' + b.id + '"' + (b.enrolled ? ' disabled' : '') + '>' +
+            besc(lab) + (b.enrolled ? ' (already enrolled)' : '') + '</option>';
+        }).join('');
+      })
+      .catch(function () { if (sel) sel.innerHTML = '<option value="">(could not load)</option>'; });
+  };
+
   window.__lbizLoad = function () {
     lbFillDir('lbiz-dir');
     var slug = lbSlug('lbiz-dir');
-    if (!slug) return;
+    if (!slug) { document.getElementById('lbiz-list').innerHTML = ''; window.__lbizCandidates(); return; }
     var tierSel = document.getElementById('lbiz-tier');
     if (tierSel && !tierSel.options.length) {
       ['zaarhub-listed', 'zaarhub-featured', 'zaarhub-premium'].forEach(function (t) {
         var o = document.createElement('option'); o.value = t; o.textContent = t; tierSel.appendChild(o);
       });
     }
+    window.__lbizCandidates();
     var q = '/directories/' + encodeURIComponent(slug) + '/loyalty/businesses';
     var niche = document.getElementById('lbiz-niche').value.trim();
     var tier = tierSel.value;
@@ -239,18 +265,44 @@ MDAdmin.queue(function () {
     apiGet(q).then(function (rows) {
       var list = (rows && rows.length) ? rows : [];
       var host = document.getElementById('lbiz-list');
-      if (!list.length) { host.innerHTML = '<div style="font-size:.8rem;color:var(--text-secondary)">No participating businesses match.</div>'; return; }
+      if (!list.length) { host.innerHTML = '<div style="font-size:.8rem;color:var(--text-secondary)">No participating businesses match. Enroll one above.</div>'; return; }
       host.innerHTML = '<table style="width:100%;font-size:.8rem;border-collapse:collapse"><thead><tr>' +
-        ['Business', 'Niche', 'Tier', 'Multiplier', 'Points earned'].map(function (h) { return '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid var(--border)">' + h + '</th>'; }).join('') +
+        ['Business', 'Niche', 'Tier', 'Multiplier', 'Points earned', ''].map(function (h) { return '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid var(--border)">' + h + '</th>'; }).join('') +
         '</tr></thead><tbody>' + list.map(function (b) {
           return '<tr><td style="padding:4px 6px">' + b.name + '</td>' +
             '<td style="padding:4px 6px">' + (b.category || '—') + '</td>' +
             '<td style="padding:4px 6px">' + (b.tier_slug || 'unsubscribed') + '</td>' +
             '<td style="padding:4px 6px">' + (b.multiplier || 1) + '×</td>' +
-            '<td style="padding:4px 6px">' + (b.earned || 0) + '</td></tr>';
+            '<td style="padding:4px 6px">' + (b.earned || 0) + '</td>' +
+            '<td style="padding:4px 6px;text-align:right"><button class="btn btn-ghost btn-sm" data-deenroll="' + b.business_id + '" data-deenroll-name="' + besc(b.name) + '">De-enroll</button></td></tr>';
         }).join('') + '</tbody></table>';
     }).catch(function (e) { /* list is read-only; leave empty */ });
   };
+
+  window.__lbizEnroll = function () {
+    var slug = lbSlug('lbiz-dir');
+    var id = document.getElementById('lbiz-cand').value;
+    if (!slug) { lbStatus('lbiz-status', 'Pick a directory first.', false); return; }
+    if (!id) { lbStatus('lbiz-status', 'Select a business to enroll.', false); return; }
+    lbStatus('lbiz-status', 'Enrolling…', true);
+    apiPost('/directories/' + encodeURIComponent(slug) + '/loyalty/businesses', { business_id: id })
+      .then(function () { lbStatus('lbiz-status', 'Enrolled.', true); showToast('Business enrolled in loyalty'); window.__lbizLoad(); })
+      .catch(function (e) { lbStatus('lbiz-status', e.message, false); });
+  };
+
+  document.addEventListener('click', function (ev) {
+    var de = ev.target.closest && ev.target.closest('[data-deenroll]');
+    if (!de) return;
+    var slug = lbSlug('lbiz-dir');
+    var id = de.getAttribute('data-deenroll');
+    var name = de.getAttribute('data-deenroll-name') || '';
+    if (!slug || !id) return;
+    if (!window.confirm('De-enroll "' + name + '" from loyalty? Its ZaarCash badge and earning flip off on the public listing.')) return;
+    lbStatus('lbiz-status', 'De-enrolling…', true);
+    apiDelete('/directories/' + encodeURIComponent(slug) + '/loyalty/businesses/' + encodeURIComponent(id))
+      .then(function () { lbStatus('lbiz-status', 'De-enrolled.', true); showToast('Business de-enrolled'); window.__lbizLoad(); })
+      .catch(function (e) { lbStatus('lbiz-status', e.message, false); });
+  });
 });
 
 /* Customers (filterable) */
