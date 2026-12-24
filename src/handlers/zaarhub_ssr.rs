@@ -144,10 +144,10 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
     .map_err(|e| eprintln!("zaarhub_ssr: footer legal-page links query failed: {e}"))
     .unwrap_or_default();
 
-    let mut links = String::from(format!(
+    let mut links = format!(
         "<a href=\"{}\" target=\"_blank\" rel=\"noopener\">💬 Chat with Zara</a><a href=\"/zaarhub\">Cities</a>",
         h(CHAT_BOT_URL)
-    ));
+    );
     for r in &rows {
         let slug: String = r.try_get("slug").unwrap_or_default();
         let title: String = r.try_get("title").unwrap_or_default();
