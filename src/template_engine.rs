@@ -120,7 +120,7 @@ pub fn default_color_scheme() -> Value {
     serde_json::json!({
         "primary": "#2563eb",
         "secondary": "#64748b",
-        "accent": "#f59e0b",
+        "accent": "#157D97",
         "background": "#ffffff",
         "text": "#1e293b",
         "heading": "#0f172a",

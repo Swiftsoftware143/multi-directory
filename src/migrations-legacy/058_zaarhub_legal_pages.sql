@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS zaarhub_site_config (
     tenant_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000001'::uuid,
     site_name VARCHAR(255) DEFAULT 'ZaarHub',
     site_tagline TEXT DEFAULT 'Discover Your Local Community',
-    primary_color VARCHAR(7) DEFAULT '#14B8A6',
+    primary_color VARCHAR(7) DEFAULT '#157D97',
     secondary_color VARCHAR(7) DEFAULT '#0F172A',
     logo_url TEXT,
     favicon_url TEXT,
@@ -41,7 +41,7 @@ INSERT INTO zaarhub_legal_pages (slug, title, content, is_published, show_in_foo
  true, true, 2),
 
 ('contact', 'Contact Us',
- '<h2>Contact ZaarHub</h2><p>We would love to hear from you. The fastest way to get in touch is to chat with Zara, our virtual assistant.</p><p><a href="https://www.newoaks.ai/share/4a7eec943e374dc685b8674b39030b2d" target="_blank" rel="noopener" style="display:inline-block;background:#14B8A6;color:#ffffff;padding:12px 24px;border-radius:8px;font-weight:700;text-decoration:none">💬 Chat with Zara</a></p><h3>Email</h3><p>Prefer email? Reach us at <a href="mailto:info@zaarhub.com">info@zaarhub.com</a>.</p><h3>Response Time</h3><p>We aim to respond to all inquiries within 24-48 hours.</p>',
+ '<h2>Contact ZaarHub</h2><p>We would love to hear from you. The fastest way to get in touch is to chat with Zara, our virtual assistant.</p><p><a href="https://www.newoaks.ai/share/4a7eec943e374dc685b8674b39030b2d" target="_blank" rel="noopener" style="display:inline-block;background:#157D97;color:#ffffff;padding:12px 24px;border-radius:8px;font-weight:700;text-decoration:none">💬 Chat with Zara</a></p><h3>Email</h3><p>Prefer email? Reach us at <a href="mailto:info@zaarhub.com">info@zaarhub.com</a>.</p><h3>Response Time</h3><p>We aim to respond to all inquiries within 24-48 hours.</p>',
  true, true, 3)
 ON CONFLICT (slug) DO NOTHING;
 

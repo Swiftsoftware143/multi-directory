@@ -1251,7 +1251,7 @@ async fn build_newsletter_render(
     // Header
     html_parts.push(format!(
         r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0f172a;padding:24px 0">
-           <tr><td align="center" style="font-family:Georgia,serif;font-size:28px;font-weight:700;color:#14b8a6">{}</td></tr>
+           <tr><td align="center" style="font-family:Georgia,serif;font-size:28px;font-weight:700;color:#157D97">{}</td></tr>
            </table>"#,
         html_escape(&n.title)
     ));
@@ -1269,7 +1269,7 @@ async fn build_newsletter_render(
 
     // Directory bar
     html_parts.push(format!(
-        r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:12px 24px;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#64748b"><tr><td>📍 {} | <a href="{}" style="color:#0d9488">{}</a></td></tr></table>"#,
+        r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;padding:12px 24px;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#64748b"><tr><td>📍 {} | <a href="{}" style="color:#157D97">{}</a></td></tr></table>"#,
         html_escape(&dir_name), html_escape(&dir_url), html_escape(&dir_url)
     ));
     text_parts.push(format!("📍 {} | {}", dir_name, dir_url));
@@ -1303,7 +1303,7 @@ async fn build_newsletter_render(
                 blog_items.push(serde_json::json!({"id":id,"title":title,"slug":slug,"excerpt":excerpt,"date":created}));
                 blog_html.push_str(&format!(
                     r#"<div style="padding:12px 0;border-bottom:1px solid #e2e8f0">
-                       <a href="{}" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;color:#0d9488;text-decoration:none">{}</a>
+                       <a href="{}" style="font-family:Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;color:#157D97;text-decoration:none">{}</a>
                        <div style="font-size:12px;color:#94a3b8;margin:2px 0 4px">{}</div>
                        <div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#475569;line-height:1.5">{}</div></div>"#,
                     html_escape(&post_url), html_escape(title), date_str, html_escape(excerpt_text)
@@ -1341,7 +1341,7 @@ async fn build_newsletter_render(
 
             for (id, title, desc, price, discount, _status, featured) in &deals {
                 let badge = if *featured {
-                    r#"<span style="background:#f59e0b;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;margin-left:8px">FEATURED</span>"#
+                    r#"<span style="background:#F28029;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;margin-left:8px">FEATURED</span>"#
                 } else {
                     ""
                 };
@@ -1355,7 +1355,7 @@ async fn build_newsletter_render(
                 ));
                 if let Some(p) = price {
                     deal_html.push_str(&format!(
-                        r#"<div style="font-family:Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;color:#0d9488">${}<span style="font-size:13px;font-weight:400;color:#64748b;margin-left:8px">{}</span></div>"#,
+                        r#"<div style="font-family:Helvetica,Arial,sans-serif;font-size:18px;font-weight:700;color:#157D97">${}<span style="font-size:13px;font-weight:400;color:#64748b;margin-left:8px">{}</span></div>"#,
                         html_escape(p), discount_str
                     ));
                 }
@@ -1404,7 +1404,7 @@ async fn build_newsletter_render(
                 );
                 if let Some(l) = link {
                     man_html.push_str(&format!(
-                        r#"<div style="margin-top:8px"><a href="{}" style="display:inline-block;background:#f59e0b;color:#fff;font-weight:600;padding:8px 16px;border-radius:6px;text-decoration:none;font-size:13px">Learn More →</a></div>"#,
+                        r#"<div style="margin-top:8px"><a href="{}" style="display:inline-block;background:#F28029;color:#fff;font-weight:600;padding:8px 16px;border-radius:6px;text-decoration:none;font-size:13px">Learn More →</a></div>"#,
                         html_escape(l)
                     ));
                 }
@@ -1423,8 +1423,8 @@ async fn build_newsletter_render(
     html_parts.push(format!(
         r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:20px 24px"><tr><td align="center" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#94a3b8;line-height:1.6">
            <p style="margin:0">Hi {{SUBSCRIBER_NAME}}, you're receiving this because you subscribed to {}.<br>
-           <a href="{{{{UNSUBSCRIBE_URL}}}}" style="color:#0d9488">Unsubscribe</a> at any time.<br>
-           © 2026 <a href="{}" style="color:#0d9488">{}</a>. All rights reserved.</p></td></tr></table>"#,
+           <a href="{{{{UNSUBSCRIBE_URL}}}}" style="color:#157D97">Unsubscribe</a> at any time.<br>
+           © 2026 <a href="{}" style="color:#157D97">{}</a>. All rights reserved.</p></td></tr></table>"#,
         html_escape(&dir_name), html_escape(&dir_url), html_escape(&dir_name)
     ));
     text_parts.push(format!("\n---\nHi {{SUBSCRIBER_NAME}},\nYou're receiving this because you subscribed to {}.\nUnsubscribe: {{{{UNSUBSCRIBE_URL}}}}\n© 2026 {} — All rights reserved.", dir_name, dir_url));
@@ -1436,7 +1436,7 @@ async fn build_newsletter_render(
 <style type="text/css">
 body{{margin:0;padding:0;background-color:#e2e8f0}}
 .container{{max-width:600px;margin:0 auto;background:#ffffff}}
-a{{color:#0d9488}}
+a{{color:#157D97}}
 @media only screen and (max-width:480px){{.container{{width:100%!important}}}}
 </style>
 </head>

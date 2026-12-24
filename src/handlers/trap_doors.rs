@@ -902,10 +902,10 @@ pub async fn serve_trap_door_page(
     let city = "your area";
 
     let cta_html = format!(
-        r##"<div style="margin-top:32px;padding:24px;background:linear-gradient(135deg,#0d9488,#14b8a6);border-radius:12px;text-align:center;color:#fff">
+        r##"<div style="margin-top:32px;padding:24px;background:linear-gradient(135deg,#157D97,#157D97);border-radius:12px;text-align:center;color:#fff">
             <h3 style="margin-bottom:12px">Access Full {dn} Directory</h3>
             <p style="margin-bottom:16px">Search all {svc} providers in the {dn} area{dts} or claim your business listing.</p>
-            <a href="/{dls}" style="display:inline-block;padding:12px 28px;background:#fff;color:#0d9488;border-radius:8px;font-weight:700;text-decoration:none">Browse Directory</a>
+            <a href="/{dls}" style="display:inline-block;padding:12px 28px;background:#fff;color:#157D97;border-radius:8px;font-weight:700;text-decoration:none">Browse Directory</a>
             <a href="/claim-business" style="display:inline-block;margin-left:12px;padding:12px 28px;background:rgba(255,255,255,.2);color:#fff;border-radius:8px;font-weight:700;text-decoration:none">Claim Listing &rarr;</a>
         </div>"##,
         dn = htmlesc(&dir_name),
@@ -976,7 +976,7 @@ pub async fn serve_trap_door_page(
         *{{margin:0;padding:0;box-sizing:border-box}}
         body{{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",Roboto,sans-serif;background:#f8fafc;color:#1e293b;line-height:1.6}}
         .container{{max-width:800px;margin:0 auto;padding:40px 24px}}
-        h1{{font-size:2rem;margin-bottom:16px;color:#0d9488}}
+        h1{{font-size:2rem;margin-bottom:16px;color:#157D97}}
         .meta{{font-size:.85rem;color:#64748b;margin-bottom:24px}}
         .content{{font-size:1rem;line-height:1.8}}
         .content p{{margin-bottom:16px}}

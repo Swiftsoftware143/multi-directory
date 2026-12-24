@@ -33,7 +33,7 @@ const HEAD_STYLE_TEMPLATE: &str = r#"<style id="branding-theme">
 }
 </style>"#;
 
-const DEFAULT_COLOR: &str = "#0d9488";
+const DEFAULT_COLOR: &str = "#157D97";
 const DEFAULT_BG: &str = "#ffffff";
 const DEFAULT_TEXT: &str = "#1f2937";
 

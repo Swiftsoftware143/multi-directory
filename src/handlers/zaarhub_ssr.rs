@@ -34,7 +34,7 @@ fn crumb_bar_visual(items: &[(&str, &str)]) -> String {
     }
     format!(
         "<style>.zh-crumbs{{max-width:1200px;margin:14px auto 0;padding:0 20px;font-size:13px;color:#6b7280}}\
-.zh-crumbs a{{color:#14B8A6;text-decoration:none}}\
+.zh-crumbs a{{color:#157D97;text-decoration:none}}\
 .zh-crumbs a:hover{{text-decoration:underline}}\
 .zh-crumbs .zh-sep{{opacity:.5;margin:0 6px}}</style>\
 <nav class=\"zh-crumbs\" aria-label=\"Breadcrumb\">{}</nav>",
@@ -114,7 +114,7 @@ fn shell_chrome(slug: Option<&str>, label: &str) -> String {
 .zh-newsletter{{max-width:1200px;margin:14px auto 0;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 16px}}\
 .zh-newsletter .zh-nl-label{{font-weight:600;color:#1a1a2e}}\
 .zh-newsletter input[type=email]{{flex:1 1 220px;min-width:180px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}}\
-.zh-newsletter button{{background:#14B8A6;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer}}\
+.zh-newsletter button{{background:#157D97;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer}}\
 .zh-newsletter .zh-nl-msg{{font-size:13px;color:#374151;flex-basis:100%}}\
 </style>{topbar}{newsletter}{js}",
         topbar = crate::handlers::subfolder::public_topbar("ZaarHub", dir_label),
@@ -169,9 +169,9 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
 
 /// Cookie consent banner HTML — shown at page bottom until accepted
 const COOKIE_BANNER: &str = r#"<div id="cookie-banner" style="position:fixed;bottom:0;left:0;right:0;background:#1a1a2e;color:white;padding:20px 24px;z-index:9999;display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;box-shadow:0 -4px 20px rgba(0,0,0,.3);font-size:13px;line-height:1.5">
-<div style="max-width:900px">We use cookies for essential site functionality and analytics to improve your experience. By continuing to use ZaarHub, you accept our <a href="https://l.zaarhub.com/privacy-policy" style="color:#14B8A6">Privacy Policy</a> and <a href="https://l.zaarhub.com/terms-condition" style="color:#14B8A6">Terms of Service</a>.</div>
+<div style="max-width:900px">We use cookies for essential site functionality and analytics to improve your experience. By continuing to use ZaarHub, you accept our <a href="https://l.zaarhub.com/privacy-policy" style="color:#157D97">Privacy Policy</a> and <a href="https://l.zaarhub.com/terms-condition" style="color:#157D97">Terms of Service</a>.</div>
 <div style="display:flex;gap:10px">
-<button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','1')" style="background:#14B8A6;color:white;border:none;padding:10px 24px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap">Accept All</button>
+<button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','1')" style="background:#157D97;color:white;border:none;padding:10px 24px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap">Accept All</button>
 <button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','essential')" style="background:transparent;color:white;border:1px solid rgba(255,255,255,.3);padding:10px 24px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap">Essential Only</button>
 </div>
 </div>
@@ -204,7 +204,7 @@ fn explore_section(links: &[(&str, &str)]) -> String {
     format!(
         "<style>.zh-explore{{max-width:1100px;margin:28px auto;padding:0 20px;font-family:Inter,system-ui,sans-serif}}\
 .zh-explore h2{{font-size:20px;font-weight:800;color:#0F172A;margin-bottom:10px}}\
-.zh-explore .zh-chip{{display:inline-block;background:#e6f7f4;color:#14B8A6;border:1px solid #b2ece4;\
+.zh-explore .zh-chip{{display:inline-block;background:#e6f7f4;color:#157D97;border:1px solid #b2ece4;\
 border-radius:999px;padding:6px 14px;font-size:13px;margin:0 8px 8px 0;text-decoration:none}}\
 .zh-explore .zh-chip:hover{{background:#ffedd5}}</style>\
 <section class=\"explore zh-explore\" aria-label=\"Keep exploring\"><h2>Keep exploring</h2><div>{}</div></section>",
@@ -347,7 +347,7 @@ pub async fn render_cities_index(
         .unwrap_or_default();
     let hero_cta = match (h_cta_t.clone(), h_cta_u.clone()) {
         (Some(t), Some(u)) if !t.trim().is_empty() && !u.trim().is_empty() => {
-            format!("<a href=\"{}\" style=\"display:inline-block;margin-top:18px;padding:12px 26px;background:#14B8A6;color:#fff;border-radius:8px;font-weight:700;text-decoration:none\">{}</a>", h(&u), h(&t))
+            format!("<a href=\"{}\" style=\"display:inline-block;margin-top:18px;padding:12px 26px;background:#157D97;color:#fff;border-radius:8px;font-weight:700;text-decoration:none\">{}</a>", h(&u), h(&t))
         }
         _ => String::new(),
     };
@@ -371,32 +371,32 @@ pub async fn render_cities_index(
 *{{margin:0;padding:0;box-sizing:border-box}}
 body{{font-family:Inter,system-ui,sans-serif;background:#f8f9fc;color:#1a1a2e;line-height:1.5}}
 header{{background:#0F172A;color:white;padding:16px 20px;text-align:center}}
-header .logo{{font-size:22px;font-weight:800}}header .logo span{{color:#14B8A6}}
-.hero{{padding:64px 20px 48px;text-align:center;background:linear-gradient(135deg,#0F172A,#14B8A6);color:white}}
-.hero h1{{font-size:clamp(28px,5vw,42px);margin-bottom:8px}}.hero h1 span{{color:#14B8A6}}
+header .logo{{font-size:22px;font-weight:800}}header .logo span{{color:#157D97}}
+.hero{{padding:64px 20px 48px;text-align:center;background:linear-gradient(135deg,#0F172A,#157D97);color:white}}
+.hero h1{{font-size:clamp(28px,5vw,42px);margin-bottom:8px}}.hero h1 span{{color:#157D97}}
 .hero p{{opacity:.85;max-width:600px;margin:0 auto;font-size:16px}}
 .editors-picks-section{{max-width:1100px;margin:32px auto 0;padding:0 20px}}
 .editors-picks-section h2{{font-size:22px;font-weight:800;color:#0F172A;margin-bottom:4px}}
 .editors-picks-sub{{font-size:14px;color:#6b7280;margin-bottom:20px}}
 .picks-grid{{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}}
 .pick-card{{display:flex;gap:14px;padding:18px;background:white;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);text-decoration:none;color:inherit;transition:all .2s;border:2px solid transparent}}
-.pick-card:hover{{box-shadow:0 10px 40px rgba(0,0,0,.08);transform:translateY(-2px);border-color:#14B8A6}}
-.pick-logo{{width:56px;height:56px;border-radius:12px;object-fit:cover;flex-shrink:0;background:#14B8A6}}
-.pick-logo-placeholder{{width:56px;height:56px;border-radius:12px;background:#14B8A6;color:white;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0}}
+.pick-card:hover{{box-shadow:0 10px 40px rgba(0,0,0,.08);transform:translateY(-2px);border-color:#157D97}}
+.pick-logo{{width:56px;height:56px;border-radius:12px;object-fit:cover;flex-shrink:0;background:#157D97}}
+.pick-logo-placeholder{{width:56px;height:56px;border-radius:12px;background:#157D97;color:white;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0}}
 .pick-info{{flex:1;min-width:0}}
 .pick-info h4{{font-size:15px;font-weight:700;margin-bottom:2px}}
-.pick-cat{{display:inline-block;font-size:10px;font-weight:600;text-transform:uppercase;color:#14B8A6;background:#e6f7f4;padding:2px 8px;border-radius:4px;margin-bottom:4px}}
+.pick-cat{{display:inline-block;font-size:10px;font-weight:600;text-transform:uppercase;color:#157D97;background:#e6f7f4;padding:2px 8px;border-radius:4px;margin-bottom:4px}}
 .pick-stars{{font-size:12px;color:#6b7280;margin-bottom:2px}}
-.pick-note{{font-size:12px;color:#14B8A6;font-weight:600;margin-top:4px}}
+.pick-note{{font-size:12px;color:#157D97;font-weight:600;margin-top:4px}}
 .pick-city{{font-size:11px;color:#9ca3af;display:block;margin-top:4px}}
 .city-grid{{max-width:1000px;margin:32px auto;padding:0 20px;display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}}
 .city-card{{display:block;padding:24px;background:white;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06);text-decoration:none;color:inherit;transition:all .2s;border:2px solid transparent}}
-.city-card:hover{{box-shadow:0 10px 40px rgba(0,0,0,.08);transform:translateY(-2px);border-color:#14B8A6}}
+.city-card:hover{{box-shadow:0 10px 40px rgba(0,0,0,.08);transform:translateY(-2px);border-color:#157D97}}
 .city-card h2{{font-size:20px;font-weight:700;margin-bottom:4px}}
-.city-card h2 .count{{display:inline-block;background:#e6f7f4;color:#14B8A6;font-size:12px;padding:3px 10px;border-radius:10px;margin-left:8px;vertical-align:middle}}
+.city-card h2 .count{{display:inline-block;background:#e6f7f4;color:#157D97;font-size:12px;padding:3px 10px;border-radius:10px;margin-left:8px;vertical-align:middle}}
 .city-card p{{font-size:14px;color:#6b7280;margin-bottom:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
-.city-card .arrow{{font-size:13px;color:#14B8A6;font-weight:600}}
-footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}footer a{{color:#14B8A6;text-decoration:none}}
+.city-card .arrow{{font-size:13px;color:#157D97;font-weight:600}}
+footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}footer a{{color:#157D97;text-decoration:none}}
 @media(max-width:600px){{.picks-grid{{grid-template-columns:1fr}}.city-grid{{grid-template-columns:1fr}}}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -524,7 +524,7 @@ pub async fn render_listing_page(
         // A real 404, not a 200 with a "not found" body: the soft 404 is what let
         // Google index URLs that lead nowhere.
         let body = format!(
-            "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><meta name=\"robots\" content=\"noindex,follow\"><title>Business not found | ZaarHub</title><style>body{{font-family:system-ui,sans-serif;background:#f8f9fc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}}h1{{font-size:48px;color:#0F172A}}a{{color:#14B8A6}}</style></head><body><div style=\"text-align:center\"><h1>404</h1><p>Business not found.</p><a href=\"/zaarhub/{s}\">&larr; Back to directory</a></div></body></html>",
+            "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><meta name=\"robots\" content=\"noindex,follow\"><title>Business not found | ZaarHub</title><style>body{{font-family:system-ui,sans-serif;background:#f8f9fc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}}h1{{font-size:48px;color:#0F172A}}a{{color:#157D97}}</style></head><body><div style=\"text-align:center\"><h1>404</h1><p>Business not found.</p><a href=\"/zaarhub/{s}\">&larr; Back to directory</a></div></body></html>",
             s = h(&slug)
         );
         return (
@@ -736,34 +736,34 @@ pub async fn render_listing_page(
 body{{font-family:Inter,system-ui,sans-serif;background:#f8f9fc;color:#1a1a2e;line-height:1.5}}
 header{{background:#0F172A;color:white;padding:16px 24px;position:sticky;top:0;z-index:100}}
 header .inner{{max-width:1000px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}}
-header .logo{{font-size:20px;font-weight:800;color:white;text-decoration:none}}header .logo span{{color:#14B8A6}}
+header .logo{{font-size:20px;font-weight:800;color:white;text-decoration:none}}header .logo span{{color:#157D97}}
 header nav a{{color:rgba(255,255,255,.75);text-decoration:none;font-size:13px;font-weight:500}}
 .page{{max-width:1000px;margin:0 auto;padding:32px 20px}}
-.breadcrumb{{font-size:13px;color:#6b7280;margin-bottom:24px}}.breadcrumb a{{color:#14B8A6;text-decoration:none}}
+.breadcrumb{{font-size:13px;color:#6b7280;margin-bottom:24px}}.breadcrumb a{{color:#157D97;text-decoration:none}}
 .detail-header{{display:flex;gap:20px;align-items:flex-start;margin-bottom:32px;flex-wrap:wrap}}
-.detail-logo{{width:96px;height:96px;border-radius:20px;object-fit:cover;flex-shrink:0;background:#14B8A6}}
-.detail-logo-placeholder{{width:96px;height:96px;border-radius:20px;background:#14B8A6;color:white;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;flex-shrink:0}}
+.detail-logo{{width:96px;height:96px;border-radius:20px;object-fit:cover;flex-shrink:0;background:#157D97}}
+.detail-logo-placeholder{{width:96px;height:96px;border-radius:20px;background:#157D97;color:white;display:flex;align-items:center;justify-content:center;font-size:40px;font-weight:700;flex-shrink:0}}
 .detail-info{{flex:1;min-width:250px}}
 .detail-info h1{{font-size:28px;font-weight:800;margin-bottom:4px}}
-.featured-badge{{display:inline-block;background:linear-gradient(135deg,#14B8A6,#14B8A6);color:white;font-size:11px;font-weight:700;padding:4px 10px;border-radius:6px;margin-bottom:8px}}
-.category-tag{{display:inline-block;font-size:11px;font-weight:600;text-transform:uppercase;color:#14B8A6;background:#e6f7f4;padding:3px 10px;border-radius:6px;margin-right:8px;margin-bottom:8px}}
+.featured-badge{{display:inline-block;background:linear-gradient(135deg,#157D97,#157D97);color:white;font-size:11px;font-weight:700;padding:4px 10px;border-radius:6px;margin-bottom:8px}}
+.category-tag{{display:inline-block;font-size:11px;font-weight:600;text-transform:uppercase;color:#157D97;background:#e6f7f4;padding:3px 10px;border-radius:6px;margin-right:8px;margin-bottom:8px}}
 .stars-row{{font-size:16px;margin:8px 0}}.stars-row .stars{{color:#f59e0b;font-size:20px}}
 .desc{{font-size:15px;color:#4b5563;line-height:1.7;margin:16px 0}}
 .detail-meta{{background:white;border-radius:14px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:24px}}
 .meta-row{{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f3f4f6;font-size:14px}}
 .meta-row:last-child{{border-bottom:none}}.meta-row .icon{{font-size:18px;width:24px;text-align:center}}
-.meta-row a{{color:#14B8A6;text-decoration:none;font-weight:500}}
+.meta-row a{{color:#157D97;text-decoration:none;font-weight:500}}
 .offers-section{{margin-bottom:24px}}.offers-section h2{{font-size:20px;font-weight:700;margin-bottom:16px}}
 .verified-badge{{display:inline-block;background:#dcfce7;color:#166534;font-size:12px;font-weight:700;padding:4px 12px;border-radius:8px;margin-bottom:8px}}
-.freshness{{font-size:12px;color:#9ca3af;margin-top:8px}}.freshness a{{color:#14B8A6;font-weight:600}}.freshness-cta{{font-size:12px}}
+.freshness{{font-size:12px;color:#9ca3af;margin-top:8px}}.freshness a{{color:#157D97;font-weight:600}}.freshness-cta{{font-size:12px}}
 .offer-grid{{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}}
 .offer-card{{background:white;border-radius:14px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:3px solid #16a34a}}
 .offer-card h3{{font-size:16px;font-weight:700;margin-bottom:4px}}.offer-card p{{font-size:13px;color:#6b7280;margin-bottom:8px}}
 .offer-type-tag{{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;background:#dcfce7;color:#166534;padding:2px 8px;border-radius:4px;margin-bottom:6px}}
 .discount-value{{display:inline-block;font-size:18px;font-weight:800;color:#16a34a;margin:4px 0 8px}}
-.claim-btn{{display:inline-block;padding:8px 20px;background:#14B8A6;color:white;border-radius:8px;text-decoration:none;font-size:13px;font-weight:700;transition:all .15s}}
-.claim-btn:hover{{background:#14B8A6;transform:translateY(-1px)}}
-footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{color:#14B8A6;text-decoration:none}}
+.claim-btn{{display:inline-block;padding:8px 20px;background:#157D97;color:white;border-radius:8px;text-decoration:none;font-size:13px;font-weight:700;transition:all .15s}}
+.claim-btn:hover{{background:#157D97;transform:translateY(-1px)}}
+footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{color:#157D97;text-decoration:none}}
 @media(max-width:600px){{.detail-header{{flex-direction:column;align-items:center;text-align:center}}.offer-grid{{grid-template-columns:1fr}}}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -875,7 +875,7 @@ pub async fn render_legal_page(
                 } else {
                     return (
                         axum::http::StatusCode::NOT_FOUND,
-                        axum::response::Html("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Page Not Found | ZaarHub</title><style>body{font-family:system-ui,sans-serif;background:#f8f9fc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}h1{font-size:48px;color:#0F172A}a{color:#14B8A6}</style></head><body><div style=\"text-align:center\"><h1>404</h1><p>Page not found.</p><a href=\"/zaarhub\">← Back to ZaarHub</a></div></body></html>".to_string()),
+                        axum::response::Html("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Page Not Found | ZaarHub</title><style>body{font-family:system-ui,sans-serif;background:#f8f9fc;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}h1{font-size:48px;color:#0F172A}a{color:#157D97}</style></head><body><div style=\"text-align:center\"><h1>404</h1><p>Page not found.</p><a href=\"/zaarhub\">← Back to ZaarHub</a></div></body></html>".to_string()),
                     )
                         .into_response();
                 }
@@ -929,16 +929,16 @@ pub async fn render_legal_page(
 body{{font-family:Inter,system-ui,sans-serif;background:#f8f9fc;color:#1a1a2e;line-height:1.7}}
 header{{background:#0F172A;color:white;padding:16px 24px;position:sticky;top:0;z-index:100}}
 header .inner{{max-width:900px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}}
-header .logo{{font-size:20px;font-weight:800;color:white;text-decoration:none}}header .logo span{{color:#14B8A6}}
+header .logo{{font-size:20px;font-weight:800;color:white;text-decoration:none}}header .logo span{{color:#157D97}}
 header nav a{{color:rgba(255,255,255,.75);text-decoration:none;font-size:13px;font-weight:500;margin-left:16px}}
 .page{{max-width:900px;margin:0 auto;padding:40px 20px}}
 .page h1{{font-size:34px;font-weight:800;margin:0 0 20px;color:#0F172A}}
 .page h2{{font-size:28px;font-weight:800;margin-bottom:24px;color:#0F172A}}
 .page h3{{font-size:18px;font-weight:700;margin:24px 0 8px;color:#1a1a2e}}
 .page p{{margin-bottom:16px;color:#4b5563;font-size:15px}}
-.page a{{color:#14B8A6}}
+.page a{{color:#157D97}}
 footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}
-footer a{{color:#14B8A6;text-decoration:none}}
+footer a{{color:#157D97;text-decoration:none}}
 .footer-links{{display:flex;gap:20px;justify-content:center;margin-bottom:12px;flex-wrap:wrap}}
 .footer-links a{{font-weight:500}}
 </style>

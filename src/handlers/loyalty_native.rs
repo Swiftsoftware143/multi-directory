@@ -839,7 +839,7 @@ pub async fn create_program(
     .bind(body.points_expire_days.unwrap_or(365))
     .bind(body.currency_name.as_deref().unwrap_or("Points"))
     .bind(body.currency_icon.as_deref().unwrap_or("⭐"))
-    .bind(body.currency_color.as_deref().unwrap_or("#0d9488"))
+    .bind(body.currency_color.as_deref().unwrap_or("#157D97"))
     .bind(body.points_per_visit.unwrap_or(5))
     .bind(body.tiers_enabled.unwrap_or(false))
     .bind(body.milestones_enabled.unwrap_or(false))

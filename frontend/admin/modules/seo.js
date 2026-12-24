@@ -1497,7 +1497,7 @@ function loadArticles() {
           h += '<tr style="border-top:1px solid var(--border)">'
             + '<td style="padding:6px 4px;max-width:300px">'
             + (st === 'published'
-                ? '<a href="/' + artEsc(artSlug()) + '/articles/' + artEsc(a.slug) + '" target="_blank" style="color:#0d9488">' + artEsc(a.title) + '</a>'
+                ? '<a href="/' + artEsc(artSlug()) + '/articles/' + artEsc(a.slug) + '" target="_blank" style="color:#157D97">' + artEsc(a.title) + '</a>'
                 : '<span style="color:var(--text-secondary)">' + artEsc(a.title) + '</span>')
             + '<div style="font-size:.72rem;color:var(--text-secondary)">' + artEsc(a.keyword)
             + (st === 'published' ? '' : (st === 'archived' ? ' · archived — not on the public site' : ' · not public yet — publish to make it live')) + '</div></td>'

@@ -147,7 +147,7 @@
     modal.appendChild(title);
 
     if (survey.reward_units > 0) {
-      modal.appendChild(el('p', 'display:inline-block;font-size:0.8rem;font-weight:600;color:#0f766e;background:#ccfbf1;border-radius:999px;padding:4px 12px;margin:0 0 12px 0;',
+      modal.appendChild(el('p', 'display:inline-block;font-size:0.8rem;font-weight:600;color:#0E5162;background:#ccfbf1;border-radius:999px;padding:4px 12px;margin:0 0 12px 0;',
         'Earn ' + survey.reward_units + ' bonus units when you finish'));
     }
     if (survey.description) {
@@ -187,7 +187,7 @@
           input.type = 'radio';
           input.name = 'mdq_' + qid;
           input.value = optionValue(o);
-          input.style.cssText = 'accent-color:#0d9488;';
+          input.style.cssText = 'accent-color:#157D97;';
           input.onchange = function () { answers[qid] = { value: optionValue(o), tags: qTags }; };
           row.appendChild(input);
           row.appendChild(document.createTextNode(optionLabel(o)));
@@ -215,7 +215,7 @@
           var cb = document.createElement('input');
           cb.type = 'checkbox';
           cb.value = optionValue(o);
-          cb.style.cssText = 'accent-color:#0d9488;';
+          cb.style.cssText = 'accent-color:#157D97;';
           cb.onchange = function () {
             if (!answers[qid]) answers[qid] = { value: [], tags: [] };
             if (this.checked) {
@@ -236,7 +236,7 @@
           input.type = 'radio';
           input.name = 'mdq_' + qid;
           input.value = optionValue(o);
-          input.style.cssText = 'accent-color:#0d9488;';
+          input.style.cssText = 'accent-color:#157D97;';
           input.onchange = function () { answers[qid] = { value: optionValue(o), tags: qTags }; };
           row.appendChild(input);
           row.appendChild(document.createTextNode(optionLabel(o)));
@@ -256,8 +256,8 @@
                 c.style.borderColor = '#e2e8f0';
                 c.style.color = '#334155';
               });
-              b.style.background = '#0d9488';
-              b.style.borderColor = '#0d9488';
+              b.style.background = '#157D97';
+              b.style.borderColor = '#157D97';
               b.style.color = '#fff';
               answers[qid] = { value: score, tags: qTags };
             };
@@ -307,7 +307,7 @@
     skipBtn.onclick = function () { skip(overlay); };
     btnRow.appendChild(skipBtn);
 
-    var submitBtn = el('button', 'padding:10px 24px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:none;background:#0d9488;color:#fff;', 'Submit');
+    var submitBtn = el('button', 'padding:10px 24px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:none;background:#157D97;color:#fff;', 'Submit');
     submitBtn.type = 'button';
     submitBtn.onclick = function () { submit(survey, answers, overlay, errorBox, submitBtn); };
     btnRow.appendChild(submitBtn);

@@ -29,7 +29,7 @@ fn shell_chrome() -> String {
 .zh-newsletter{{max-width:1200px;margin:14px auto 0;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 16px}}\
 .zh-newsletter .zh-nl-label{{font-weight:600;color:#1a1a2e}}\
 .zh-newsletter input[type=email]{{flex:1 1 220px;min-width:180px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}}\
-.zh-newsletter button{{background:#14B8A6;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer}}\
+.zh-newsletter button{{background:#157D97;color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer}}\
 .zh-newsletter .zh-nl-msg{{font-size:13px;color:#374151;flex-basis:100%}}\
 </style>{topbar}{newsletter}{js}",
         topbar = crate::handlers::subfolder::public_topbar("ZaarHub", None),
@@ -77,9 +77,9 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
 
 /// Cookie consent banner
 const COOKIE_BANNER: &str = r#"<div id="cookie-banner" style="position:fixed;bottom:0;left:0;right:0;background:#1a1a2e;color:white;padding:20px 24px;z-index:9999;display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;box-shadow:0 -4px 20px rgba(0,0,0,.3);font-size:13px;line-height:1.5">
-<div style="max-width:900px">We use cookies for essential site functionality and analytics to improve your experience. By continuing to use ZaarHub, you accept our <a href="https://l.zaarhub.com/privacy-policy" style="color:#14B8A6">Privacy Policy</a> and <a href="https://l.zaarhub.com/terms-condition" style="color:#14B8A6">Terms of Service</a>.</div>
+<div style="max-width:900px">We use cookies for essential site functionality and analytics to improve your experience. By continuing to use ZaarHub, you accept our <a href="https://l.zaarhub.com/privacy-policy" style="color:#157D97">Privacy Policy</a> and <a href="https://l.zaarhub.com/terms-condition" style="color:#157D97">Terms of Service</a>.</div>
 <div style="display:flex;gap:10px">
-<button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','1')" style="background:#14B8A6;color:white;border:none;padding:10px 24px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap">Accept All</button>
+<button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','1')" style="background:#157D97;color:white;border:none;padding:10px 24px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap">Accept All</button>
 <button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','essential')" style="background:transparent;color:white;border:1px solid rgba(255,255,255,.3);padding:10px 24px;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap">Essential Only</button>
 </div>
 </div>
@@ -90,19 +90,19 @@ const SHARED_CSS: &str = r#"
 body{font-family:Inter,system-ui,sans-serif;background:#f8f9fc;color:#1a1a2e;line-height:1.5}
 header{background:#0F172A;color:white;padding:16px 20px;position:sticky;top:0;z-index:100}
 header .inner{max-width:1200px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
-header .logo{font-size:22px;font-weight:800;color:white;text-decoration:none}header .logo span{color:#14B8A6}
+header .logo{font-size:22px;font-weight:800;color:white;text-decoration:none}header .logo span{color:#157D97}
 header nav a{color:rgba(255,255,255,.8);text-decoration:none;font-size:14px;font-weight:500;margin-left:20px}
-.hero{background:linear-gradient(135deg,#0F172A,#14B8A6);color:white;padding:48px 20px;text-align:center}
-.hero h1{font-size:clamp(24px,5vw,36px);margin-bottom:8px}.hero h1 span{color:#14B8A6}
+.hero{background:linear-gradient(135deg,#0F172A,#157D97);color:white;padding:48px 20px;text-align:center}
+.hero h1{font-size:clamp(24px,5vw,36px);margin-bottom:8px}.hero h1 span{color:#157D97}
 .hero p{opacity:.85;max-width:600px;margin:0 auto;font-size:15px}
 .container{max-width:1100px;margin:0 auto;padding:32px 20px}
 .page-title{font-size:24px;font-weight:800;color:#0F172A;margin-bottom:24px}
 .card{background:white;border-radius:14px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.06);border:1px solid #f3f4f6;transition:all .2s;margin-bottom:16px;text-decoration:none;color:inherit;display:block}
-.card:hover{box-shadow:0 10px 40px rgba(0,0,0,.08);transform:translateY(-2px);border-color:#14B8A6}
+.card:hover{box-shadow:0 10px 40px rgba(0,0,0,.08);transform:translateY(-2px);border-color:#157D97}
 .card h3{font-size:17px;font-weight:700;margin-bottom:4px;color:#1a1a2e}
 .card .tag{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;padding:3px 10px;border-radius:6px;margin-right:6px;margin-bottom:8px}
 .tag-open{background:#dcfce7;color:#166534}.tag-closed{background:#f3f4f6;color:#6b7280}.tag-recruiting{background:#ede9fe;color:#7c3aed}
-.cat-tag{display:inline-block;font-size:11px;font-weight:600;text-transform:uppercase;color:#14B8A6;background:#e6f7f4;padding:3px 10px;border-radius:6px;margin-right:6px;margin-bottom:8px}
+.cat-tag{display:inline-block;font-size:11px;font-weight:600;text-transform:uppercase;color:#157D97;background:#e6f7f4;padding:3px 10px;border-radius:6px;margin-right:6px;margin-bottom:8px}
 .desc{font-size:13px;color:#6b7280;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:8px}
 .meta{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#9ca3af;align-items:center}
 .meta-row{display:flex;align-items:center;gap:6px}
@@ -111,15 +111,15 @@ header nav a{color:rgba(255,255,255,.8);text-decoration:none;font-size:14px;font
 .empty-state{text-align:center;padding:48px 20px;color:#9ca3af}
 .empty-state h3{font-size:20px;color:#6b7280;margin-bottom:8px}
 .btn{display:inline-block;padding:10px 24px;border-radius:8px;font-size:14px;font-weight:700;border:none;cursor:pointer;transition:all .2s;text-decoration:none}
-.btn-primary{background:#14B8A6;color:white}
-.btn-primary:hover{background:#14B8A6;transform:translateY(-1px)}
+.btn-primary{background:#157D97;color:white}
+.btn-primary:hover{background:#157D97;transform:translateY(-1px)}
 .btn-secondary{background:#0F172A;color:white}
-.btn-secondary:hover{background:#14B8A6;transform:translateY(-1px)}
-.btn-outline{background:transparent;border:2px solid #14B8A6;color:#14B8A6}
+.btn-secondary:hover{background:#157D97;transform:translateY(-1px)}
+.btn-outline{background:transparent;border:2px solid #157D97;color:#157D97}
 .btn-outline:hover{background:#e6f7f4}
 .btn-group{display:flex;gap:8px;flex-wrap:wrap}
 .grid-2{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
-footer{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}footer a{color:#14B8A6;text-decoration:none}
+footer{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}footer a{color:#157D97;text-decoration:none}
 .footer-links{display:flex;gap:20px;justify-content:center;margin-bottom:12px;flex-wrap:wrap}.footer-links a{font-weight:500}
 @media(max-width:600px){.grid-2{grid-template-columns:1fr}}
 "#;

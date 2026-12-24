@@ -1165,7 +1165,7 @@ pub async fn provision_directory_resources(
                 ("biz-zh-qualified", "#22c55e"),
                 ("nl-zh", "#ec4899"),
                 ("outofarea-zh", "#ef4444"),
-                ("sponsor-zh", "#14b8a6"),
+                ("sponsor-zh", "#157D97"),
                 ("unsub-zh", "#6b7280"),
             ];
 

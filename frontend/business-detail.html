@@ -12,7 +12,7 @@
 :root{
   --bg:#faf9f6;--card:#fff;--text:#1c1917;--text-light:#78716c;--text-muted:#a8a29e;
   --border:#e7e5e4;--border-light:#f0efed;
-  --teal:#0d9488;--teal-dark:#0f766e;--teal-light:#14b8a6;--bg-teal:#f0fdfa;
+  --teal:#157D97;--teal-dark:#0E5162;--teal-light:#96C4D0;--bg-teal:#f0fdfa;
   --warm:#d97706;--warm-light:#fef3c7;
   --green:#16a34a;--green-light:#dcfce7;
   --orange:#ea580c;
@@ -31,7 +31,7 @@ a:hover{text-decoration:underline}
 .detail-header h1{font-size:1rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 
 /* Hero */
-.hero-area{position:relative;height:340px;overflow:hidden;background:linear-gradient(135deg,#0d9488,#0f766e,#7c3aed)}
+.hero-area{position:relative;height:340px;overflow:hidden;background:linear-gradient(135deg,#157D97,#0E5162,#7c3aed)}
 .hero-area .hero-overlay{position:absolute;bottom:0;left:0;right:0;padding:40px 24px 24px;background:linear-gradient(transparent,rgba(0,0,0,.7))}
 .hero-area .hero-name{font-size:2rem;font-weight:800;color:#fff;margin-bottom:4px;text-shadow:0 2px 8px rgba(0,0,0,.3)}
 .hero-area .hero-sub{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -1112,7 +1112,7 @@ function initWriteReview() {
   const token = localStorage.getItem('zh_token');
   if (!token) {
     host.innerHTML = '<div style="border:1px dashed var(--border,#e2e8f0);border-radius:10px;padding:14px;margin-bottom:14px;font-size:.88rem;color:var(--text-muted,#64748b)">' +
-      'Been here? <a href="/visitor?redirect=' + back + '" style="color:var(--teal,#0d9488);font-weight:600">Sign in</a> to leave a review.' +
+      'Been here? <a href="/visitor?redirect=' + back + '" style="color:var(--teal,#157D97);font-weight:600">Sign in</a> to leave a review.' +
       '</div>';
     return;
   }
@@ -1126,7 +1126,7 @@ function initWriteReview() {
       <div id="reviewStarsHint" style="font-size:.76rem;color:var(--text-muted,#64748b);margin:4px 0 8px">Tap a star to rate</div>
       <textarea id="reviewText" maxlength="1500" rows="3" placeholder="What was your experience like?" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font:inherit;font-size:.9rem;resize:vertical"></textarea>
       <div style="display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap">
-        <button id="reviewSubmit" onclick="submitReview()" style="background:var(--teal,#0d9488);color:#fff;border:0;border-radius:8px;padding:9px 18px;font-weight:600;font-size:.88rem;cursor:pointer">Post review</button>
+        <button id="reviewSubmit" onclick="submitReview()" style="background:var(--teal,#157D97);color:#fff;border:0;border-radius:8px;padding:9px 18px;font-weight:600;font-size:.88rem;cursor:pointer">Post review</button>
         <span id="reviewStatus" style="font-size:.82rem;color:var(--text-muted,#64748b)"></span>
       </div>
     </div>`;

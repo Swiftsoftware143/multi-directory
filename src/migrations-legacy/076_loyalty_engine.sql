@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS loyalty_programs (
     points_expire_days integer DEFAULT 365,
     currency_name text DEFAULT 'Points',
     currency_icon text DEFAULT '⭐',
-    currency_color text DEFAULT '#0d9488',
+    currency_color text DEFAULT '#157D97',
     points_per_visit integer DEFAULT 5,
     tiers_enabled boolean DEFAULT false,
     milestones_enabled boolean DEFAULT false,

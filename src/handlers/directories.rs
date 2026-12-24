@@ -241,7 +241,7 @@ pub async fn create_directory(
                 serde_json::json!({
                     "primary": b.primary_color.as_deref().unwrap_or("#2563eb"),
                     "secondary": b.secondary_color.as_deref().unwrap_or("#64748b"),
-                    "accent": b.accent_color.as_deref().unwrap_or("#f59e0b"),
+                    "accent": b.accent_color.as_deref().unwrap_or("#157D97"),
                     "background": b.background_color.as_deref().unwrap_or("#ffffff"),
                     "text": b.text_color.as_deref().unwrap_or("#1e293b"),
                     "heading": b.heading_color.as_deref().unwrap_or("#0f172a"),
@@ -347,7 +347,7 @@ pub async fn create_directory(
         .bind(network.id)
         .bind(color_scheme.get("primary").and_then(|v| v.as_str()).unwrap_or("#2563eb"))
         .bind(color_scheme.get("secondary").and_then(|v| v.as_str()).unwrap_or("#64748b"))
-        .bind(color_scheme.get("accent").and_then(|v| v.as_str()).unwrap_or("#f59e0b"))
+        .bind(color_scheme.get("accent").and_then(|v| v.as_str()).unwrap_or("#157D97"))
         .bind(color_scheme.get("background").and_then(|v| v.as_str()).unwrap_or("#ffffff"))
         .bind(color_scheme.get("text").and_then(|v| v.as_str()).unwrap_or("#1e293b"))
         .bind(color_scheme.get("heading").and_then(|v| v.as_str()).unwrap_or("#0f172a"))

@@ -418,7 +418,7 @@ const SAMPLE_VALUES: &[(&str, &str)] = &[
     ("site_url", "https://zaarhub.com"),
     ("year", "2026"),
     ("primary_color", "#2563eb"),
-    ("accent_color", "#f59e0b"),
+    ("accent_color", "#157D97"),
     ("background_color", "#ffffff"),
     ("text_color", "#1e293b"),
     ("city", "Palm Bay"),

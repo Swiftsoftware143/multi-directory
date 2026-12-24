@@ -4587,7 +4587,7 @@ fn session_cookie_value(token: &str) -> String {
 }
 
 /// Page served when a guide is requested without its required role.
-const GUIDE_FORBIDDEN_HTML: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Guide restricted</title></head><body style=\"font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f8fafc;color:#0f172a\"><div style=\"max-width:440px;text-align:center;padding:24px\"><h1 style=\"font-size:1.4rem\">This guide is for a different account type</h1><p style=\"color:#475569\">Sign in with the right account to open it.</p><p><a href=\"/guides/index.html\" style=\"color:#14B8A6\">Read the guides</a> &middot; <a href=\"/\" style=\"color:#14B8A6\">ZaarHub home</a></p></div></body></html>";
+const GUIDE_FORBIDDEN_HTML: &str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Guide restricted</title></head><body style=\"font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:#f8fafc;color:#0f172a\"><div style=\"max-width:440px;text-align:center;padding:24px\"><h1 style=\"font-size:1.4rem\">This guide is for a different account type</h1><p style=\"color:#475569\">Sign in with the right account to open it.</p><p><a href=\"/guides/index.html\" style=\"color:#157D97\">Read the guides</a> &middot; <a href=\"/\" style=\"color:#157D97\">ZaarHub home</a></p></div></body></html>";
 
 #[cfg(test)]
 mod guide_scope_tests {

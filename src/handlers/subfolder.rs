@@ -967,7 +967,7 @@ fn city_hub_html(
             out.push_str(&format!(
                 "<article style=\"background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px\">\
                  <h3 style=\"margin:0 0 4px;font-size:1rem;font-weight:700;line-height:1.3\">\
-                 <a href=\"{url}\" style=\"color:#14B8A6;text-decoration:none\">{name}</a></h3>\
+                 <a href=\"{url}\" style=\"color:#157D97;text-decoration:none\">{name}</a></h3>\
                  <div style=\"font-size:.82rem;color:#64748b;line-height:1.5\">{meta}</div>{desc}</article>",
                 url = url,
                 name = h(&b.name),
@@ -2213,7 +2213,7 @@ const NAV_CSS: &str = "<style>\
 .zh-navbar .explore h2{font-size:15px;color:#111827;margin:0 0 8px}\
 .zh-navbar .explore-group{margin-bottom:10px}\
 .zh-navbar .explore-group h3{font-size:12px;font-weight:600;color:#6b7280;margin:0 0 5px;text-transform:uppercase;letter-spacing:.03em}\
-.zh-navbar .chip{display:inline-block;background:#e6f7f4;color:#14B8A6;border:1px solid #b2ece4;border-radius:999px;padding:5px 12px;font-size:12.5px;margin:0 6px 6px 0;text-decoration:none}\
+.zh-navbar .chip{display:inline-block;background:#e6f7f4;color:#157D97;border:1px solid #b2ece4;border-radius:999px;padding:5px 12px;font-size:12.5px;margin:0 6px 6px 0;text-decoration:none}\
 .zh-navbar .chip:hover{background:#ffedd5}\
 .zh-navbar .zh-quicknav{margin:0 0 10px}\
 .zh-navbar .zh-quicknav h2{font-size:12px;font-weight:600;color:#6b7280;text-transform:uppercase;letter-spacing:.03em;margin:0 0 5px}\
@@ -4478,7 +4478,7 @@ pub async fn business_detail(
         "<div class=\"row\">No community reviews yet — be the first.</div>".to_string()
     };
     let submit_html = format!(
-        "<a href=\"{}/visitor?redirect={}\" style=\"display:inline-block;margin-top:10px;padding:9px 18px;background:#0d9488;color:#fff;border-radius:8px;font-weight:600;text-decoration:none;font-size:.92rem\">✍️ Submit a Review</a>",
+        "<a href=\"{}/visitor?redirect={}\" style=\"display:inline-block;margin-top:10px;padding:9px 18px;background:#157D97;color:#fff;border-radius:8px;font-weight:600;text-decoration:none;font-size:.92rem\">✍️ Submit a Review</a>",
         h(&base),
         h(&format!("/{}/businesses/{}", dir.slug, biz_slug)),
     );
@@ -7282,8 +7282,8 @@ pub fn not_found_page(msg: &str) -> Response<Body> {
 <meta name=\"robots\" content=\"noindex,follow\"><title>Page not found</title>\
 <link rel=\"icon\" type=\"image/svg+xml\" href=\"/favicon.svg\"></head>\
 <body style=\"font-family:system-ui,-apple-system,sans-serif;max-width:640px;margin:80px auto;padding:0 24px;line-height:1.6\">\
-<style>.zh-nf-link{{display:inline-block;padding:6px 12px;border:1px solid #cbd5e1;border-radius:999px;color:#0f172a;text-decoration:none}}.zh-nf-link:hover{{border-color:#14B8A6;color:#14B8A6}}</style>\
-<nav class=\"zh-crumbs\" aria-label=\"Breadcrumb\" style=\"font-size:13px;color:#6b7280\"><a href=\"/\" style=\"color:#14B8A6;text-decoration:none\">ZaarHub</a> <span style=\"opacity:.5;margin:0 6px\">&#8250;</span> <span aria-current=\"page\">Page not found</span></nav><h1 style=\"font-size:1.6rem\">Page not found</h1><p>{}</p>\
+<style>.zh-nf-link{{display:inline-block;padding:6px 12px;border:1px solid #cbd5e1;border-radius:999px;color:#0f172a;text-decoration:none}}.zh-nf-link:hover{{border-color:#157D97;color:#157D97}}</style>\
+<nav class=\"zh-crumbs\" aria-label=\"Breadcrumb\" style=\"font-size:13px;color:#6b7280\"><a href=\"/\" style=\"color:#157D97;text-decoration:none\">ZaarHub</a> <span style=\"opacity:.5;margin:0 6px\">&#8250;</span> <span aria-current=\"page\">Page not found</span></nav><h1 style=\"font-size:1.6rem\">Page not found</h1><p>{}</p>\
 <ul style=\"list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px 10px;margin-top:20px\"><li><a href=\"/\" class=\"zh-nf-link\">Go to the homepage</a></li><li><a href=\"/cities\" class=\"zh-nf-link\">Browse all cities</a></li><li><a href=\"/guides/index.html\" class=\"zh-nf-link\">Read the guides</a></li><li><a href=\"/claim.html\" class=\"zh-nf-link\">Claim your business</a></li></ul></body></html>",
         h(msg)
     );

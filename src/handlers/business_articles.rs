@@ -638,7 +638,7 @@ pub async fn serve_article(
 
     let biz_link = biz_name.zip(biz_slug.as_ref())
         .map(|(name, slug)| format!(
-            r#"<p style="margin-bottom:16px">This article is brought to you by <a href="/{}/{}" class="business-link" style="color:#0d9488;font-weight:600">{}</a> — a trusted provider in the {} directory.</p>"#,
+            r#"<p style="margin-bottom:16px">This article is brought to you by <a href="/{}/{}" class="business-link" style="color:#157D97;font-weight:600">{}</a> — a trusted provider in the {} directory.</p>"#,
             htmlesc(&dir_slug),
             htmlesc(slug.as_str()),
             htmlesc(name.as_str()),
@@ -647,7 +647,7 @@ pub async fn serve_article(
         .unwrap_or_default();
 
     let dir_link = format!(
-        r#"<p style="margin-bottom:16px">Browse the full <a href="/{}" style="color:#0d9488;font-weight:600">{}</a> directory for more {}-related services.</p>"#,
+        r#"<p style="margin-bottom:16px">Browse the full <a href="/{}" style="color:#157D97;font-weight:600">{}</a> directory for more {}-related services.</p>"#,
         htmlesc(&dir_slug),
         htmlesc(&dir_name),
         htmlesc(&keyword),
@@ -679,15 +679,15 @@ pub async fn serve_article(
         *{{margin:0;padding:0;box-sizing:border-box}}
         body{{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#1e293b;line-height:1.6}}
         .container{{max-width:800px;margin:0 auto;padding:40px 24px}}
-        h1{{font-size:2rem;margin-bottom:12px;color:#0d9488}}
+        h1{{font-size:2rem;margin-bottom:12px;color:#157D97}}
         .article-meta{{font-size:.85rem;color:#64748b;margin-bottom:8px}}
         .article-date{{font-size:.8rem;color:#94a3b8;margin-bottom:24px}}
         .content{{font-size:1rem;line-height:1.8}}
         .content p{{margin-bottom:16px}}
-        .content h2{{font-size:1.3rem;margin-top:24px;margin-bottom:12px;color:#0f766e}}
+        .content h2{{font-size:1.3rem;margin-top:24px;margin-bottom:12px;color:#0E5162}}
         .content ul,.content ol{{margin:0 0 16px 24px}}
-        .content a{{color:#0d9488;text-decoration:underline}}
-        .content a:hover{{color:#0f766e}}
+        .content a{{color:#157D97;text-decoration:underline}}
+        .content a:hover{{color:#0E5162}}
         footer{{margin-top:48px;padding-top:24px;border-top:1px solid #e2e8f0;font-size:.8rem;color:#64748b;text-align:center}}
         .status-badge{{display:inline-block;padding:4px 12px;background:#14532d;color:#bbf7d0;border-radius:4px;font-size:.8rem;font-weight:600}}
         .sponsored-badge{{display:inline-block;padding:4px 12px;background:#92400e;color:#fde68a;border-radius:4px;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.5px}}

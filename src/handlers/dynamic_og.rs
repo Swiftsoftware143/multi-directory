@@ -155,11 +155,11 @@ fn generate_og_svg(title: &str, description: &str, dir_name: &str) -> String {
     let mut s = String::with_capacity(1400);
     s.push_str(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">"#);
     s.push_str(r#"<defs><linearGradient id="og-bg" x1="0%" y1="0%" x2="100%" y2="100%">"#);
-    s.push_str(r#"<stop offset="0%" style="stop-color:#0d9488;stop-opacity:1"/>"#);
+    s.push_str(r#"<stop offset="0%" style="stop-color:#157D97;stop-opacity:1"/>"#);
     s.push_str(r#"<stop offset="100%" style="stop-color:#2563eb;stop-opacity:1"/>"#);
     s.push_str(r#"</linearGradient>"#);
     s.push_str(r#"<linearGradient id="og-accent" x1="0%" y1="0%" x2="100%" y2="0%">"#);
-    s.push_str(r#"<stop offset="0%" style="stop-color:#14b8a6;stop-opacity:1"/>"#);
+    s.push_str(r#"<stop offset="0%" style="stop-color:#157D97;stop-opacity:1"/>"#);
     s.push_str(r#"<stop offset="100%" style="stop-color:#3b82f6;stop-opacity:1"/>"#);
     s.push_str(r#"</linearGradient></defs>"#);
 

@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 994 180" width="994" height="180">
   <defs>
     <linearGradient id="directory-grad" x1="481.2" y1="0" x2="966.2" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F766E"/>
-      <stop offset="100%" stop-color="#14B8A6"/>
+      <stop offset="0%" stop-color="#157D97"/>
+      <stop offset="100%" stop-color="#157D97"/>
     </linearGradient>
   </defs>
   <g id="stacked-cards-mark">
-    <rect x="30" y="24" width="86" height="106" rx="14" fill="#0F766E"/>
-    <rect x="52" y="37" width="86" height="106" rx="14" fill="#14B8A6"/>
+    <rect x="30" y="24" width="86" height="106" rx="14" fill="#157D97"/>
+    <rect x="52" y="37" width="86" height="106" rx="14" fill="#157D97"/>
     <rect x="74" y="50" width="86" height="106" rx="14" fill="#F8FAFC"/>
-    <path d="M 117.00,128.00 C 104.65,110.15 98.00,100.65 98.00,94.00 A 19.00,19.00 0 1,1 136.00,94.00 C 136.00,100.65 129.35,110.15 117.00,128.00 Z" fill="#F38D40"/>
+    <path d="M 117.00,128.00 C 104.65,110.15 98.00,100.65 98.00,94.00 A 19.00,19.00 0 1,1 136.00,94.00 C 136.00,100.65 129.35,110.15 117.00,128.00 Z" fill="#F28029"/>
     <circle cx="117.00" cy="94.00" r="7.20" fill="#F8FAFC"/>
   </g>
   <g id="wordmark-multi" fill="#F8FAFC">

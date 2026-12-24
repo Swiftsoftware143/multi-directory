@@ -395,7 +395,7 @@ pub async fn get_my_wallet(
                 "program_name": m.7,
                 "currency_name": m.8.clone().unwrap_or_else(|| "Points".to_string()),
                 "currency_icon": m.9.clone().unwrap_or_else(|| "⭐".to_string()),
-                "currency_color": m.10.clone().unwrap_or_else(|| "#0d9488".to_string()),
+                "currency_color": m.10.clone().unwrap_or_else(|| "#157D97".to_string()),
                 "directory_slug": m.11,
             })
         })

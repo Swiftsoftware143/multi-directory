@@ -11,8 +11,8 @@
 <title>Business Portal - ZaarHub</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-:root{color-scheme:light;--primary:#14B8A6;--primary-hover:#14B8A6;--primary-light:#e6f7f4;--secondary:#14B8A6;--secondary-hover:#0e5ca5;--secondary-light:#e8f0fe;--dark:#0F172A;--bg:#f8fafc;--card:#fff;--text:#1e293b;--text-secondary:#64748b;--border:#e2e8f0;--danger:#ef4444;--success:#22c55e;--warning:#f59e0b}
-html[data-theme="dark"]{color-scheme:dark;--primary:#14B8A6;--primary-hover:#14B8A6;--primary-light:#3a2a1c;--secondary:#0F172A;--secondary-hover:#14B8A6;--secondary-light:#16263a;--dark:#0b1220;--bg:#0f172a;--card:#1f2937;--text:#e5e7eb;--text-secondary:#9ca3af;--border:#374151;--danger:#f87171;--success:#34d399;--warning:#fbbf24}
+:root{color-scheme:light;--primary:#157D97;--primary-hover:#157D97;--primary-light:#e6f7f4;--secondary:#157D97;--secondary-hover:#0e5ca5;--secondary-light:#e8f0fe;--dark:#0F172A;--bg:#f8fafc;--card:#fff;--text:#1e293b;--text-secondary:#64748b;--border:#e2e8f0;--danger:#ef4444;--success:#22c55e;--warning:#f59e0b}
+html[data-theme="dark"]{color-scheme:dark;--primary:#157D97;--primary-hover:#157D97;--primary-light:#3a2a1c;--secondary:#0F172A;--secondary-hover:#157D97;--secondary-light:#16263a;--dark:#0b1220;--bg:#0f172a;--card:#1f2937;--text:#e5e7eb;--text-secondary:#9ca3af;--border:#374151;--danger:#f87171;--success:#34d399;--warning:#fbbf24}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
 a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
 
@@ -62,7 +62,7 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
 /* Buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:8px;font-size:.85rem;font-weight:600;cursor:pointer;border:none;transition:all .2s;gap:4px}
 .btn-primary{background:var(--primary);color:#fff}
-.btn-primary:hover{background:#14B8A6}
+.btn-primary:hover{background:#157D97}
 .btn-secondary{background:#e2e8f0;color:var(--text);border:1px solid var(--border)}
 .btn-secondary:hover{background:#cbd5e1}
 .btn-sm{padding:5px 12px;font-size:.8rem}
@@ -126,9 +126,9 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
 .walkthrough-card .icon{font-size:3rem;margin-bottom:12px}
 .walkthrough-card h3{font-size:1.2rem;color:#0f172a;margin-bottom:8px}
 .walkthrough-card p{font-size:.9rem;color:#475569;line-height:1.6;margin-bottom:20px}
-.walkthrough-card .btn{background:#14B8A6;color:#fff;border:none;padding:10px 28px;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s}
-.walkthrough-card .btn:hover{background:#14B8A6}
-.walkthrough-help-icon{position:fixed;bottom:20px;right:20px;width:44px;height:44px;background:#14B8A6;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.3rem;cursor:pointer;box-shadow:0 4px 12px rgba(242,127,47,.3);z-index:9998;border:none;transition:all .2s}
+.walkthrough-card .btn{background:#157D97;color:#fff;border:none;padding:10px 28px;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s}
+.walkthrough-card .btn:hover{background:#157D97}
+.walkthrough-help-icon{position:fixed;bottom:20px;right:20px;width:44px;height:44px;background:#157D97;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.3rem;cursor:pointer;box-shadow:0 4px 12px rgba(242,127,47,.3);z-index:9998;border:none;transition:all .2s}
 .walkthrough-help-icon:hover{transform:scale(1.1);box-shadow:0 6px 20px rgba(242,127,47,.4)}
 </style>
 </head>
@@ -793,11 +793,11 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
           </div>
           <div class="form-group" style="flex:0 0 auto;min-width:100px">
             <label>Accent Color</label>
-            <input type="color" id="dealAccentColor" value="#14B8A6" style="width:60px;height:38px;border:1px solid var(--border);border-radius:8px;cursor:pointer;padding:2px">
+            <input type="color" id="dealAccentColor" value="#157D97" style="width:60px;height:38px;border:1px solid var(--border);border-radius:8px;cursor:pointer;padding:2px">
           </div>
           <div class="form-group" style="flex:0 0 auto;min-width:100px">
             <label>CTA Color</label>
-            <input type="color" id="dealCtaColor" value="#14B8A6" style="width:60px;height:38px;border:1px solid var(--border);border-radius:8px;cursor:pointer;padding:2px">
+            <input type="color" id="dealCtaColor" value="#157D97" style="width:60px;height:38px;border:1px solid var(--border);border-radius:8px;cursor:pointer;padding:2px">
           </div>
           <div class="form-group" style="flex:1;min-width:180px">
             <label>CTA Button Text</label>
@@ -941,7 +941,7 @@ function hide(id) { document.getElementById(id).style.display = 'none'; }
 // bounced back to an error state).
 function toast(msg, type) {
   type = type || 'info';
-  var colors = { success: '#16a34a', error: '#dc2626', info: '#14B8A6' };
+  var colors = { success: '#16a34a', error: '#dc2626', info: '#157D97' };
   var t = document.createElement('div');
   t.textContent = msg;
   t.style.cssText = 'position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:10px;color:#fff;' +
@@ -1990,8 +1990,8 @@ function showDealForm(deal) {
     document.getElementById('dealStartDate').value = deal.start_date ? deal.start_date.slice(0,10) : '';
     document.getElementById('dealEndDate').value = deal.end_date ? deal.end_date.slice(0,10) : '';
     document.getElementById('dealPageTemplate').value = deal.page_template || '';
-    document.getElementById('dealAccentColor').value = deal.accent_color || '#14B8A6';
-    document.getElementById('dealCtaColor').value = deal.cta_color || '#14B8A6';
+    document.getElementById('dealAccentColor').value = deal.accent_color || '#157D97';
+    document.getElementById('dealCtaColor').value = deal.cta_color || '#157D97';
     document.getElementById('dealCtaText').value = deal.cta_text || '';
     document.getElementById('dealShowTimer').checked = deal.show_timer === true;
     document.getElementById('dealRedemptionType').value = deal.redemption_type || 'code';
@@ -2013,8 +2013,8 @@ function showDealForm(deal) {
       document.getElementById(id).value = '';
     });
     document.getElementById('dealPageTemplate').value = '';
-    document.getElementById('dealAccentColor').value = '#14B8A6';
-    document.getElementById('dealCtaColor').value = '#14B8A6';
+    document.getElementById('dealAccentColor').value = '#157D97';
+    document.getElementById('dealCtaColor').value = '#157D97';
     document.getElementById('dealCtaText').value = '';
     document.getElementById('dealShowTimer').checked = false;
     document.getElementById('dealPerUserLimit').value = '';
