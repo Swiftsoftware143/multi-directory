@@ -16,7 +16,7 @@ use crate::games_rules::{
     HINT_SECONDS, MAX_FREEZES, RATES, STREAK_BADGES,
 };
 use crate::handlers::tenant_scope::{
-    assert_directory_admin_by_slug, claims_from_headers, directory_id_by_slug,
+    assert_directory_admin_by_slug, claims_from_headers, directory_id_by_slug, wallet_directory_key,
 };
 use crate::handlers::visitors::{extract_visitor_id_for_play, extract_visitor_id_optional};
 use crate::AppState;
@@ -221,13 +221,15 @@ async fn write_ledger(
     event_key: &str,
     amount: i32,
 ) -> Result<Uuid, AppError> {
-    // Wallets are PERSON-level (one balance per visitor across the whole network, keyed
-    // (user_id, pool)) — no directory FK to seed. The ledger row still carries directory_id so
-    // per-city reporting works (t_4e5a4558).
+    // The wallet key follows the network's balance scope: network-wide (directory_id NULL) or
+    // per-directory (directory_id = this city). The ledger row still carries directory_id so
+    // per-city reporting works in either mode (t_4e5a4558 + t_4e5a4558/scope).
+    let wkey = wallet_directory_key(&mut *conn, directory_id).await?;
     sqlx::query(
-        "INSERT INTO loy_wallets (user_id, pool) VALUES ($1, 'network') ON CONFLICT DO NOTHING",
+        "INSERT INTO loy_wallets (user_id, pool, directory_id) VALUES ($1, 'network', $2) ON CONFLICT DO NOTHING",
     )
     .bind(visitor_account_id)
+    .bind(wkey)
     .execute(&mut *conn)
     .await?;
     let ledger_id: Uuid = sqlx::query_scalar(
@@ -242,10 +244,11 @@ async fn write_ledger(
     .await?;
     sqlx::query(
         "UPDATE loy_wallets SET balance = balance + $2, last_activity = now() \
-         WHERE user_id = $1 AND pool = 'network'",
+         WHERE user_id = $1 AND pool = 'network' AND directory_id IS NOT DISTINCT FROM $3",
     )
     .bind(visitor_account_id)
     .bind(amount)
+    .bind(wkey)
     .execute(&mut *conn)
     .await?;
     Ok(ledger_id)
@@ -377,11 +380,14 @@ async fn played_on(db: &PgPool, player_id: Uuid, day: NaiveDate) -> Result<bool,
 async fn wallet_balance_tx(
     conn: &mut sqlx::PgConnection,
     visitor_account_id: Uuid,
+    directory_id: Uuid,
 ) -> Result<i32, AppError> {
+    let wkey = wallet_directory_key(&mut *conn, directory_id).await?;
     let n: i32 = sqlx::query_scalar(
-        "SELECT COALESCE((SELECT balance FROM loy_wallets WHERE user_id = $1 AND pool = 'network'), 0)",
+        "SELECT COALESCE((SELECT balance FROM loy_wallets WHERE user_id = $1 AND pool = 'network' AND directory_id IS NOT DISTINCT FROM $2), 0)",
     )
     .bind(visitor_account_id)
+    .bind(wkey)
     .fetch_one(&mut *conn)
     .await?;
     Ok(n)
@@ -1133,7 +1139,7 @@ pub async fn finish(
     .await?;
 
     let balance = if let Some(vid) = player.visitor_id {
-        Some(wallet_balance_tx(&mut tx, vid).await?)
+        Some(wallet_balance_tx(&mut tx, vid, directory_id).await?)
     } else {
         None
     };

@@ -10,7 +10,9 @@
 
 use crate::auth::models::Claims;
 use crate::error::{ApiResult, AppError};
-use crate::handlers::tenant_scope::{claims_from_headers, directory_id_by_slug};
+use crate::handlers::tenant_scope::{
+    claims_from_headers, directory_id_by_slug, wallet_directory_key,
+};
 use crate::handlers::visitors::extract_visitor_id;
 use crate::AppState;
 use axum::{
@@ -86,17 +88,22 @@ async fn business_multiplier(
 pub async fn my_loyalty(
     State(s): State<AppState>,
     headers: HeaderMap,
-    Path(_slug): Path<String>,
+    Path(slug): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let visitor = extract_visitor_id(&headers, &s.config.jwt_secret)?;
+    // Resolve the network's balance scope so the read follows the same key the writes use:
+    // network-wide wallet (directory_id NULL) or per-directory (directory_id = this slug's id).
+    let directory_id = directory_id_by_slug(&s.db, &slug).await?;
+    let wkey = wallet_directory_key(&s.db, directory_id).await?;
     let row: Option<Value> = sqlx::query_scalar(
         "SELECT jsonb_build_object(
-            'balance', COALESCE((SELECT balance FROM loy_wallets WHERE user_id=$1 AND pool='network'), 0),
+            'balance', COALESCE((SELECT balance FROM loy_wallets WHERE user_id=$1 AND pool='network' AND directory_id IS NOT DISTINCT FROM $2), 0),
             'earned', (SELECT COALESCE(SUM(points),0) FROM loy_ledger WHERE user_id=$1 AND pool='network' AND kind IN ('earn','bonus')),
             'vouchers', (SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.created_at DESC), '[]') FROM loy_redemptions r WHERE r.user_id=$1)
          )",
     )
     .bind(visitor)
+    .bind(wkey)
     .fetch_one(&s.db)
     .await?;
     let mut row = row.unwrap_or_else(|| json!({"balance": 0, "earned": 0, "vouchers": []}));
@@ -234,6 +241,7 @@ pub async fn redeem(
 ) -> ApiResult<Json<Value>> {
     let visitor = extract_visitor_id(&headers, &s.config.jwt_secret)?;
     let directory_id = directory_id_by_slug(&s.db, &slug).await?;
+    let wkey = wallet_directory_key(&s.db, directory_id).await?;
     let full_name = b.full_name.trim().to_string();
     let email = b.email.trim().to_lowercase();
     if full_name.is_empty() || email.is_empty() || !email.contains('@') {
@@ -333,19 +341,20 @@ pub async fn redeem(
         let _ = min_age;
     }
 
-    // Debit the wallet atomically (lock_wallet + ledger post). The wallet is PERSON-level — one
-    // balance across the network, so the debit hits the visitor's single wallet regardless of
-    // which city's reward shelf this redemption is on.
+    // Debit the wallet atomically (lock_wallet + ledger post). The wallet key follows the network's
+    // balance scope: network-wide (directory_id NULL) or per-directory (directory_id = this city).
     sqlx::query(
-        "INSERT INTO loy_wallets (user_id, pool) VALUES ($1, 'network') ON CONFLICT DO NOTHING",
+        "INSERT INTO loy_wallets (user_id, pool, directory_id) VALUES ($1, 'network', $2) ON CONFLICT DO NOTHING",
     )
     .bind(visitor)
+    .bind(wkey)
     .execute(&mut *tx)
     .await?;
     let (balance, frozen): (i32, bool) = sqlx::query_as(
-        "SELECT balance, frozen FROM loy_wallets WHERE user_id=$1 AND pool='network' FOR UPDATE",
+        "SELECT balance, frozen FROM loy_wallets WHERE user_id=$1 AND pool='network' AND directory_id IS NOT DISTINCT FROM $2 FOR UPDATE",
     )
     .bind(visitor)
+    .bind(wkey)
     .fetch_one(&mut *tx)
     .await?;
     if frozen {
@@ -397,10 +406,11 @@ pub async fn redeem(
     .execute(&mut *tx)
     .await?;
     sqlx::query(
-        "UPDATE loy_wallets SET balance = balance - $2, last_activity = now() WHERE user_id = $1 AND pool = 'network'",
+        "UPDATE loy_wallets SET balance = balance - $2, last_activity = now() WHERE user_id = $1 AND pool = 'network' AND directory_id IS NOT DISTINCT FROM $3",
     )
     .bind(visitor)
     .bind(points)
+    .bind(wkey)
     .execute(&mut *tx)
     .await?;
 
@@ -628,6 +638,7 @@ pub async fn claim(
 ) -> ApiResult<Json<Value>> {
     let visitor = extract_visitor_id(&headers, &s.config.jwt_secret)?;
     let directory_id = directory_id_by_slug(&s.db, &slug).await?;
+    let wkey = wallet_directory_key(&s.db, directory_id).await?;
     let k = clean_code(&b.code);
 
     let mut tx = s.db.begin().await?;
@@ -674,9 +685,10 @@ pub async fn claim(
     let total = pts + bonus;
 
     sqlx::query(
-        "INSERT INTO loy_wallets (user_id, pool) VALUES ($1, 'network') ON CONFLICT DO NOTHING",
+        "INSERT INTO loy_wallets (user_id, pool, directory_id) VALUES ($1, 'network', $2) ON CONFLICT DO NOTHING",
     )
     .bind(visitor)
+    .bind(wkey)
     .execute(&mut *tx)
     .await?;
     sqlx::query(
@@ -703,10 +715,11 @@ pub async fn claim(
         .await?;
     }
     sqlx::query(
-        "UPDATE loy_wallets SET balance = balance + $2, last_activity = now() WHERE user_id = $1 AND pool = 'network'",
+        "UPDATE loy_wallets SET balance = balance + $2, last_activity = now() WHERE user_id = $1 AND pool = 'network' AND directory_id IS NOT DISTINCT FROM $3",
     )
     .bind(visitor)
     .bind(total)
+    .bind(wkey)
     .execute(&mut *tx)
     .await?;
     sqlx::query("UPDATE loy_earn_codes SET claimed_by = $2, claimed_at = now() WHERE code = $1")

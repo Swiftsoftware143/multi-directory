@@ -525,6 +525,79 @@ pub async fn set_mode(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// BALANCE SCOPE — network-wide (one balance per person) or per-directory
+// ─────────────────────────────────────────────────────────────────────────────
+
+#[derive(Deserialize)]
+pub struct ScopeIn {
+    scope: String,
+}
+
+/// GET /directories/:slug/loyalty/balance-scope — the network's wallet scope for this directory.
+pub async fn get_balance_scope(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+    let scope = crate::handlers::tenant_scope::loyalty_balance_scope(&s.db, directory_id).await?;
+    Ok(Json(json!({
+        "scope": match scope {
+            crate::handlers::tenant_scope::BalanceScope::Network => "network",
+            crate::handlers::tenant_scope::BalanceScope::Directory => "directory",
+        }
+    })))
+}
+
+/// PUT /directories/:slug/loyalty/balance-scope — set the network's wallet scope.
+/// `network` = one ZaarCash balance per person across all cities (default);
+/// `directory` = a separate balance per city. The switch is network-level, so flipping it
+/// changes the whole network this directory belongs to.
+pub async fn set_balance_scope(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    Json(b): Json<ScopeIn>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    let directory_id =
+        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+            .await?;
+    if !matches!(b.scope.as_str(), "network" | "directory") {
+        return Err(AppError::Validation(
+            "scope must be 'network' or 'directory'".into(),
+        ));
+    }
+
+    // Resolve this directory's network, then set the network-level switch.
+    let network_id: Option<Uuid> =
+        sqlx::query_scalar("SELECT network_id FROM directories WHERE id = $1")
+            .bind(directory_id)
+            .fetch_optional(&s.db)
+            .await?
+            .flatten();
+    let Some(network_id) = network_id else {
+        return Err(AppError::NotFound("directory has no network".into()));
+    };
+
+    sqlx::query("UPDATE networks SET balance_scope = $2, updated_at = now() WHERE id = $1")
+        .bind(network_id)
+        .bind(&b.scope)
+        .execute(&s.db)
+        .await?;
+    sqlx::query("INSERT INTO loy_audit (directory_id, actor, action, detail) VALUES ($1, $2, 'loyalty.balance_scope_set', $3)")
+        .bind(directory_id)
+        .bind(&claims.sub)
+        .bind(json!({"scope": b.scope, "network_id": network_id}))
+        .execute(&s.db)
+        .await?;
+    Ok(Json(json!({"ok": true, "scope": b.scope})))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // BUSINESSES + CUSTOMERS — the filterable loyalty admin lists
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -721,16 +794,17 @@ pub async fn list_customers(
     let directory_id =
         crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
             .await?;
+    let wkey = crate::handlers::tenant_scope::wallet_directory_key(&s.db, directory_id).await?;
 
     // Customers of a directory = visitors with ledger activity in THIS directory. Their balance
-    // is the person-level (network-wide) wallet — one number across all cities — while earned /
-    // redeemed / vouchers stay per-directory so the admin's report is scoped to this city
-    // (t_4e5a4558).
+    // follows the network's balance scope: network-wide (one number across all cities) or
+    // per-directory (this city's wallet only). earned / redeemed / vouchers stay per-directory so
+    // the admin's report is scoped to this city (t_4e5a4558 + scope).
     let rows: Value = sqlx::query_scalar(
         r#"SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.balance DESC), '[]')
          FROM (
            SELECT u.user_id,
-                  COALESCE((SELECT balance FROM loy_wallets WHERE user_id = u.user_id AND pool = 'network'), 0) AS balance,
+                  COALESCE((SELECT balance FROM loy_wallets WHERE user_id = u.user_id AND pool = 'network' AND directory_id IS NOT DISTINCT FROM $3), 0) AS balance,
                   COALESCE((SELECT SUM(l.points) FROM loy_ledger l WHERE l.directory_id = $1 AND l.user_id = u.user_id AND l.kind = 'earn'), 0) AS earned,
                   COALESCE((SELECT SUM(-l.points) FROM loy_ledger l WHERE l.directory_id = $1 AND l.user_id = u.user_id AND l.kind = 'redeem'), 0) AS redeemed,
                   COALESCE((SELECT COUNT(*) FROM loy_redemptions r WHERE r.directory_id = $1 AND r.user_id = u.user_id AND r.status <> 'rejected'), 0) AS vouchers
@@ -740,6 +814,7 @@ pub async fn list_customers(
     )
     .bind(directory_id)
     .bind(params.get("user_id").map(|s| s.as_str()))
+    .bind(wkey)
     .fetch_one(&s.db)
     .await?;
     Ok(Json(rows))

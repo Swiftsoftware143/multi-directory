@@ -198,6 +198,10 @@ pub fn create_router(s: AppState) -> Router {
             post(loyalty_reward_bank::set_mode),
         )
         .route(
+            "/directories/:slug/loyalty/balance-scope",
+            get(loyalty_reward_bank::get_balance_scope).put(loyalty_reward_bank::set_balance_scope),
+        )
+        .route(
             "/directories/:slug/loyalty/businesses",
             get(loyalty_reward_bank::list_businesses).post(loyalty_reward_bank::enroll_business),
         )

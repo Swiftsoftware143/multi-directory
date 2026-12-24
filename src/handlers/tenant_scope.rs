@@ -106,6 +106,53 @@ pub async fn directory_id_by_slug(db: &PgPool, slug: &str) -> Result<Uuid, AppEr
         .ok_or_else(|| AppError::NotFound("directory not found".into()))
 }
 
+/// Resolve the loyalty balance scope for a directory: `Network` = one ZaarCash balance per person
+/// across the whole network (wallets have `directory_id IS NULL`), `Directory` = a separate
+/// balance per directory (wallets carry their `directory_id`). Reads the network's `balance_scope`
+/// column (migration 237); absent rows default to `Network` so a fresh install behaves as before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BalanceScope {
+    Network,
+    Directory,
+}
+
+pub async fn loyalty_balance_scope<'e, E>(
+    db: E,
+    directory_id: Uuid,
+) -> Result<BalanceScope, AppError>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Postgres>,
+{
+    let scope: Option<String> = sqlx::query_scalar(
+        "SELECT n.balance_scope FROM directories d \
+         JOIN networks n ON n.id = d.network_id \
+         WHERE d.id = $1",
+    )
+    .bind(directory_id)
+    .fetch_optional(db)
+    .await?;
+    Ok(match scope.as_deref() {
+        Some("directory") => BalanceScope::Directory,
+        _ => BalanceScope::Network,
+    })
+}
+
+/// The wallet directory key for a given directory under its network's scope: `None` for a
+/// network-wide wallet, `Some(directory_id)` for a per-directory wallet. Every loy_wallets read
+/// or write resolves this once and matches on `directory_id IS NOT DISTINCT FROM $key`.
+pub async fn wallet_directory_key<'e, E>(
+    db: E,
+    directory_id: Uuid,
+) -> Result<Option<Uuid>, AppError>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Postgres>,
+{
+    Ok(match loyalty_balance_scope(db, directory_id).await? {
+        BalanceScope::Network => None,
+        BalanceScope::Directory => Some(directory_id),
+    })
+}
+
 /// May this caller administer (read secrets of / write config for) this directory?
 pub async fn can_admin_directory(
     db: &PgPool,

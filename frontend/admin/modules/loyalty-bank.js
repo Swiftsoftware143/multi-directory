@@ -20,6 +20,20 @@ MDAdmin.inject("loyalty-bank", `
       <button class="btn btn-accent btn-sm" onclick="window.__lmodeSave()">Lock mode</button>
     </div>
     <div class="feature-status" id="lmode-status"></div>
+
+    <div class="section-label" id="loyalty-balance-scope-section" style="margin-top:18px">🌐 Balance scope</div>
+    <p class="feature-subtitle">One ZaarCash balance per person across the whole network (default), or a separate balance per city. A traveller earns in one city and spends in another when this is <b>Network-wide</b>.</p>
+    <div class="pk-controls" style="flex-wrap:wrap;gap:8px">
+      <label style="font-size:.8rem;display:flex;flex-direction:column;gap:3px">Directory
+        <select class="pk-input" id="lscope-dir" onchange="window.__lscopeLoad()"></select></label>
+      <label style="font-size:.8rem;display:flex;flex-direction:column;gap:3px">Scope
+        <select class="pk-input" id="lscope-scope">
+          <option value="network">🌐 Network-wide — one balance per person</option>
+          <option value="directory">📍 Per-directory — separate balance per city</option>
+        </select></label>
+      <button class="btn btn-accent btn-sm" onclick="window.__lscopeSave()">Save scope</button>
+    </div>
+    <div class="feature-status" id="lscope-status"></div>
   </div>
 
   <div style="max-width:1200px;margin:24px auto;padding:0 24px">
@@ -129,6 +143,19 @@ MDAdmin.queue(function () {
     apiPost('/directories/' + encodeURIComponent(slug) + '/loyalty/mode', { mode: mode })
       .then(function () { lbStatus('lmode-status', 'Mode locked to ' + mode + '.', true); showToast('Loyalty mode saved'); })
       .catch(function (e) { lbStatus('lmode-status', e.message, false); });
+  };
+});
+
+/* Balance scope (network-wide vs per-directory) */
+MDAdmin.queue(function () { window.__lscopeLoad = function () { lbFillDir('lscope-dir'); }; });
+MDAdmin.queue(function () {
+  window.__lscopeSave = function () {
+    var slug = lbSlug('lscope-dir');
+    var scope = document.getElementById('lscope-scope').value;
+    if (!slug) { lbStatus('lscope-status', 'Pick a directory first.', false); return; }
+    apiPut('/directories/' + encodeURIComponent(slug) + '/loyalty/balance-scope', { scope: scope })
+      .then(function () { lbStatus('lscope-status', 'Balance scope set to ' + scope + '.', true); showToast('Balance scope saved'); })
+      .catch(function (e) { lbStatus('lscope-status', e.message, false); });
   };
 });
 
