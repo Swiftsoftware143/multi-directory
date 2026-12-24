@@ -213,6 +213,14 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
         "/directories/:slug/loyalty/rewards/public",
         "public-loyalty-reward-shelf",
     ),
+    // The directory's ACTIVE enrolled loyalty businesses (id/name/slug/multiplier) for the
+    // ZaarHub app + website to badge listings without N detail calls. Public read only — no
+    // member wallet, no business secret, just the enrolment flag + tier multiplier (t_42476493).
+    (
+        "GET",
+        "/directories/:slug/loyalty/businesses/public",
+        "public-loyalty-business-list",
+    ),
     // The hyperlocal community feed — published posts + events + deals a resident (and a crawler)
     // reads before signing in. Moderation-first: only published rows surface; no author contact
     // detail is exposed.
@@ -630,6 +638,7 @@ mod tests {
             "/directories/palm-bay/businesses/12345678-1234-1234-1234-123456789012/reviews",
             "/zaarhub/legal/resolved",
             "/zaarhub/legal/business/12345678-1234-1234-1234-123456789012",
+            "/directories/palm-bay/loyalty/businesses/public",
         ] {
             assert!(pub_route("GET", p), "{} must be public", p);
         }
@@ -862,10 +871,12 @@ mod tests {
         // neighbourhood posts/events/deals a resident reads before signing in).
         // plus the daily-puzzles games routes (6 of the 7 /games/* doors — guest-capable, the
         // handlers read the optional visitor token; PUT /games/leaderboard/me stays private).
+        // plus the public loyalty business list (GET /directories/:slug/loyalty/businesses/public —
+        // the directory's active enrolled businesses for app/website listing badges; t_42476493).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            184,
-            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes)"
+            185,
+            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list)"
         );
     }
 }
