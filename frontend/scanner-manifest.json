@@ -6,7 +6,7 @@
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0f172a",
-  "theme_color": "#f27f2f",
+  "theme_color": "#0F766E",
   "icons": [
     {
       "src": "/scanner-icon-192.png",

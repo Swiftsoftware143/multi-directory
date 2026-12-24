@@ -360,7 +360,7 @@ pub async fn send_claim_review_notice(
     let html = format!(
         r#"<!DOCTYPE html><html><head><meta charset="utf-8"></head>
 <body style="font-family:Arial,sans-serif;max-width:520px;margin:40px auto;padding:20px;">
-<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:24px;">
+<div style="background:#e6f7f4;border:1px solid #fdba74;border-radius:12px;padding:24px;">
   <h2 style="color:#9a3412;margin:0 0 8px;">A claim needs manual review</h2>
   <p style="color:#334155;font-size:14px;"><strong>{business_name}</strong> was claimed by <strong>{claimant_email}</strong>.</p>
   <p style="color:#334155;font-size:14px;">The email domain did not match the listing, so it was not auto-accepted. Review it in the admin panel.</p>
