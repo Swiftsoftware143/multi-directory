@@ -41,7 +41,7 @@ INSERT INTO zaarhub_legal_pages (slug, title, content, is_published, show_in_foo
  true, true, 2),
 
 ('contact', 'Contact Us',
- '<h2>Contact ZaarHub</h2><p>We would love to hear from you. Reach out using any of the methods below.</p><h3>Email</h3><p><a href="mailto:swiftsoftware143@yahoo.com">swiftsoftware143@yahoo.com</a></p><h3>Response Time</h3><p>We aim to respond to all inquiries within 24-48 hours.</p>',
+ '<h2>Contact ZaarHub</h2><p>We would love to hear from you. The fastest way to get in touch is to chat with Zara, our virtual assistant.</p><p><a href="https://www.newoaks.ai/share/4a7eec943e374dc685b8674b39030b2d" target="_blank" rel="noopener" style="display:inline-block;background:#f27f2f;color:#ffffff;padding:12px 24px;border-radius:8px;font-weight:700;text-decoration:none">💬 Chat with Zara</a></p><h3>Email</h3><p>Prefer email? Reach us at <a href="mailto:info@zaarhub.com">info@zaarhub.com</a>.</p><h3>Response Time</h3><p>We aim to respond to all inquiries within 24-48 hours.</p>',
  true, true, 3)
 ON CONFLICT (slug) DO NOTHING;
 

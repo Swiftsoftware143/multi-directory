@@ -123,6 +123,10 @@ fn shell_chrome(slug: Option<&str>, label: &str) -> String {
     )
 }
 
+/// The ZaarHub assistant share link ("Chat with Zara") — the same bot every city publication
+/// site links to. The apex site footer carries it so a visitor can always reach the assistant.
+const CHAT_BOT_URL: &str = "https://www.newoaks.ai/share/4a7eec943e374dc685b8674b39030b2d";
+
 /// Build footer HTML from DB — loads site config + legal pages marked show_in_footer
 async fn footer_html(pool: &sqlx::PgPool) -> String {
     let (site_name, copyright_year): (String, String) = sqlx::query_as(
@@ -140,7 +144,10 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
     .map_err(|e| eprintln!("zaarhub_ssr: footer legal-page links query failed: {e}"))
     .unwrap_or_default();
 
-    let mut links = String::from("<a href=\"/zaarhub\">Cities</a>");
+    let mut links = String::from(format!(
+        "<a href=\"{}\" target=\"_blank\" rel=\"noopener\">💬 Chat with Zara</a><a href=\"/zaarhub\">Cities</a>",
+        h(CHAT_BOT_URL)
+    ));
     for r in &rows {
         let slug: String = r.try_get("slug").unwrap_or_default();
         let title: String = r.try_get("title").unwrap_or_default();
