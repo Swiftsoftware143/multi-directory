@@ -471,6 +471,79 @@ pub async fn company_info(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     })))
 }
 
+/// Loyalty + plan enrichment for public listing badges (ZaarHub mobile, t_42476493).
+///
+/// Two round trips (one per map) so the search / detail / spotlight handlers never pay an
+/// N+1 per row. The mobile app reads a `loyalty` boolean and a `tier_name` (the subscription
+/// tier's plan name) to badge businesses in the ZaarCash programme and show the multiplier.
+///
+/// Returns:
+///   - `loyalty`: the (directory_id, business_id) pairs with an ACTIVE `loy_businesses` row.
+///   - `tier`:    business_id → (plan_tiers.name, loyalty_multiplier) from an ACTIVE
+///     subscription. A business with no active subscription is simply absent from the map
+///     (callers default to no badge / no tier name).
+pub async fn loyalty_tier_maps(
+    db: &PgPool,
+    business_ids: &[Uuid],
+) -> Result<
+    (
+        std::collections::HashSet<(Uuid, Uuid)>,
+        HashMap<Uuid, (String, f64)>,
+    ),
+    sqlx::Error,
+> {
+    let loyalty: std::collections::HashSet<(Uuid, Uuid)> = if business_ids.is_empty() {
+        std::collections::HashSet::new()
+    } else {
+        sqlx::query(
+            "SELECT lb.directory_id, lb.business_id \
+             FROM loy_businesses lb \
+             WHERE lb.active = true AND lb.business_id = ANY($1)",
+        )
+        .bind(business_ids)
+        .fetch_all(db)
+        .await?
+        .iter()
+        .map(|r| {
+            (
+                r.try_get::<Uuid, _>("directory_id").unwrap_or_default(),
+                r.try_get::<Uuid, _>("business_id").unwrap_or_default(),
+            )
+        })
+        .collect()
+    };
+
+    let tier: HashMap<Uuid, (String, f64)> = if business_ids.is_empty() {
+        HashMap::new()
+    } else {
+        sqlx::query(
+            "SELECT bs.business_id, t.name, t.loyalty_multiplier::float8 AS loyalty_multiplier \
+             FROM business_subscriptions bs \
+             JOIN plan_tiers t ON t.id = bs.tier_id \
+             WHERE bs.status = 'active' \
+               AND (bs.end_date IS NULL OR bs.end_date >= CURRENT_DATE) \
+               AND bs.business_id = ANY($1) \
+             ORDER BY bs.start_date DESC",
+        )
+        .bind(business_ids)
+        .fetch_all(db)
+        .await?
+        .iter()
+        .map(|r| {
+            (
+                r.try_get::<Uuid, _>("business_id").unwrap_or_default(),
+                (
+                    r.try_get::<String, _>("name").unwrap_or_default(),
+                    r.try_get::<f64, _>("loyalty_multiplier").unwrap_or(1.0),
+                ),
+            )
+        })
+        .collect()
+    };
+
+    Ok((loyalty, tier))
+}
+
 /// GET /api/v1/zaarhub/homepage — full homepage data for the ZaarHub network homepage
 /// If a network slug is provided, scopes data to that network
 pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
@@ -722,12 +795,15 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
             Option<String>,
             String,
             Option<String>,
+            Uuid,
+            Uuid,
         ),
     >(
         r#"SELECT sl.id, b.name, b.slug, b.description,
                   dc.name as category,
                   b.rating, b.review_count,
-                  sl.badge_text, sl.slot_position::text, d.slug as dir_slug
+                  sl.badge_text, sl.slot_position::text, d.slug as dir_slug,
+                  b.id AS business_id, sl.directory_id
            FROM sponsored_listings sl
            JOIN businesses b ON b.id = sl.business_id
            LEFT JOIN directory_categories dc ON dc.id = b.category_id
@@ -742,10 +818,33 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     .await
     .unwrap_or_default();
 
+    let spotlight_business_ids: Vec<Uuid> = spotlights.iter().map(|t| t.10).collect();
+    let (loyalty_set, tier_map) = loyalty_tier_maps(&s.db, &spotlight_business_ids)
+        .await
+        .unwrap_or_else(|_| (std::collections::HashSet::new(), HashMap::new()));
+
     let spotlight_list: Vec<Value> = spotlights
         .into_iter()
         .map(
-            |(id, name, slug, desc, cat, rating, rv_count, badge, _pos, dir_slug)| {
+            |(
+                id,
+                name,
+                slug,
+                desc,
+                cat,
+                rating,
+                rv_count,
+                badge,
+                _pos,
+                dir_slug,
+                business_id,
+                directory_id,
+            )| {
+                let loyalty = loyalty_set.contains(&(directory_id, business_id));
+                let (tier_name, loyalty_multiplier) = tier_map
+                    .get(&business_id)
+                    .map(|(n, m)| (Some(n.clone()), Some(*m)))
+                    .unwrap_or((None, None));
                 json!({
                     "id": id,
                     "name": name,
@@ -756,6 +855,9 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
                     "review_count": rv_count,
                     "badge_text": badge,
                     "directory_slug": dir_slug,
+                    "loyalty": loyalty,
+                    "tier_name": tier_name,
+                    "loyalty_multiplier": loyalty_multiplier,
                 })
             },
         )
@@ -2291,6 +2393,23 @@ pub async fn get_business_detail(
     .fetch_one(&s.db)
     .await?;
 
+    // ZaarCash loyalty + subscription tier (t_42476493): the mobile app badges enrolled
+    // businesses and shows the plan multiplier. Enrich by the business's OWN directory so a
+    // legacy `business_listings` fallback (a different UUID space) still resolves correctly.
+    let enrich_bid = biz.business_id.unwrap_or(biz.id);
+    let business_dir: Uuid =
+        sqlx::query_scalar("SELECT directory_id FROM businesses WHERE id = $1")
+            .bind(enrich_bid)
+            .fetch_optional(&s.db)
+            .await?
+            .unwrap_or(dir_id);
+    let (loyalty_set, tier_map) = loyalty_tier_maps(&s.db, &[enrich_bid]).await?;
+    let loyalty = loyalty_set.contains(&(business_dir, enrich_bid));
+    let (tier_name, loyalty_multiplier) = tier_map
+        .get(&enrich_bid)
+        .map(|(n, m)| (Some(n.clone()), Some(*m)))
+        .unwrap_or((None, None));
+
     // ONE FLAT shape. This is the contract every consumer reads (`bizData.name`, `b.name`), so
     // the business fields sit at the TOP LEVEL next to deals / reviews / hours — there is no
     // nested `business` object any more. `lat`/`lng` are aliases of latitude/longitude because
@@ -2348,6 +2467,9 @@ pub async fn get_business_detail(
         "directory_name": dir_name,
         "directory_id": dir_id,
         "directory_slug": if dir_slug.is_empty() { slug.clone() } else { dir_slug },
+        "loyalty": loyalty,
+        "tier_name": tier_name,
+        "loyalty_multiplier": loyalty_multiplier,
         "reviews": review_list,
         "deals": deal_list,
         "hours": hours,

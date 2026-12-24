@@ -22,6 +22,7 @@ use hmac::{Hmac, Mac};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::Sha256;
+use sqlx::Row;
 use uuid::Uuid;
 
 fn claims_of(s: &AppState, headers: &HeaderMap) -> Result<Claims, AppError> {
@@ -122,7 +123,51 @@ pub async fn public_rewards(
     Ok(Json(rows))
 }
 
-// ── Customer: redeem ─────────────────────────────────────────────────────────
+/// GET /directories/:slug/loyalty/businesses/public — the directory's ACTIVE enrolled
+/// businesses for the public listing surfaces (NO auth, t_42476493). The ZaarHub mobile app and
+/// website read this to mark listings without N detail calls. Returns id/name/slug/multiplier,
+/// where the multiplier is the business's active subscription tier (plan_tiers.loyalty_multiplier,
+/// defaulting to 1.0 for an enrolled business with no active subscription).
+pub async fn public_businesses(
+    State(s): State<AppState>,
+    Path(slug): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let directory_id = directory_id_by_slug(&s.db, &slug).await?;
+    let rows = sqlx::query(
+        "SELECT lb.business_id AS id, lb.name, b.slug, \
+                COALESCE(t.loyalty_multiplier::float8, 1.0) AS multiplier, \
+                t.name AS tier_name \
+         FROM loy_businesses lb \
+         JOIN businesses b ON b.id = lb.business_id \
+         LEFT JOIN business_subscriptions bs \
+                ON bs.business_id = lb.business_id AND bs.status = 'active' \
+               AND (bs.end_date IS NULL OR bs.end_date >= CURRENT_DATE) \
+         LEFT JOIN plan_tiers t ON t.id = bs.tier_id \
+         WHERE lb.directory_id = $1 AND lb.active = true \
+         ORDER BY lb.name",
+    )
+    .bind(directory_id)
+    .fetch_all(&s.db)
+    .await?;
+
+    let businesses: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            json!({
+                "id": r.try_get::<Uuid, _>("id").map(|v| v.to_string()).unwrap_or_default(),
+                "name": r.try_get::<String, _>("name").unwrap_or_default(),
+                "slug": r.try_get::<Option<String>, _>("slug").unwrap_or_default(),
+                "multiplier": r.try_get::<f64, _>("multiplier").unwrap_or(1.0),
+                "tier_name": r.try_get::<Option<String>, _>("tier_name").unwrap_or_default(),
+            })
+        })
+        .collect();
+
+    Ok(Json(json!({
+        "businesses": businesses,
+        "total": businesses.len(),
+    })))
+}
 
 #[derive(Deserialize)]
 pub struct RedeemIn {

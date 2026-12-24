@@ -2512,6 +2512,12 @@ pub fn create_router(s: AppState) -> Router {
         .route("/zaarhub/listings/:id", get(zaarhub_cities::get_listing))
         .route("/zaarhub/categories", get(zaarhub_cities::list_categories))
         .route("/zaarhub/search", get(zaarhub_cities::search_listings))
+        // Public loyalty enrolment list (t_42476493): the directory's active enrolled
+        // businesses with their subscription multiplier, for listing badges with no auth.
+        .route(
+            "/directories/:slug/loyalty/businesses/public",
+            get(loyalty_flow::public_businesses),
+        )
         // ??? Editor's Picks (public GET + admin PATCH)
         .route(
             "/zaarhub/editors-picks",

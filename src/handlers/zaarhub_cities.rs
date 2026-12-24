@@ -89,7 +89,12 @@ fn listing_json(r: &sqlx::postgres::PgRow) -> Value {
 /// an owner upload (or any real logo/cover/URL) first, a billed Google place photo last and only
 /// inside `proxy_budget`. The old inline `CASE` read logo/cover only, so a listing whose only
 /// picture was an owner upload rendered a blank card (kanban t_d08ceaa8).
-fn search_result_json(r: &sqlx::postgres::PgRow, proxy_budget: &mut usize) -> Value {
+fn search_result_json(
+    r: &sqlx::postgres::PgRow,
+    proxy_budget: &mut usize,
+    loyalty: &std::collections::HashSet<(Uuid, Uuid)>,
+    tier: &std::collections::HashMap<Uuid, (String, f64)>,
+) -> Value {
     let id = r
         .try_get::<Uuid, _>("id")
         .map(|v| v.to_string())
@@ -116,6 +121,21 @@ fn search_result_json(r: &sqlx::postgres::PgRow, proxy_budget: &mut usize) -> Va
             proxy_budget,
         )
     });
+    // ZaarCash loyalty + subscription tier badges (t_42476493). `directory_id` is selected on
+    // the search row now, so the loyalty flag is checked against the business's OWN directory.
+    let bid = Uuid::parse_str(&id).ok();
+    let dir_id: Option<Uuid> = r.try_get::<Option<Uuid>, _>("directory_id").ok().flatten();
+    let (is_loyalty, tier_name, loyalty_multiplier) = match (bid, dir_id) {
+        (Some(bid), Some(did)) => {
+            let l = loyalty.contains(&(did, bid));
+            let (tn, m) = tier
+                .get(&bid)
+                .map(|(n, m)| (Some(n.clone()), Some(*m)))
+                .unwrap_or((None, None));
+            (l, tn, m)
+        }
+        _ => (false, None, None),
+    };
     json!({
         "id": id,
         "business_id": id,
@@ -139,6 +159,9 @@ fn search_result_json(r: &sqlx::postgres::PgRow, proxy_budget: &mut usize) -> Va
         "category_name": r.try_get::<Option<String>, _>("category").unwrap_or_default(),
         "category_slug": r.try_get::<Option<String>, _>("category_slug").unwrap_or_default(),
         "directory_slug": r.try_get::<Option<String>, _>("directory_slug").unwrap_or_default(),
+        "loyalty": is_loyalty,
+        "tier_name": tier_name,
+        "loyalty_multiplier": loyalty_multiplier,
     })
 }
 
@@ -470,7 +493,7 @@ pub async fn search_listings(
                 COALESCE(b.longitude, b.lng) AS longitude, \
                 b.images, b.logo_url, b.cover_url, \
                 dc.name AS category, dc.slug AS category_slug, \
-                d.slug AS directory_slug \
+                d.slug AS directory_slug, d.id AS directory_id \
          FROM businesses b \
          JOIN directories d ON d.id = b.directory_id \
          LEFT JOIN directory_categories dc ON dc.id = b.category_id \
@@ -491,10 +514,17 @@ pub async fn search_listings(
     .fetch_all(&state.db)
     .await?;
 
+    let business_ids: Vec<Uuid> = rows
+        .iter()
+        .filter_map(|r| r.try_get::<Uuid, _>("id").ok())
+        .collect();
+    let (loyalty, tier) =
+        crate::handlers::zaarhub::loyalty_tier_maps(&state.db, &business_ids).await?;
+
     let mut proxy_budget = crate::handlers::zaarhub::CARD_PHOTO_PROXY_BUDGET;
     let results: Vec<Value> = rows
         .iter()
-        .map(|r| search_result_json(r, &mut proxy_budget))
+        .map(|r| search_result_json(r, &mut proxy_budget, &loyalty, &tier))
         .collect();
 
     // Deals attached to matching businesses — the screen renders a Deals strip under the businesses.
