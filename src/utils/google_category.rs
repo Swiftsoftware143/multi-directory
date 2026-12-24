@@ -90,6 +90,9 @@ pub fn google_type_to_slug(t: &str) -> Option<&'static str> {
 
         // ── Services already handled by TYPE_HINTS, repeated here so the backfill
         //    and the importer agree on ONE source of truth ─────────────────────
+        //    NOTE: only UNambiguous trade types are listed. Google's `general_contractor` is a
+        //    catch-all (it labels AC, lawn, remodel and care firms alike) so it is deliberately
+        //    NOT here — those rows keep an honest blank rather than a guessed trade.
         "dentist" => "dentist",
         "doctor" | "hospital" | "medical_clinic" => "medical-health",
         "pharmacy" => "medical-health",
@@ -98,27 +101,18 @@ pub fn google_type_to_slug(t: &str) -> Option<&'static str> {
         "accounting" | "accountant" => "accountant",
         "real_estate_agency" | "real_estate_agent" => "real-estate-agent",
         "car_repair" | "auto_repair" => "auto-repair",
-        "car_dealer" => "auto-repair",
         "plumber" => "plumber",
         "electrician" => "electrician",
         "roofing_contractor" | "roofer" => "roofing",
-        "general_contractor" => "maintenance-handyman",
-        "painter" | "painting" => "maintenance-handyman",
-        "locksmith" | "locksmith_service" => "maintenance-handyman",
-        "moving_company" => "maintenance-handyman",
         "gym" | "gym_and_fitness" | "fitness_center" => "fitness-studio",
         "beauty_salon" | "hair_salon" | "barber_shop" => "hair-salon",
         "nail_salon" => "hair-salon",
-        "spa" | "massage_spa" | "public_bath" => "day-spa",
+        "spa" | "massage_spa" => "day-spa",
         "physiotherapist" => "physical-therapy",
         "chiropractor" => "chiropractor",
         "tattoo" => "tattoo-parlor",
         "child_care_agency" | "day_care" => "child-care-education",
-        "school" => "child-care-education",
         "cleaning" | "cleaning_service" => "cleaning-services",
-        "travel_agency" => "local-attractions-tours",
-        "storage" => "maintenance-handyman",
-        "laundry" => "cleaning-services",
 
         _ => return None,
     })
