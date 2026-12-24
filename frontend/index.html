@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <!-- v=3 -->
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
 <script>
 /* Day/night theme: set data-theme before any paint (no white flash), then follow the
    stored choice or the OS colour scheme. */
 (function(){
-  var t='light';
+  var t='dark';
   try{
     t=localStorage.getItem('md-theme')||'';
-    if(!t){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
-  }catch(e){t='light';}
+    if(!t){t='dark';}
+  }catch(e){t='dark';}
   document.documentElement.setAttribute('data-theme',t);
 })();
 function toggleTheme(){
-  var cur=document.documentElement.getAttribute('data-theme')||'light';
+  var cur=document.documentElement.getAttribute('data-theme')||'dark';
   var next=(cur==='dark')?'light':'dark';
   document.documentElement.setAttribute('data-theme',next);
   try{localStorage.setItem('md-theme',next);}catch(e){}
@@ -24,7 +24,7 @@ function updateThemeToggle(t){
   var b=document.getElementById('theme-toggle');
   if(b){b.textContent=(t==='dark')?'☀️':'🌙';}
   var m=document.getElementById('theme-color');
-  if(m){m.setAttribute('content',(t==='dark')?'#0f172a':'#f8fafc');}
+  if(m){m.setAttribute('content',(t==='dark')?'#0B0E1A':'#f8fafc');}
 }
 document.addEventListener('DOMContentLoaded',function(){updateThemeToggle(document.documentElement.getAttribute('data-theme'));});
 </script>
@@ -39,45 +39,46 @@ document.addEventListener('DOMContentLoaded',function(){updateThemeToggle(docume
 <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="pragma" content="no-cache">
 <meta http-equiv="expires" content="0">
-<meta name="theme-color" content="#f8fafc" id="theme-color">
+<meta name="theme-color" content="#0B0E1A" id="theme-color">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{color-scheme:light;
   --header-bg:rgba(255,255,255,.95);--heading:#0F172A;
   --bg:#f8fafc;--card:#fff;--text:#4a5568;--text-light:#718096;--text-muted:#a0aec0;
   --border:#e2e8f0;--border-light:#edf2f7;
-  --primary:#157D97;--primary-hover:#157D97;--primary-light:#e6f7f4;
+  --primary:#157D97;--primary-hover:#0f6378;--primary-light:#e6f7f4;
   --secondary:#0F172A;--secondary-hover:#1f2640;--secondary-light:#e9edf5;
   --dark:#0F172A;--dark-light:#3a4370;
   --bg-teal:#f0fdfa;
-  --warm:#d97706;--warm-light:#fef3c7;
+  --warm:#F28029;--warm-light:#fef0e6;
   --terracotta:#bd5a41;
-  --accent:#7c3aed;--accent-light:#ede9fe;
+  --accent:#157D97;--accent-light:#e6f7f4;
   --green:#16a34a;--green-light:#dcfce7;
-  --orange:#ea580c;--orange-light:#e6f7f4;
+  --orange:#F28029;--orange-light:#fef0e6;
   --pink:#db2777;--pink-light:#fdf2f8;
   --blue:#2563eb;--blue-light:#eff6ff;
   --shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow:0 4px 12px rgba(0,0,0,.08);--shadow-lg:0 12px 32px rgba(0,0,0,.12);
   --radius:12px;--radius-lg:16px;--radius-xl:24px;
 }
 html[data-theme="dark"]{color-scheme:dark;
-  --header-bg:rgba(15,23,42,.92);--heading:#e5e7eb;
-  --bg:#0f172a;--card:#1f2937;--text:#e5e7eb;--text-light:#cbd5e1;--text-muted:#94a3b8;
-  --border:#374151;--border-light:#2b3443;
-  --primary:#157D97;--primary-hover:#157D97;--primary-light:#0b2e2a;
-  --secondary:#0F172A;--secondary-hover:#157D97;--secondary-light:#16263a;
+  --header-bg:rgba(11,14,26,.85);--heading:#F5F6FA;
+  --bg:#0B0E1A;--card:#141829;--text:#F5F6FA;--text-light:#A6ADC2;--text-muted:#7a8299;
+  --border:rgba(255,255,255,.1);--border-light:rgba(255,255,255,.06);
+  --primary:#157D97;--primary-hover:#2a9bb5;--primary-light:rgba(21,125,151,.16);
+  --secondary:#0F172A;--secondary-hover:#157D97;--secondary-light:rgba(255,255,255,.06);
   --dark:#0F172A;--dark-light:#157D97;
-  --bg-teal:#0b2e2a;
-  --warm:#fbbf24;--warm-light:#3a2e14;
+  --bg-teal:rgba(21,125,151,.1);
+  --warm:#F28029;--warm-light:rgba(242,128,41,.16);
   --terracotta:#e88b74;
-  --accent:#a78bfa;--accent-light:#2b2340;
-  --green:#34d399;--green-light:#0b2e24;
-  --orange:#fb923c;--orange-light:#3a2410;
-  --pink:#f472b6;--pink-light:#3a2030;
-  --blue:#60a5fa;--blue-light:#16263a;
+  --accent:#157D97;--accent-light:rgba(21,125,151,.16);
+  --green:#34d399;--green-light:rgba(52,211,153,.12);
+  --orange:#F28029;--orange-light:rgba(242,128,41,.16);
+  --pink:#f472b6;--pink-light:rgba(244,114,182,.12);
+  --blue:#60a5fa;--blue-light:rgba(96,165,250,.12);
   --shadow-sm:0 1px 2px rgba(0,0,0,.4);--shadow:0 4px 12px rgba(0,0,0,.5);--shadow-lg:0 12px 32px rgba(0,0,0,.6);
 }
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+html{overflow-x:hidden}
 a{color:var(--primary);text-decoration:none}
 a:hover{text-decoration:underline}
 
@@ -514,6 +515,13 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
   .zh-city-select select{min-width:120px;font-size:.8rem}
   .zh-search-bar{max-width:200px}
 }
+/* Tight screens: the bottom nav already carries Search + Cities, so drop the header's
+   duplicate search/city controls and the theme toggle to keep the bar from overflowing. */
+@media(max-width:520px){
+  .zh-city-select{display:none}
+  .zh-search-bar{display:none}
+  #theme-toggle{display:none}
+}
 
 /* Collapse the city sidebar below 1000px so the main column keeps room for the listing cards */
 @media(max-width:1000px){
@@ -726,7 +734,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 </style>
 
 <div class="zh-loading-full" id="splash-load">
-  <div class="zh-logo-load" style="margin-bottom:4px"><span class="logo-emoji-splash">🌐</span> Zaar<span>Hub</span> <span style="font-weight:400;font-size:.9rem;color:#94a3b8">Community</span></div>
+  <div class="zh-logo-load" style="margin-bottom:4px">Zaar<span>Hub</span></div>
   <div class="zh-tagline">Discover your local community</div>
   <div class="zh-loader-bar"><div class="zh-loader-bar-inner"></div></div>
 </div>
@@ -1322,21 +1330,37 @@ async function load(){
     else if(state.page==='saved')await loadSavedPlaces()
     else if(state.page==='about')await loadAboutPage()
     else if(state.page==='notifications')await loadNotificationsPage()
+    // The shell mounts #zh-content with .zh-loading (80px top padding for the spinner); drop
+    // that class now the page has rendered, or every page keeps a blank band above its hero.
+    var _zhc=document.getElementById('zh-content');if(_zhc)_zhc.classList.remove('zh-loading');
   }catch(e){
     renderError(e.message)
   }
 }
 
 // ── Render Shell (Header) ──
+// Show the "Photo: Google" attribution ONLY once a Google photo actually renders — never while
+// the card is still showing its letter fallback (lazy load not reached, or a load that failed).
+function photoCreditOn(img){
+  var c=img.parentNode&&img.parentNode.querySelector('.zh-photo-credit');
+  if(c)c.style.display='inline-block';
+}
+function photoCreditOff(img){
+  var c=img.parentNode&&img.parentNode.querySelector('.zh-photo-credit');
+  if(c)c.style.display='none';
+}
+function isPlacePhoto(url){
+  return url&&url.indexOf('/api/v1/place-photo/')===0;
+}
 function renderShell(){
   $$('#app').innerHTML=`
 <div class="zh-header">
   <div class="zh-header-inner">
     <a class="zh-logo" href="#/" onclick="location.hash='#/'">
-      <span class="logo-emoji">🌐</span><img src="/logo.png?v=2" alt="ZaarHub Community" style="height:32px;width:auto"><span class="logo-community">Community</span>
+      <img src="/logo.png?v=3" alt="ZaarHub" style="height:34px;width:auto">
     </a>
     <div class="zh-city-select" id="zh-city-select">
-      <input type="text" class="zh-city-input" id="zh-city-input" placeholder="🏙️ Search cities…" autocomplete="off" onfocus="openCityDropdown()" oninput="filterCityDropdown(this.value)" onkeydown="onCityKeydown(event)">
+      <input type="text" class="zh-city-input" id="zh-city-input" placeholder="City" autocomplete="off" onfocus="openCityDropdown()" oninput="filterCityDropdown(this.value)" onkeydown="onCityKeydown(event)">
       <span class="zh-dd-caret" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:.7rem;color:var(--primary);pointer-events:none">▾</span>
       <div class="zh-city-dropdown" id="zh-city-dropdown"></div>
     </div>
@@ -1345,11 +1369,8 @@ function renderShell(){
       <input type="text" placeholder="Search businesses, categories..." onkeydown="onSearchInput(event)" value="${esc(state.searchQuery)}">
     </div>
     <div class="zh-nav-links" id="zh-desktop-nav">
-      <a href="#/deals">🎁 Deals</a>
-      <a href="#/events">📅 Events</a>
-      <a href="#/saved">❤️ Saved</a>
-      <a href="#/about">ℹ️ About</a>
-      <a href="/distributor" style="font-size:.78rem;padding:6px 10px;background:var(--primary-light);color:var(--primary-hover);border-radius:100px">📦 Supplier Login</a>
+      <a href="#/deals">Deals</a>
+      <a href="#/events">Events</a>
       <a href="/portal" class="zh-btn-primary">+ Add Business</a>
     </div>
     <button id="theme-toggle" onclick="toggleTheme()" title="Switch theme" style="background:none;border:1px solid var(--border);border-radius:100px;padding:6px 12px;font-size:.9rem;cursor:pointer;color:var(--text)">🌙</button>
@@ -2267,7 +2288,7 @@ function renderCityPage(d){
   for(var ti=0;ti<Math.min(cats.length,8);ti++){
     var tc=cats[ti];var icon=tc.icon||'📂'
     var tActive=state.filterCategory===tc.slug?_pillActive:''
-    heroPills+='<a class="zh-hero-cat" href="javascript:void(0)" onclick="filterCity(\''+esc(tc.slug)+'\',this)"'+tActive+'>'+icon+' '+esc(tc.name)+' ('+(tc.business_count||0)+')</a>'
+    heroPills+='<a class="zh-hero-cat" href="javascript:void(0)" onclick="filterCity(\''+esc(tc.slug)+'\',this)"'+tActive+'>'+icon+' '+esc(tc.name)+((tc.business_count||0)>0?' ('+tc.business_count+')':'')+'</a>'
   }
   // Full grouped dropdown next to view toggle
   var sortedGroups=Object.keys(groups).sort()
@@ -2280,7 +2301,7 @@ function renderCityPage(d){
     for(var j=0;j<gcats.length;j++){
       var c=gcats[j]
       var icon=c.icon||'📂'
-      catDropdown+='<option value="'+esc(c.slug)+'"'+(state.filterCategory===c.slug?' selected':'')+'>'+icon+' '+esc(c.name)+' ('+(c.business_count||0)+')</option>'
+      catDropdown+='<option value="'+esc(c.slug)+'"'+(state.filterCategory===c.slug?' selected':'')+'>'+icon+' '+esc(c.name)+((c.business_count||0)>0?' ('+c.business_count+')':'')+'</option>'
     }
     catDropdown+='</optgroup>'
   }
@@ -2505,8 +2526,8 @@ function renderCityPage(d){
 <div class="zh-biz-card" onclick="location.hash='#/city/${encodeURIComponent(state.slug)}/biz/${b.id}'"${dataAttrs}>
   <div class="zh-biz-cover" style="background:linear-gradient(${coverGrad})">
     <span class="letter">${letter}</span>
-    ${b.image_url?'<img src="'+esc(b.image_url)+'" alt="'+esc(b.name)+'" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove();var c=this.parentNode&&this.parentNode.querySelector(\'.zh-photo-credit\');if(c)c.remove();">':''}
-    ${b.image_url&&b.image_url.indexOf('/api/v1/place-photo/')===0?'<span class="zh-photo-credit">Photo: Google</span>':''}
+    ${b.image_url?'<img src="'+esc(b.image_url)+'" alt="'+esc(b.name)+'" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onload="photoCreditOn(this)" onerror="photoCreditOff(this);this.remove();">':''}
+    ${isPlacePhoto(b.image_url)?'<span class="zh-photo-credit" style="display:none">Photo: Google</span>':''}
     ${b.category?'<span class="cat-tag">'+esc(b.category)+'</span>':''}
   </div>
   <div class="zh-biz-body">
@@ -2598,8 +2619,8 @@ function renderCityPage(d){
     </div>
     <div class="zh-hero-stats">
       <div class="zh-hero-stat"><span class="num">${(bizCount||0).toLocaleString()}</span><span class="label">Businesses in ${cityName}</span></div>
-      <div class="zh-hero-stat"><span class="num">${deals.length}</span><span class="label">Local Deals</span></div>
-      <div class="zh-hero-stat"><span class="num">${events.length}</span><span class="label">Upcoming Events</span></div>
+      ${deals.length?'<div class="zh-hero-stat"><span class="num">'+deals.length+'</span><span class="label">Local Deals</span></div>':''}
+      ${events.length?'<div class="zh-hero-stat"><span class="num">'+events.length+'</span><span class="label">Upcoming Events</span></div>':''}
     </div>
   </div>
 </div>
@@ -2875,7 +2896,7 @@ function renderSearchResults(r){
         else{distBadge='<span class="zh-dist-badge">📍 '+b.distance_km.toFixed(1)+' km away</span>'}
       }
       h+='<div class="zh-biz-card" onclick="location.hash=\'#/city/'+b.directory_slug+'/biz/'+b.id+'\'">'+
-        '<div class="zh-biz-img" style="background:'+(i%2===0?'var(--primary-light)':'var(--accent-light)')+'">'+esc((b.name||'?')[0])+(b.image_url?'<img src="'+esc(b.image_url)+'" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove();var c=this.parentNode&&this.parentNode.querySelector(\'.zh-photo-credit\');if(c)c.remove();">':'')+(b.image_url&&b.image_url.indexOf('/api/v1/place-photo/')===0?'<span class="zh-photo-credit">Photo: Google</span>':'')+'</div>'+
+        '<div class="zh-biz-img" style="background:'+(i%2===0?'var(--primary-light)':'var(--accent-light)')+'">'+esc((b.name||'?')[0])+(b.image_url?'<img src="'+esc(b.image_url)+'" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onload="photoCreditOn(this)" onerror="photoCreditOff(this);this.remove();">':'')+(isPlacePhoto(b.image_url)?'<span class="zh-photo-credit" style="display:none">Photo: Google</span>':'')+'</div>'+
         '<div class="zh-biz-body"><h4>'+bizLink(bizHref(b.directory_slug,b.slug),esc(b.name))+distBadge+'</h4>'+
         '<div class="stars">'+stars+' <span style="color:var(--text-light);font-size:.78rem">'+(b.review_count||0)+' reviews</span></div>'+
         (b.address?'<div class="addr">📍 '+esc(zhAddrClean(b.address,b.city))+'</div>':'')+
@@ -3962,8 +3983,8 @@ function renderBizPage(d){
   var photoFrame='<div id="zhBizPhotoFrame" style="display:'+(pics.length?'none':'flex')+';align-items:center;justify-content:center;flex-direction:column;height:260px;border:1px dashed var(--border);border-radius:14px;background:var(--bg-teal);color:var(--text-light)"><div style="font-size:2.4rem;font-weight:800;opacity:.45">'+esc((b.name||'?').charAt(0).toUpperCase())+'</div><div style="font-size:.82rem;margin-top:6px">No photos yet</div></div>'
   var photoHtml='<div class="zh-section" style="padding-top:0"><div class="zh-section-inner">'+
     '<div id="zhBizPhotoWrap" style="position:relative;margin-bottom:'+(pics.length?'10px':'0')+'">'+
-      (pics.length?'<img id="zhBizHeroImg" src="'+esc(pics[0])+'" alt="'+esc(b.name||'Business photo')+'" style="width:100%;height:360px;object-fit:cover;border-radius:14px;display:block;background:var(--bg-teal)" onerror="this.style.display=\'none\';var c=this.parentNode&&this.parentNode.querySelector(\'.zh-photo-credit\');if(c)c.remove();">':'')+
-      (pics.some(function(u){return u.indexOf('/api/v1/place-photo/')===0})?'<span class="zh-photo-credit" style="right:10px;bottom:10px;font-size:.62rem">Photos: Google</span>':'')+
+      (pics.length?'<img id="zhBizHeroImg" src="'+esc(pics[0])+'" alt="'+esc(b.name||'Business photo')+'" style="width:100%;height:360px;object-fit:cover;border-radius:14px;display:block;background:var(--bg-teal)" onload="photoCreditOn(this)" onerror="photoCreditOff(this);this.style.display=\'none\';">':'')+
+      (pics.some(function(u){return isPlacePhoto(u)})?'<span class="zh-photo-credit" style="display:none;right:10px;bottom:10px;font-size:.62rem">Photos: Google</span>':'')+
       (pics.length>1?'<button type="button" id="zhBizPhotoPrev" aria-label="Previous photo" style="position:absolute;left:10px;top:180px;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:none;background:rgba(15,23,42,.55);color:#fff;font-size:1.2rem;line-height:1;cursor:pointer">‹</button><button type="button" id="zhBizPhotoNext" aria-label="Next photo" style="position:absolute;right:10px;top:180px;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:none;background:rgba(15,23,42,.55);color:#fff;font-size:1.2rem;line-height:1;cursor:pointer">›</button>':'')+
     '</div>'+
     (pics.length>1?'<div id="zhBizPhotoStrip" style="display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px">'+

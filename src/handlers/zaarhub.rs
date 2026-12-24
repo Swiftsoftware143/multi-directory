@@ -548,8 +548,8 @@ pub async fn loyalty_tier_maps(
 /// If a network slug is provided, scopes data to that network
 pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     // Featured/active cities with business counts
-    let cities = sqlx::query_as::<_, (Uuid, String, String, Option<String>, i64, Option<serde_json::Value>, String, String)>(
-        r#"SELECT d.id, d.name, d.slug, d.description,
+    let cities = sqlx::query_as::<_, (Uuid, String, String, Option<String>, Option<String>, i64, Option<serde_json::Value>, String, String)>(
+        r#"SELECT d.id, d.name, d.slug, d.description, d.city,
                   COALESCE((SELECT COUNT(*) FROM businesses b WHERE b.directory_id = d.id AND b.is_active = true), 0) as business_count,
                   d.zaarhub_config,
                   COALESCE(NULLIF(btrim(d.state), ''), 'FL') AS state,
@@ -562,31 +562,32 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     .fetch_all(&s.db)
     .await?;
 
-    let city_list: Vec<Value> = cities
-        .into_iter()
-        .map(|(id, name, slug, desc, count, zh_config, state, region)| {
-            let featured_url = zh_config.and_then(|c| {
-                c.get("featured_image_url")
-                    .and_then(|v| v.as_str().map(|s| s.to_string()))
-            });
-            // Geo fields so the homepage can switch from city cards to the
-            // region -> state -> city drill-down by count (work-queue line 52d).
-            let state_name = us_state_name(&state);
-            let state_slug = state_slug(&state);
-            json!({
-                "id": id,
-                "name": name,
-                "slug": slug,
-                "description": desc,
-                "business_count": count,
-                "featured_image": featured_url,
-                "state": state,
-                "state_name": state_name,
-                "state_slug": state_slug,
-                "region": region,
-            })
-        })
-        .collect();
+    let mut city_list: Vec<Value> = Vec::with_capacity(cities.len());
+    for (id, name, slug, desc, city, _raw_count, zh_config, state, region) in cities {
+        // A city card must show the same number its own page reports (`total_businesses` =
+        // the town-scoped count), not the directory-wide COUNT(*) across every town it holds.
+        let count = directory_spot_count(&s.db, id, city.as_deref()).await;
+        let featured_url = zh_config.and_then(|c| {
+            c.get("featured_image_url")
+                .and_then(|v| v.as_str().map(|s| s.to_string()))
+        });
+        // Geo fields so the homepage can switch from city cards to the
+        // region -> state -> city drill-down by count (work-queue line 52d).
+        let state_name = us_state_name(&state);
+        let state_slug = state_slug(&state);
+        city_list.push(json!({
+            "id": id,
+            "name": name,
+            "slug": slug,
+            "description": desc,
+            "business_count": count,
+            "featured_image": featured_url,
+            "state": state,
+            "state_name": state_name,
+            "state_slug": state_slug,
+            "region": region,
+        }));
+    }
 
     // Featured deals across the network (respects zaarhub_config.show_deals per directory)
     let deals = sqlx::query_as::<_, (Uuid, String, Option<String>, Option<String>, Option<String>, Option<i32>, Option<String>, String, String, String, Option<DateTime<Utc>>, Option<bool>, Option<String>, Option<String>)>(
@@ -1121,6 +1122,30 @@ pub(crate) async fn city_town_scope(
     };
 
     (local_towns, home_town, town_filter)
+}
+
+/// A directory's "spots" count as the city page reports it (`total_businesses`) — the homepage
+/// city card must show the SAME number. Both surfaces run the same `city_town_scope` town-scoping
+/// instead of a raw directory-wide `COUNT(*)`, so a card that says "236 spots" opens a page that
+/// also says 236 rather than the directory-wide total across every town it holds.
+async fn directory_spot_count(pool: &PgPool, dir_id: Uuid, dir_city: Option<&str>) -> i64 {
+    let (local_towns, _home_town, _town_filter) = city_town_scope(pool, dir_id, dir_city).await;
+    if local_towns.is_empty() {
+        sqlx::query_scalar(
+            "SELECT COUNT(*) FROM businesses WHERE directory_id = $1 AND is_active = true",
+        )
+        .bind(dir_id)
+        .fetch_one(pool)
+        .await
+        .unwrap_or(0)
+    } else {
+        local_towns
+            .iter()
+            .find(|t| t.is_home)
+            .map(|t| t.count)
+            .filter(|c| *c > 0)
+            .unwrap_or_else(|| local_towns.iter().map(|t| t.count).sum())
+    }
 }
 
 /// GET /api/v1/zaarhub/cities/:slug — full directory/city page data
