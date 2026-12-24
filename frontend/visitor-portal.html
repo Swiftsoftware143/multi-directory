@@ -11,8 +11,8 @@
 <title>My Account - Community Visitor</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-:root{color-scheme:light;--primary:#0F766E;--primary-hover:#14B8A6;--primary-light:#e6f7f4;--secondary:#0F766E;--secondary-hover:#0e5ca5;--secondary-light:#e8f0fe;--dark:#0F172A;--bg:#f8fafc;--card:#fff;--text:#4a5568;--text-secondary:#718096;--border:#e2e8f0;--danger:#ef4444;--success:#22c55e;--warning:#f59e0b;--accent:#8b5cf6}
-html[data-theme="dark"]{color-scheme:dark;--primary:#0F766E;--primary-hover:#14B8A6;--primary-light:#3a2a1c;--secondary:#3b82f6;--secondary-hover:#60a5fa;--secondary-light:#16263a;--dark:#0b1220;--bg:#0f172a;--card:#1f2937;--text:#e5e7eb;--text-secondary:#9ca3af;--border:#374151;--danger:#f87171;--success:#34d399;--warning:#fbbf24;--accent:#a78bfa}
+:root{color-scheme:light;--primary:#14B8A6;--primary-hover:#14B8A6;--primary-light:#e6f7f4;--secondary:#14B8A6;--secondary-hover:#0e5ca5;--secondary-light:#e8f0fe;--dark:#0F172A;--bg:#f8fafc;--card:#fff;--text:#4a5568;--text-secondary:#718096;--border:#e2e8f0;--danger:#ef4444;--success:#22c55e;--warning:#f59e0b;--accent:#8b5cf6}
+html[data-theme="dark"]{color-scheme:dark;--primary:#14B8A6;--primary-hover:#14B8A6;--primary-light:#3a2a1c;--secondary:#0F172A;--secondary-hover:#14B8A6;--secondary-light:#16263a;--dark:#0b1220;--bg:#0f172a;--card:#1f2937;--text:#e5e7eb;--text-secondary:#9ca3af;--border:#374151;--danger:#f87171;--success:#34d399;--warning:#fbbf24;--accent:#a78bfa}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
 a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
 
@@ -97,9 +97,9 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
 .walkthrough-card .icon{font-size:3rem;margin-bottom:12px}
 .walkthrough-card h3{font-size:1.2rem;color:#0f172a;margin-bottom:8px}
 .walkthrough-card p{font-size:.9rem;color:#475569;line-height:1.6;margin-bottom:20px}
-.walkthrough-card .btn{background:#0F766E;color:#fff;border:none;padding:10px 28px;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s}
+.walkthrough-card .btn{background:#14B8A6;color:#fff;border:none;padding:10px 28px;border-radius:8px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s}
 .walkthrough-card .btn:hover{background:#14B8A6}
-.walkthrough-help-icon{position:fixed;bottom:20px;right:20px;width:44px;height:44px;background:#0F766E;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.3rem;cursor:pointer;box-shadow:0 4px 12px rgba(13,148,136,.3);z-index:9998;border:none;transition:all .2s}
+.walkthrough-help-icon{position:fixed;bottom:20px;right:20px;width:44px;height:44px;background:#14B8A6;color:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.3rem;cursor:pointer;box-shadow:0 4px 12px rgba(13,148,136,.3);z-index:9998;border:none;transition:all .2s}
 .walkthrough-help-icon:hover{transform:scale(1.1);box-shadow:0 6px 20px rgba(13,148,136,.4)}
 </style>
 </head>
@@ -636,7 +636,7 @@ async function loadMyClaims(visitorId) {
       return '<div class="deal-card" style="margin-bottom:10px">' +
           '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">' +
             '<strong>' + esc(c.offer_title || 'Offer') + '</strong>' +
-            (c.redeemed ? '<span class="badge" style="background:#0d9488;color:#fff">Redeemed</span>' : '<span class="badge" style="background:#0F766E;color:#fff">Not yet used</span>') +
+            (c.redeemed ? '<span class="badge" style="background:#0d9488;color:#fff">Redeemed</span>' : '<span class="badge" style="background:#14B8A6;color:#fff">Not yet used</span>') +
           '</div>' +
           '<div style="font-size:.85rem;color:var(--text-secondary);margin-top:2px">' + esc(c.business_name || '') + ' · claimed ' + esc(relTime(c.claimed_at)) + '</div>' +
           '<div style="margin-top:8px;font-family:monospace;font-size:1rem;font-weight:700;letter-spacing:1px">' + esc(c.promo_code_revealed || '—') + '</div>' +
@@ -690,7 +690,7 @@ async function loadPolls() {
         var mine = (p.user_vote != null && p.user_vote === i);
         return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">' +
           '<button class="btn ' + (mine ? 'btn-primary' : 'btn-ghost') + '" onclick="votePoll(\'' + esc(p.id) + '\',' + i + ')">' + esc(o) + '</button>' +
-          '<div style="flex:1;height:6px;background:var(--border,#334155);border-radius:3px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--primary,#0F766E)"></div></div>' +
+          '<div style="flex:1;height:6px;background:var(--border,#334155);border-radius:3px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--primary,#14B8A6)"></div></div>' +
           '<span style="font-size:.8rem;color:var(--text-secondary);white-space:nowrap">' + votes + ' (' + pct + '%)</span>' +
         '</div>';
       }).join('');
@@ -1035,7 +1035,7 @@ window.__nbPost = nbPost;
 function showReferralSection(){
   var main=document.querySelector('.main-content')||document.getElementById('app');
   if(!main)return;
-  main.innerHTML='<div style="padding:24px"><div class="card" style="background:var(--bg-card, #1e293b);border:1px solid var(--border, #334155);border-radius:12px;padding:24px"><h2 style="margin-bottom:16px;font-size:1.4rem">\ud83d\udc65 Refer & Earn Zaarcash</h2><p style="color:#94a3b8;font-size:.9rem;margin-bottom:20px">Share ZaarHub with friends and earn Zaarcash when they sign up!</p><div id="refPortalSection"><div style="text-align:center;padding:20px"><span class="spinner-teal" style="display:inline-block;width:32px;height:32px;border:3px solid #334155;border-top-color:var(--primary, #0F766E);border-radius:50%;animation:spin 1s linear infinite"></span></div></div></div></div>';
+  main.innerHTML='<div style="padding:24px"><div class="card" style="background:var(--bg-card, #1e293b);border:1px solid var(--border, #334155);border-radius:12px;padding:24px"><h2 style="margin-bottom:16px;font-size:1.4rem">\ud83d\udc65 Refer & Earn Zaarcash</h2><p style="color:#94a3b8;font-size:.9rem;margin-bottom:20px">Share ZaarHub with friends and earn Zaarcash when they sign up!</p><div id="refPortalSection"><div style="text-align:center;padding:20px"><span class="spinner-teal" style="display:inline-block;width:32px;height:32px;border:3px solid #334155;border-top-color:var(--primary, #14B8A6);border-radius:50%;animation:spin 1s linear infinite"></span></div></div></div></div>';
   loadReferralPortalData();
 }
 
@@ -1050,10 +1050,10 @@ async function loadReferralPortalData(){
     var hasCode=!!code;
     el.innerHTML='';
     if(!hasCode){
-      el.innerHTML='<div style="text-align:center;padding:20px"><button class="btn btn-primary" onclick="generatePortalRefCode()" style="background:var(--primary, #0F766E);color:white;padding:12px 32px;border:none;border-radius:8px;font-size:1rem;font-weight:600;cursor:pointer">\ud83d\udd17 Generate Your Referral Link</button></div>';
+      el.innerHTML='<div style="text-align:center;padding:20px"><button class="btn btn-primary" onclick="generatePortalRefCode()" style="background:var(--primary, #14B8A6);color:white;padding:12px 32px;border:none;border-radius:8px;font-size:1rem;font-weight:600;cursor:pointer">\ud83d\udd17 Generate Your Referral Link</button></div>';
       return;
     }
-    el.innerHTML='<div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:20px;margin-bottom:20px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px"><span style="font-size:1rem">\ud83d\udcb0 Balance: <strong style="color:var(--primary, #0F766E);font-size:1.3rem">'+balance+'</strong> Zaarcash</span><span style="font-size:.85rem;color:#94a3b8">Refer a friend \u2192 they sign up \u2192 admin verifies \u2192 you earn!</span></div></div><div style="margin-bottom:16px"><label style="display:block;font-size:.9rem;color:#cbd5e1;margin-bottom:6px">Your Referral Link</label><div style="display:flex;gap:8px"><input type="text" id="portalRefLink" value="'+esc(link)+'" readonly style="flex:1;padding:10px 14px;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;font-size:.9rem;font-family:monospace"><button onclick="copyPortalRefLink()" style="background:var(--primary, #0F766E);color:white;padding:8px 20px;border:none;border-radius:6px;cursor:pointer;font-size:.85rem">\ud83d\udccb Copy</button></div></div><div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:16px"><h4 style="color:#cbd5e1;font-size:.9rem;margin-bottom:8px">How it works</h4><ol style="color:#94a3b8;font-size:.85rem;line-height:1.8;padding-left:20px"><li>Share your referral link with friends</li><li>They sign up on ZaarHub using your link</li><li>An admin verifies their account</li><li>You earn 50 Zaarcash per referral!</li></ol></div>';
+    el.innerHTML='<div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:20px;margin-bottom:20px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px"><span style="font-size:1rem">\ud83d\udcb0 Balance: <strong style="color:var(--primary, #14B8A6);font-size:1.3rem">'+balance+'</strong> Zaarcash</span><span style="font-size:.85rem;color:#94a3b8">Refer a friend \u2192 they sign up \u2192 admin verifies \u2192 you earn!</span></div></div><div style="margin-bottom:16px"><label style="display:block;font-size:.9rem;color:#cbd5e1;margin-bottom:6px">Your Referral Link</label><div style="display:flex;gap:8px"><input type="text" id="portalRefLink" value="'+esc(link)+'" readonly style="flex:1;padding:10px 14px;background:#0f172a;border:1px solid #334155;border-radius:8px;color:#e2e8f0;font-size:.9rem;font-family:monospace"><button onclick="copyPortalRefLink()" style="background:var(--primary, #14B8A6);color:white;padding:8px 20px;border:none;border-radius:6px;cursor:pointer;font-size:.85rem">\ud83d\udccb Copy</button></div></div><div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:16px"><h4 style="color:#cbd5e1;font-size:.9rem;margin-bottom:8px">How it works</h4><ol style="color:#94a3b8;font-size:.85rem;line-height:1.8;padding-left:20px"><li>Share your referral link with friends</li><li>They sign up on ZaarHub using your link</li><li>An admin verifies their account</li><li>You earn 50 Zaarcash per referral!</li></ol></div>';
   }catch(e){
     var el=document.getElementById('refPortalSection');
     if(el)el.innerHTML='<div style="text-align:center;padding:20px;color:#94a3b8">Login to see referral info.</div>';

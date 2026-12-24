@@ -106,13 +106,13 @@ impl BrandTheme {
             text_muted: "#a0aec0".into(),
             border: "#e2e8f0".into(),
             border_light: "#edf2f7".into(),
-            primary: "#0F766E".into(),
-            primary_hover: "#14B8A6".into(),
+            primary: "#14B8A6".into(),
+            primary_hover: "#0d9488".into(),
             primary_light: "#e6f7f4".into(),
             secondary: "#0F172A".into(),
             dark: "#0F172A".into(),
             bg_teal: "#f0fdfa".into(),
-            link: "#0F766E".into(),
+            link: "#14B8A6".into(),
             radius: "12px".into(),
             radius_lg: "16px".into(),
             radius_xl: "24px".into(),
@@ -428,7 +428,7 @@ mod tests {
         let t = BrandTheme::zaarhub();
         assert_eq!(t.bg, "#f8fafc");
         assert_eq!(t.text, "#4a5568");
-        assert_eq!(t.primary, "#0F766E");
+        assert_eq!(t.primary, "#14B8A6");
         assert_eq!(t.font_body, FONT_SYSTEM_STACK);
         assert!(!t.font_body.contains("Inter"));
     }
@@ -448,7 +448,7 @@ mod tests {
             primary_color: Some("   ".into()),
             ..Default::default()
         });
-        assert_eq!(t2.primary, "#0F766E");
+        assert_eq!(t2.primary, "#14B8A6");
     }
 
     #[test]

@@ -16,8 +16,8 @@
 :root{
   --bg:#f8fafc;--card:#fff;--text:#4a5568;--text-light:#718096;--text-muted:#a0aec0;
   --border:#e2e8f0;--border-light:#edf2f7;
-  --primary:#0F766E;--primary-hover:#14B8A6;--primary-light:#e6f7f4;
-  --secondary:#0F766E;--secondary-hover:#0e5ca5;--secondary-light:#e8f0fe;
+  --primary:#14B8A6;--primary-hover:#14B8A6;--primary-light:#e6f7f4;
+  --secondary:#14B8A6;--secondary-hover:#0e5ca5;--secondary-light:#e8f0fe;
   --dark:#0F172A;--dark-light:#3a4370;
   --bg-teal:#f0fdfa;
   --warm:#d97706;--warm-light:#fef3c7;
@@ -108,11 +108,11 @@ a:hover{text-decoration:underline}
 }
 
 /* ── Hero ── */
-.zh-hero{background:linear-gradient(135deg,#0F172A 0%,#0F766E 50%,#0F766E 100%);padding:60px 24px 48px;text-align:center;position:relative;overflow:hidden}
+.zh-hero{background:linear-gradient(135deg,#0F172A 0%,#14B8A6 50%,#14B8A6 100%);padding:60px 24px 48px;text-align:center;position:relative;overflow:hidden}
 .zh-hero::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle at 30% 40%,rgba(13,148,136,.15) 0%,transparent 60%),radial-gradient(circle at 70% 60%,rgba(20,184,166,.1) 0%,transparent 50%);pointer-events:none}
 .zh-hero-inner{position:relative;max-width:720px;margin:0 auto}
 .zh-hero h1{font-size:2.5rem;font-weight:800;color:#fff;line-height:1.15;margin-bottom:12px;letter-spacing:-.5px}
-.zh-hero h1 span{background:linear-gradient(135deg,#0F766E,#14B8A6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.zh-hero h1 span{background:linear-gradient(135deg,#14B8A6,#14B8A6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
 .zh-hero p{font-size:1.1rem;color:#94a3b8;margin-bottom:28px;line-height:1.6}
 .zh-hero-categories{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-bottom:20px}
 .zh-hero-cat{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);border-radius:100px;color:#e2e8f0;font-size:.82rem;cursor:pointer;transition:all .2s}
@@ -176,7 +176,7 @@ a:hover{text-decoration:underline}
 .zh-event-body .rsvp{display:inline-block;margin-top:8px;background:var(--accent);color:#fff;padding:5px 14px;border-radius:100px;font-size:.78rem;font-weight:600}
 
 /* ── CTA Banner ── */
-.zh-cta{background:linear-gradient(135deg,#0F172A 0%,#0F766E 50%,#0F766E 100%);padding:56px 24px;text-align:center}
+.zh-cta{background:linear-gradient(135deg,#0F172A 0%,#14B8A6 50%,#14B8A6 100%);padding:56px 24px;text-align:center}
 .zh-cta h2{font-size:1.75rem;font-weight:800;color:#fff;margin-bottom:8px}
 .zh-cta p{font-size:1rem;color:#94a3b8;margin-bottom:24px;max-width:500px;margin-left:auto;margin-right:auto}
 .zh-cta .zh-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:100px;font-size:.95rem;font-weight:700;transition:all .2s;cursor:pointer;border:none}
@@ -195,7 +195,7 @@ a:hover{text-decoration:underline}
 
 /* ── Loading Transition ── */
 .zh-loading{text-align:center;padding:80px 24px;color:var(--text-light)}
-.zh-loading-full{position:fixed;top:0;left:0;right:0;bottom:0;background:linear-gradient(135deg,#0F172A 0%,#1a3a6b 50%,#0F766E 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .4s ease}
+.zh-loading-full{position:fixed;top:0;left:0;right:0;bottom:0;background:linear-gradient(135deg,#0F172A 0%,#1a3a6b 50%,#14B8A6 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .4s ease}
 .zh-loading-full.hide{opacity:0;pointer-events:none}
 .zh-loading-full .zh-logo-load{font-size:2.2rem;font-weight:800;color:#fff;letter-spacing:-.5px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
 .zh-loading-full .zh-logo-load .logo-emoji-splash{font-size:2rem}
@@ -209,7 +209,7 @@ a:hover{text-decoration:underline}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ── City Page ── */
-.zh-city-hero{padding:48px 24px 32px;background:linear-gradient(135deg,#0F172A 0%,#0F766E 70%,#0F766E 100%);color:#fff;position:relative;overflow:hidden}
+.zh-city-hero{padding:48px 24px 32px;background:linear-gradient(135deg,#0F172A 0%,#14B8A6 70%,#14B8A6 100%);color:#fff;position:relative;overflow:hidden}
 .zh-city-hero-inner{max-width:1280px;margin:0 auto;position:relative}
 .zh-city-hero h1{font-size:2rem;font-weight:800;margin-bottom:6px}
 .zh-city-hero .sub{color:#94a3b8;font-size:.95rem;margin-bottom:20px}
@@ -220,7 +220,7 @@ a:hover{text-decoration:underline}
 .zh-city-content{max-width:1280px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1fr;gap:24px}
 
 /* ── Search Results ── */
-.zh-search-hero{padding:40px 24px;background:linear-gradient(135deg,#0F172A 0%,#0F766E 50%,#0F766E 100%)}
+.zh-search-hero{padding:40px 24px;background:linear-gradient(135deg,#0F172A 0%,#14B8A6 50%,#14B8A6 100%)}
 .zh-search-hero-inner{max-width:720px;margin:0 auto}
 .zh-search-hero h1{font-size:1.5rem;color:#fff;margin-bottom:16px}
 .zh-search-hero .zh-search-bar{max-width:100%}
@@ -328,7 +328,7 @@ a:hover{text-decoration:underline}
 .zh-signin-btn:hover{background:var(--primary-light);border-color:var(--primary);color:var(--primary);text-decoration:none}
 
 /* ── ENHANCED: Business Owner CTA Block ── */
-.zh-owner-cta{background:linear-gradient(135deg,#0F172A 0%,#0F766E 50%,#0F766E 100%);padding:48px 24px;text-align:center;border-radius:var(--radius-xl);margin:24px 0}
+.zh-owner-cta{background:linear-gradient(135deg,#0F172A 0%,#14B8A6 50%,#14B8A6 100%);padding:48px 24px;text-align:center;border-radius:var(--radius-xl);margin:24px 0}
 .zh-owner-cta h2{font-size:1.5rem;font-weight:800;color:#fff;margin-bottom:6px}
 .zh-owner-cta p{color:#94a3b8;font-size:.95rem;margin-bottom:20px}
 .zh-owner-cta-features{display:flex;justify-content:center;gap:20px;flex-wrap:wrap;margin-bottom:16px}
@@ -1300,7 +1300,7 @@ function renderCityPage(d){
   var bizHtml=''
   for(var i=0;i<biz.length;i++){
     var b=biz[i]
-    var coverBg=i%2===0?'#0F766E':'#7c3aed';var coverGrad=i%3===0?'135deg,#0F766E,#f97316':i%3===1?'135deg,#7c3aed,#a78bfa':'135deg,#d97706,#f59e0b'
+    var coverBg=i%2===0?'#14B8A6':'#7c3aed';var coverGrad=i%3===0?'135deg,#14B8A6,#f97316':i%3===1?'135deg,#7c3aed,#a78bfa':'135deg,#d97706,#f59e0b'
     var letter=b.name?b.name[0].toUpperCase():'🏪'
     // Distance badge for near-me
     var distBadge=''
