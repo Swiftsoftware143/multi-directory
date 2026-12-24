@@ -24,7 +24,7 @@ function updateThemeToggle(t){
   var b=document.getElementById('theme-toggle');
   if(b){b.textContent=(t==='dark')?'☀️':'🌙';}
   var m=document.getElementById('theme-color');
-  if(m){m.setAttribute('content',(t==='dark')?'#0B0E1A':'#f8fafc');}
+  if(m){m.setAttribute('content',(t==='dark')?'#0F1218':'#F7F7F9');}
 }
 document.addEventListener('DOMContentLoaded',function(){updateThemeToggle(document.documentElement.getAttribute('data-theme'));});
 </script>
@@ -39,40 +39,40 @@ document.addEventListener('DOMContentLoaded',function(){updateThemeToggle(docume
 <meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="pragma" content="no-cache">
 <meta http-equiv="expires" content="0">
-<meta name="theme-color" content="#0B0E1A" id="theme-color">
+<meta name="theme-color" content="#0F1218" id="theme-color">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{color-scheme:light;
   --header-bg:rgba(255,255,255,.95);--heading:#0F172A;
-  --bg:#f8fafc;--card:#fff;--text:#4a5568;--text-light:#718096;--text-muted:#a0aec0;
-  --border:#e2e8f0;--border-light:#edf2f7;
-  --primary:#157D97;--primary-hover:#0f6378;--primary-light:#e6f7f4;
-  --secondary:#0F172A;--secondary-hover:#1f2640;--secondary-light:#e9edf5;
+  --bg:#F7F7F9;--card:#FFFFFF;--text:#1B202C;--text-light:#5B6170;--text-muted:#9AA1AE;
+  --border:#E7E9EE;--border-light:#EDEFF3;
+  --primary:#F28029;--primary-hover:#D57124;--primary-light:#F6E6DC;
+  --secondary:#157D97;--secondary-hover:#0F6378;--secondary-light:#E6F7F4;
   --dark:#0F172A;--dark-light:#3a4370;
   --bg-teal:#f0fdfa;
-  --warm:#F28029;--warm-light:#fef0e6;
+  --warm:#F28029;--warm-light:#F6E6DC;
   --terracotta:#bd5a41;
-  --accent:#157D97;--accent-light:#e6f7f4;
+  --accent:#157D97;--accent-light:#E6F7F4;
   --green:#16a34a;--green-light:#dcfce7;
-  --orange:#F28029;--orange-light:#fef0e6;
+  --orange:#F28029;--orange-light:#F6E6DC;
   --pink:#db2777;--pink-light:#fdf2f8;
   --blue:#2563eb;--blue-light:#eff6ff;
   --shadow-sm:0 1px 2px rgba(0,0,0,.05);--shadow:0 4px 12px rgba(0,0,0,.08);--shadow-lg:0 12px 32px rgba(0,0,0,.12);
   --radius:12px;--radius-lg:16px;--radius-xl:24px;
 }
 html[data-theme="dark"]{color-scheme:dark;
-  --header-bg:rgba(11,14,26,.85);--heading:#F5F6FA;
-  --bg:#0B0E1A;--card:#141829;--text:#F5F6FA;--text-light:#A6ADC2;--text-muted:#7a8299;
-  --border:rgba(255,255,255,.1);--border-light:rgba(255,255,255,.06);
-  --primary:#157D97;--primary-hover:#2a9bb5;--primary-light:rgba(21,125,151,.16);
-  --secondary:#0F172A;--secondary-hover:#157D97;--secondary-light:rgba(255,255,255,.06);
+  --header-bg:rgba(15,18,24,.85);--heading:#E8ECF2;
+  --bg:#0F1218;--card:#171B24;--text:#E8ECF2;--text-light:#98A1B2;--text-muted:#5A6472;
+  --border:#252B37;--border-light:#222834;
+  --primary:#F28029;--primary-hover:#D57124;--primary-light:#432F25;
+  --secondary:#157D97;--secondary-hover:#2A9BB5;--secondary-light:rgba(21,125,151,.16);
   --dark:#0F172A;--dark-light:#157D97;
   --bg-teal:rgba(21,125,151,.1);
-  --warm:#F28029;--warm-light:rgba(242,128,41,.16);
+  --warm:#F28029;--warm-light:#432F25;
   --terracotta:#e88b74;
   --accent:#157D97;--accent-light:rgba(21,125,151,.16);
   --green:#34d399;--green-light:rgba(52,211,153,.12);
-  --orange:#F28029;--orange-light:rgba(242,128,41,.16);
+  --orange:#F28029;--orange-light:#432F25;
   --pink:#f472b6;--pink-light:rgba(244,114,182,.12);
   --blue:#60a5fa;--blue-light:rgba(96,165,250,.12);
   --shadow-sm:0 1px 2px rgba(0,0,0,.4);--shadow:0 4px 12px rgba(0,0,0,.5);--shadow-lg:0 12px 32px rgba(0,0,0,.6);
@@ -104,7 +104,7 @@ a:hover{text-decoration:underline}
 .zh-city-dropdown .zh-city-empty{padding:14px;font-size:.84rem;color:var(--text-muted);text-align:center}
 .zh-search-bar{flex:1;max-width:480px;position:relative}
 .zh-search-bar input{width:100%;padding:10px 16px 10px 40px;border:1px solid var(--border);border-radius:100px;font-size:.9rem;outline:none;background:var(--bg);transition:all .2s}
-.zh-search-bar input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(242,127,47,0.12)}
+.zh-search-bar input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light)}
 .zh-search-bar .icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:.9rem;color:var(--text-light)}
 .zh-nav-links{display:flex;align-items:center;gap:8px;margin-left:auto;flex-shrink:0}
 .zh-nav-links a{padding:8px 14px;border-radius:var(--radius);font-size:.85rem;font-weight:500;color:var(--text);transition:all .2s;white-space:nowrap}
@@ -343,13 +343,13 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .zh-premium-link:hover{text-decoration:underline}
 
 /* ── Phase 3c: Premium Feature Lock Cards ── */
-.zh-locked-card{background:linear-gradient(135deg,#fef3c7,#e6f7f4);border:1px dashed var(--warm);border-radius:var(--radius-lg);padding:20px;text-align:center;margin-bottom:16px;position:relative;overflow:hidden}
+.zh-locked-card{background:linear-gradient(135deg,var(--warm-light),var(--secondary-light));border:1px dashed var(--warm);border-radius:var(--radius-lg);padding:20px;text-align:center;margin-bottom:16px;position:relative;overflow:hidden}
 .zh-locked-card::after{content:'';position:absolute;top:-20px;right:-20px;width:60px;height:60px;background:var(--warm);border-radius:50%;opacity:.08}
 .zh-locked-card .lock-icon{font-size:2rem;margin-bottom:8px}
 .zh-locked-card .lock-title{font-weight:700;font-size:.95rem;margin-bottom:4px;color:var(--heading)}
 .zh-locked-card .lock-desc{font-size:.82rem;color:var(--text-light);margin-bottom:12px}
-.zh-locked-card .lock-btn{display:inline-block;padding:8px 20px;background:linear-gradient(135deg,var(--warm),#f59e0b);color:#fff;border-radius:100px;font-size:.82rem;font-weight:700;text-decoration:none;box-shadow:0 2px 8px rgba(245,158,11,.3);transition:all .2s}
-.zh-locked-card .lock-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(245,158,11,.4)}
+.zh-locked-card .lock-btn{display:inline-block;padding:8px 20px;background:linear-gradient(135deg,var(--warm),var(--primary-hover));color:#fff;border-radius:100px;font-size:.82rem;font-weight:700;text-decoration:none;box-shadow:0 2px 8px var(--primary-light);transition:all .2s}
+.zh-locked-card .lock-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px var(--primary-light)}
 
 /* ── Phase 3c: Template Variants ── */
 /* Service/Experience Template */
@@ -375,7 +375,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .zh-deal-event .zh-event-detail-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;margin-top:12px;font-size:.85rem;opacity:.9}
 .zh-deal-event .zh-tier-pricing{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:16px 0}
 .zh-deal-event .zh-tier-card{background:var(--card);border:2px solid var(--border);border-radius:var(--radius-lg);padding:16px 24px;text-align:center;min-width:140px;transition:all .2s}
-.zh-deal-event .zh-tier-card.featured{border-color:var(--primary);box-shadow:0 4px 16px rgba(242,127,47,.15)}
+.zh-deal-event .zh-tier-card.featured{border-color:var(--primary);box-shadow:0 4px 16px var(--primary-light)}
 .zh-deal-event .zh-tier-card .tier-name{font-size:.78rem;font-weight:800;text-transform:uppercase;color:var(--text-muted);margin-bottom:4px}
 .zh-deal-event .zh-tier-card .tier-price{font-size:1.5rem;font-weight:900;color:var(--primary)}
 
@@ -558,14 +558,14 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .zh-deal-sm-body .deal-badge{display:inline-block;background:var(--warm-light);color:var(--warm);font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:100px;margin-top:4px}
 
 /* ── ENHANCED: Happening Today Ticker ── */
-.zh-today-ticker{background:linear-gradient(90deg,#fef3c7,#fffbeb);border-bottom:1px solid var(--border);padding:8px 24px;display:flex;align-items:center;gap:10px;font-size:.82rem;overflow:hidden;position:relative;min-height:36px}
+.zh-today-ticker{background:linear-gradient(90deg,var(--warm-light),var(--card));border-bottom:1px solid var(--border);padding:8px 24px;display:flex;align-items:center;gap:10px;font-size:.82rem;overflow:hidden;position:relative;min-height:36px}
 .zh-today-ticker .today-label{font-weight:700;color:var(--warm);white-space:nowrap;flex-shrink:0}
 .zh-today-ticker .today-msg{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;opacity:1;transition:opacity .5s}
 .zh-today-ticker .today-msg.fade-out{opacity:0}
 .zh-today-ticker .today-msg.fade-in{opacity:1}
 
 /* ── ENHANCED: Spot of the Week ── */
-.zh-spot-week{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#f0fdfa,#e0f2fe);border:1px solid var(--primary-light);border-radius:var(--radius);padding:10px 16px;margin:0 24px;cursor:pointer;transition:all .2s}
+.zh-spot-week{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,var(--secondary-light),var(--accent-light));border:1px solid var(--primary-light);border-radius:var(--radius);padding:10px 16px;margin:0 24px;cursor:pointer;transition:all .2s}
 .zh-spot-week:hover{border-color:var(--primary);box-shadow:var(--shadow-sm)}
 .zh-spot-week .spot-icon{font-size:1.2rem}
 .zh-spot-week .spot-info{flex:1}
@@ -3087,7 +3087,7 @@ var CAT_TEMPLATE_COLORS={
   automotive: '#dc2626', education: '#7c3aed', farm: '#16a34a',
   fitness: '#2563eb', hospitality: '#ea580c', restaurant: '#dc2626',
   service: '#0891b2', medical: '#059669', 'real-estate': '#1e40af',
-  default: '#157D97'
+  default: '#F28029'
 }
 
 function renderDealDetail(d){

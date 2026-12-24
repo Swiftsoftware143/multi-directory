@@ -9,7 +9,7 @@
 //! Nothing here is decoration: the values are *configuration*. Resolution order
 //! is
 //!   1. the compiled ZaarHub defaults in [`BrandTheme::zaarhub`] (the shape of
-//!      the homepage — system font stack, `#f8fafc` / `#4a5568`),
+//!      the homepage — system font stack, `#F7F7F9` / `#1B202C`),
 //!   2. overlayed by the admin-editable row for the surface being rendered:
 //!      * a network's home **and every one of its cities** resolve the *same*
 //!        network theme (`network_branding`, else `zaarhub_site_config` — the
@@ -99,16 +99,16 @@ impl BrandTheme {
         Self {
             font_body: FONT_SYSTEM_STACK.to_string(),
             font_heading: FONT_SYSTEM_STACK.to_string(),
-            bg: "#f8fafc".into(),
-            card: "#fff".into(),
-            text: "#4a5568".into(),
-            text_light: "#718096".into(),
-            text_muted: "#a0aec0".into(),
-            border: "#e2e8f0".into(),
-            border_light: "#edf2f7".into(),
+            bg: "#F7F7F9".into(),
+            card: "#FFFFFF".into(),
+            text: "#1B202C".into(),
+            text_light: "#5B6170".into(),
+            text_muted: "#9AA1AE".into(),
+            border: "#E7E9EE".into(),
+            border_light: "#EDEFF3".into(),
             primary: "#F28029".into(),
             primary_hover: "#D57124".into(),
-            primary_light: "#fdf0e6".into(),
+            primary_light: "#F6E6DC".into(),
             secondary: "#157D97".into(),
             dark: "#0F172A".into(),
             bg_teal: "#f0fdfa".into(),
@@ -426,8 +426,8 @@ mod tests {
     #[test]
     fn defaults_match_the_homepage() {
         let t = BrandTheme::zaarhub();
-        assert_eq!(t.bg, "#f8fafc");
-        assert_eq!(t.text, "#4a5568");
+        assert_eq!(t.bg, "#F7F7F9");
+        assert_eq!(t.text, "#1B202C");
         assert_eq!(t.primary, "#F28029");
         assert_eq!(t.font_body, FONT_SYSTEM_STACK);
         assert!(!t.font_body.contains("Inter"));
