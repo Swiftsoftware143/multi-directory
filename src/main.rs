@@ -282,6 +282,37 @@ async fn main() {
         }
     }
 
+    // One-shot re-file of listings into a cuisine/niche slug when their cached Google type names it
+    // (kanban t_93996ee5 — David's 1.0.7 audit: mexican/italian/chinese/… returned 0 businesses).
+    // `--apply` writes; without it the pass prints the plan only.
+    if cli.get(1).map(String::as_str) == Some("map-google-types") {
+        let apply = cli.iter().any(|a| a == "--apply");
+        match crate::utils::category_backfill::map_google_types(&service_pool, apply).await {
+            Ok((r, refiles)) => {
+                for c in &refiles {
+                    println!("{}", c.line());
+                }
+                println!(
+                    "map-google-types: scanned={} no_types={} already_correct={} kept_specific={} \
+                     mapped={} refiled={} unresolved={} applied={}",
+                    r.scanned,
+                    r.no_types,
+                    r.already_correct,
+                    r.kept_specific,
+                    r.mapped,
+                    r.refiled,
+                    r.unresolved,
+                    apply
+                );
+                std::process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("map-google-types: failed: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+
     // The truth rule (kanban t_0f61ea40): a listing whose trade is not DECIDED by identity-grade
     // evidence must not carry a trade — never "<Trade> in <city>", never on `/<city>/<trade>`.
     // `--apply` clears those categories (and re-renders the paragraphs this app wrote for them).

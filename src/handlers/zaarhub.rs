@@ -1346,6 +1346,21 @@ pub async fn get_city_page(
         card_pictures.insert(b.0, pic);
     }
 
+    // Which businesses carry an ACTIVE deal page — the deal badge on each card (David's 1.0.7
+    // audit: this was hardcoded `false`, so the badge never showed even for seeded deals).
+    let deal_biz_ids: std::collections::HashSet<Uuid> = sqlx::query_scalar(
+        r#"SELECT DISTINCT de.business_id FROM deals de
+           WHERE de.directory_id = $1 AND de.status = 'active' AND de.is_active = true
+             AND (de.start_date IS NULL OR de.start_date <= NOW())
+             AND (de.end_date IS NULL OR de.end_date >= NOW())"#,
+    )
+    .bind(dir_id)
+    .fetch_all(&s.db)
+    .await
+    .unwrap_or_default()
+    .into_iter()
+    .collect();
+
     let featured: Vec<BusinessCard> = businesses
         .into_iter()
         .map(
@@ -1384,7 +1399,7 @@ pub async fn get_city_page(
                     latitude: lat,
                     longitude: lng,
                     is_claimed: false,
-                    has_deal: false,
+                    has_deal: deal_biz_ids.contains(&id),
                     neighbourhood,
                 }
             },

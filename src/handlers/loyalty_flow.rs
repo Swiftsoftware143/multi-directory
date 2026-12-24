@@ -97,9 +97,46 @@ pub async fn my_loyalty(
     .bind(visitor)
     .fetch_one(&s.db)
     .await?;
-    Ok(Json(row.unwrap_or_else(
-        || json!({"balance": 0, "earned": 0, "vouchers": []}),
-    )))
+    let mut row = row.unwrap_or_else(|| json!({"balance": 0, "earned": 0, "vouchers": []}));
+
+    // Recent activity (the app's wallet "Recent / All activity" — there was no visitor-facing
+    // route for it). Last ~10 ledger rows for this directory + user, business name joined when a
+    // business is referenced (kanban t_93996ee5, ASK d from the 1.0.8 contract).
+    let recent: Vec<Value> = sqlx::query(
+        r#"SELECT l.id, l.kind, l.points, l.ref, l.note, l.created_at, b.name AS business_name
+           FROM loy_ledger l
+           LEFT JOIN businesses b ON b.id = l.business_id
+           WHERE l.directory_id = $1 AND l.user_id = $2 AND l.pool = 'network'
+           ORDER BY l.created_at DESC
+           LIMIT 10"#,
+    )
+    .bind(directory_id)
+    .bind(visitor)
+    .fetch_all(&s.db)
+    .await
+    .map(|rows| {
+        rows.iter()
+            .map(|r| {
+                json!({
+                    "id": r.try_get::<Uuid, _>("id").map(|v| v.to_string()).unwrap_or_default(),
+                    "kind": r.try_get::<String, _>("kind").unwrap_or_default(),
+                    "points": r.try_get::<i32, _>("points").unwrap_or(0),
+                    "ref": r.try_get::<Option<String>, _>("ref").unwrap_or_default(),
+                    "business_name": r.try_get::<Option<String>, _>("business_name").unwrap_or_default(),
+                    "note": r.try_get::<Option<String>, _>("note").unwrap_or_default(),
+                    "created_at": r
+                        .try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at")
+                        .ok()
+                        .flatten()
+                        .map(|dt| dt.to_rfc3339()),
+                })
+            })
+            .collect()
+    })
+    .unwrap_or_default();
+
+    row["recent"] = json!(recent);
+    Ok(Json(row))
 }
 
 /// GET /directories/:slug/loyalty/rewards — the shelf the customer sees (active rewards only,

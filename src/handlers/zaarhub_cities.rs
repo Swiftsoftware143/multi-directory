@@ -35,6 +35,9 @@ pub struct SearchQuery {
     pub radius: Option<i32>,
     pub page: Option<i32>,
     pub per_page: Option<i32>,
+    /// `true` restricts results to businesses with an ACTIVE deal page. Absent or `false` does not
+    /// filter. (David's 1.0.7 audit: this param was silently ignored and returned every business.)
+    pub has_deal: Option<bool>,
 }
 
 // ── Helper ─────────────────────────────────────────────────────
@@ -155,6 +158,7 @@ fn search_result_json(
         "coordinates_lng": lng,
         "image_url": image_url,
         "is_claimed": r.try_get::<Option<bool>, _>("claimed").unwrap_or_default().unwrap_or(false),
+        "has_deal": r.try_get::<bool, _>("has_deal").unwrap_or(false),
         "category": r.try_get::<Option<String>, _>("category").unwrap_or_default(),
         "category_name": r.try_get::<Option<String>, _>("category").unwrap_or_default(),
         "category_slug": r.try_get::<Option<String>, _>("category_slug").unwrap_or_default(),
@@ -373,23 +377,37 @@ pub async fn get_listing(
 }
 
 /// List all unique categories across all city listings
-pub async fn list_categories(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+#[derive(Deserialize)]
+pub struct CityQuery {
+    pub city: Option<String>,
+}
+
+/// Categories with real per-city counts, driven by the SAME table the search screen queries.
+///
+/// David's 1.0.7 audit: this endpoint read `business_listings.category` (Google type display
+/// names — "Restaurant", "Fitness Studio", …) with NO city filter, while the search endpoint
+/// matches `businesses.category_id` against the 69-slug curated taxonomy. The app's filter list
+/// therefore showed Google names that never matched the search, and most curated slugs returned 0.
+///
+/// Now the list is the curated taxonomy (`businesses` → `directory_categories`), filtered to the
+/// requested city, so every entry the app offers has listings behind it and its `slug` is exactly
+/// what `search?category=<slug>` accepts. `name` is kept for display; `slug` is the search key.
+pub async fn list_categories(
+    State(state): State<AppState>,
+    Query(q): Query<CityQuery>,
+) -> ApiResult<Json<Value>> {
+    let city = q.city.unwrap_or_default().trim().to_string();
     let rows = sqlx::query(
-        "SELECT category, cnt FROM ( \
-           SELECT category, COUNT(*) AS cnt \
-           FROM business_listings \
-           WHERE category IS NOT NULL \
-           GROUP BY category \
-         ) t \
-         ORDER BY \
-           CASE t.category \
-             WHEN 'Restaurant' THEN 1 WHEN 'Fitness Studio' THEN 2 WHEN 'Day Spa' THEN 3 \
-             WHEN 'Dentist' THEN 4 WHEN 'Real Estate Agent' THEN 5 WHEN 'Hair Salon' THEN 6 \
-             WHEN 'Auto Repair' THEN 7 WHEN 'Plumber' THEN 8 \
-             ELSE 100 \
-           END ASC,\
-           t.cnt DESC",
+        "SELECT dc.slug AS slug, dc.name AS name, count(b.id) AS cnt \
+         FROM businesses b \
+         JOIN directories d ON d.id = b.directory_id \
+         LEFT JOIN directory_categories dc ON dc.id = b.category_id \
+         WHERE dc.slug IS NOT NULL \
+           AND ($1 = '' OR d.slug = $1) \
+         GROUP BY dc.slug, dc.name \
+         ORDER BY cnt DESC, dc.name",
     )
+    .bind(&city)
     .fetch_all(&state.db)
     .await?;
 
@@ -397,7 +415,8 @@ pub async fn list_categories(State(state): State<AppState>) -> ApiResult<Json<Va
         .iter()
         .map(|r| {
             json!({
-                "name": r.try_get::<String, _>("category").unwrap_or_default(),
+                "name": r.try_get::<String, _>("name").unwrap_or_default(),
+                "slug": r.try_get::<String, _>("slug").unwrap_or_default(),
                 "count": r.try_get::<i64, _>("cnt").unwrap_or(0),
             })
         })
@@ -431,6 +450,7 @@ pub async fn search_listings(
     let category = params.category.unwrap_or_default().trim().to_string();
     let city = params.city.unwrap_or_default().trim().to_string();
     let (lat, lng, radius) = (params.lat, params.lng, params.radius);
+    let has_deal = params.has_deal;
 
     // A blank box is not a filter: with nothing to search on, answer empty rather than list everything.
     // A CITY alone IS a filter (browse that city / its centre-radius catchment), so it keeps the query live.
@@ -466,7 +486,14 @@ pub async fn search_listings(
                             power(sin(radians((COALESCE(b.latitude, b.lat) - $4) / 2)), 2) \
                           + cos(radians($4)) * cos(radians(COALESCE(b.latitude, b.lat))) \
                             * power(sin(radians((COALESCE(b.longitude, b.lng) - $5) / 2)), 2) \
-                      )) <= $6))"
+                      )) <= $6)) \
+             AND ($7::boolean IS NOT TRUE OR EXISTS ( \
+                      SELECT 1 FROM deals de2 \
+                      WHERE de2.business_id = b.id \
+                        AND de2.is_active = true \
+                        AND de2.status = 'active' \
+                        AND (de2.start_date IS NULL OR de2.start_date <= NOW()) \
+                        AND (de2.end_date IS NULL OR de2.end_date >= NOW())))"
         };
     }
 
@@ -483,12 +510,18 @@ pub async fn search_listings(
     .bind(lat)
     .bind(lng)
     .bind(radius)
+    .bind(has_deal)
     .fetch_one(&state.db)
     .await?;
 
     let rows = sqlx::query(concat!(
         "SELECT b.id, b.name, b.slug, b.description, b.address, b.city, b.state, b.phone, \
                 b.rating, b.review_count, b.claimed, \
+                EXISTS (SELECT 1 FROM deals de3 \
+                        WHERE de3.business_id = b.id AND de3.is_active = true \
+                          AND de3.status = 'active' \
+                          AND (de3.start_date IS NULL OR de3.start_date <= NOW()) \
+                          AND (de3.end_date IS NULL OR de3.end_date >= NOW())) AS has_deal, \
                 COALESCE(b.latitude, b.lat)  AS latitude, \
                 COALESCE(b.longitude, b.lng) AS longitude, \
                 b.images, b.logo_url, b.cover_url, \
@@ -501,7 +534,7 @@ pub async fn search_listings(
         search_filter!(),
         " \
          ORDER BY b.rating DESC NULLS LAST, b.review_count DESC NULLS LAST, b.name ASC \
-         LIMIT $7 OFFSET $8"
+         LIMIT $8 OFFSET $9"
     ))
     .bind(&search_term)
     .bind(&category)
@@ -509,6 +542,7 @@ pub async fn search_listings(
     .bind(lat)
     .bind(lng)
     .bind(radius)
+    .bind(has_deal)
     .bind(per_page as i64)
     .bind(offset(page, per_page) as i64)
     .fetch_all(&state.db)
@@ -549,6 +583,7 @@ pub async fn search_listings(
     .bind(lat)
     .bind(lng)
     .bind(radius)
+    .bind(has_deal)
     .fetch_all(&state.db)
     .await?;
 

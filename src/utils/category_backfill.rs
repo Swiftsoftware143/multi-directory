@@ -12,6 +12,7 @@
 //! and reported instead.
 
 use crate::utils::category_guard::{self, Verdict};
+use crate::utils::google_category;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
@@ -311,6 +312,7 @@ struct Listing {
     website: String,
     address: String,
     category: String,
+    category_slug: String,
     dir_city: String,
 }
 
@@ -343,7 +345,8 @@ async fn load_listings(db: &PgPool) -> Result<Vec<Listing>, sqlx::Error> {
         "SELECT b.id, b.directory_id, b.name, coalesce(b.place_id, '') AS place_id, \
                 coalesce(b.phone, '') AS phone, coalesce(b.website, '') AS website, \
                 coalesce(b.address, '') AS address, \
-                coalesce(dc.name, '') AS category, coalesce(d.city, '') AS dir_city \
+                coalesce(dc.name, '') AS category, coalesce(dc.slug, '') AS category_slug, \
+                coalesce(d.city, '') AS dir_city \
          FROM businesses b \
          LEFT JOIN directory_categories dc ON dc.id = b.category_id \
          LEFT JOIN directories d ON d.id = b.directory_id \
@@ -363,6 +366,7 @@ async fn load_listings(db: &PgPool) -> Result<Vec<Listing>, sqlx::Error> {
             website: row.try_get("website").unwrap_or_default(),
             address: row.try_get("address").unwrap_or_default(),
             category: row.try_get("category").unwrap_or_default(),
+            category_slug: row.try_get("category_slug").unwrap_or_default(),
             dir_city: row.try_get("dir_city").unwrap_or_default(),
         })
         .collect())
@@ -458,6 +462,140 @@ pub async fn run(db: &PgPool, apply: bool) -> Result<(Report, Vec<Change>), sqlx
     }
 
     Ok((report, changes))
+}
+
+/// One-shot re-file of listings typed into a generic food bucket (or no bucket at all) when their
+/// cached provider types name a SPECIFIC curated slug (kanban t_93996ee5 — David's 1.0.7 audit).
+///
+/// The importer was blind to cuisine-specific Google types (`mexican_restaurant`, `steak_house`,
+/// `fine_dining_restaurant`, …) so restaurants landed in `american` / `food-drink`, and the curated
+/// cuisine slugs returned 0 businesses. This pass reads the EXACT cached type via
+/// `google_category::google_type_to_slug` and moves a row OUT of a generic bucket (or NULL) into the
+/// specific slug the type names. It never moves a row between specific slugs, so a deliberate
+/// decision is never overridden. With `apply` false nothing is written.
+#[derive(Debug, Default)]
+pub struct MapReport {
+    pub scanned: usize,
+    pub no_types: usize,
+    pub already_correct: usize,
+    pub kept_specific: usize,
+    pub mapped: usize,
+    pub refiled: usize,
+    pub unresolved: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct Refile {
+    pub name: String,
+    pub from: String,
+    pub to: String,
+    pub evidence: String,
+}
+
+impl Refile {
+    pub fn line(&self) -> String {
+        format!(
+            "{:<16} -> {:<26} {:<46} [{}]",
+            if self.from.is_empty() {
+                "(none)"
+            } else {
+                &self.from
+            },
+            self.to,
+            self.name.chars().take(46).collect::<String>(),
+            self.evidence
+        )
+    }
+}
+
+/// The first cached type that names a curated slug, in provider order. Specific cuisine types win
+/// because Google returns them ahead of the generic `restaurant`; when both are present the
+/// specific one is the first `google_type_to_slug` hit.
+fn target_slug(types: &[String]) -> Option<&'static str> {
+    types
+        .iter()
+        .find_map(|t| google_category::google_type_to_slug(t))
+}
+
+pub async fn map_google_types(
+    db: &PgPool,
+    apply: bool,
+) -> Result<(MapReport, Vec<Refile>), sqlx::Error> {
+    let listings = load_listings(db).await?;
+    let places = PlaceIndex::load(db).await?;
+
+    let mut report = MapReport {
+        scanned: listings.len(),
+        ..Default::default()
+    };
+    let mut refiles: Vec<Refile> = Vec::new();
+    // (business_id, target_slug, current_slug) — the current slug is only for the copy rewrite.
+    let mut pending: Vec<(Uuid, &'static str, String)> = Vec::new();
+
+    for row in &listings {
+        let types = row.types(&places);
+        let Some(target) = target_slug(&types) else {
+            report.no_types += 1;
+            continue;
+        };
+        let current = row.category_slug.trim();
+        if current == target {
+            report.already_correct += 1;
+            continue;
+        }
+        // Only move OUT of a generic bucket (or no bucket). Never between specific slugs.
+        if !current.is_empty() && !google_category::is_generic_slug(current) {
+            report.kept_specific += 1;
+            continue;
+        }
+        report.mapped += 1;
+        refiles.push(Refile {
+            name: row.name.clone(),
+            from: current.to_string(),
+            to: target.to_string(),
+            evidence: types
+                .iter()
+                .find(|t| google_category::google_type_to_slug(t) == Some(target))
+                .cloned()
+                .unwrap_or_else(|| target.to_string()),
+        });
+        pending.push((row.id, target, current.to_string()));
+    }
+
+    if !apply {
+        return Ok((report, refiles));
+    }
+
+    for (id, target, _current) in pending {
+        let target_id: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM directory_categories WHERE lower(slug) = lower($1) LIMIT 1",
+        )
+        .bind(target)
+        .fetch_optional(db)
+        .await?;
+        let Some(target_id) = target_id else {
+            report.unresolved += 1;
+            continue;
+        };
+        let updated = sqlx::query(
+            "UPDATE businesses \
+                SET category_id = $2, updated_at = NOW(), content_updated_at = NOW() \
+              WHERE id = $1 AND COALESCE(is_active, true) \
+                AND category_id IS DISTINCT FROM $2",
+        )
+        .bind(id)
+        .bind(target_id)
+        .execute(db)
+        .await
+        .map(|r| r.rows_affected())
+        .unwrap_or(0);
+        if updated == 0 {
+            continue;
+        }
+        report.refiled += 1;
+    }
+
+    Ok((report, refiles))
 }
 
 /// The truth rule applied to the whole corpus: a listing whose trade no identity-grade evidence

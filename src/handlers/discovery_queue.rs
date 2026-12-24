@@ -25,6 +25,7 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use crate::error::{ApiResult, AppError};
+use crate::utils::google_category;
 use crate::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -217,6 +218,27 @@ pub(crate) async fn map_category(
         let tl = t.to_lowercase();
         if tl == "point_of_interest" || tl == "establishment" {
             continue;
+        }
+        // Precise cuisine/niche type → curated slug (t_93996ee5). An exact match beats the loose
+        // hint/name fallbacks below, so a `mexican_restaurant` is filed under Mexican, not the
+        // generic Food & Drink / American bucket it used to fall into.
+        if let Some(slug) = google_category::google_type_to_slug(t) {
+            let hit: Option<(Uuid, String)> = sqlx::query_as::<_, (Uuid, String)>(
+                "SELECT id, name FROM directory_categories \
+                 WHERE lower(slug) = lower($1) AND (directory_id IS NULL OR directory_id = $2) \
+                 ORDER BY directory_id NULLS LAST LIMIT 1",
+            )
+            .bind(slug)
+            .bind(directory_id)
+            .fetch_optional(&s.db)
+            .await
+            .ok()
+            .flatten();
+            if let Some((id, name)) = hit {
+                if !crate::utils::category_guard::contradicts(biz_name, types, &name) {
+                    return (Some(id), Some(name));
+                }
+            }
         }
         let hints: Vec<String> = TYPE_HINTS
             .iter()
