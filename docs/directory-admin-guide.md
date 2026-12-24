@@ -82,6 +82,8 @@ The rules currently shipped:
 
 **Every one of those numbers is a per-programme setting, not a constant.** Edit them in the admin panel's **⭐ Loyalty Programmes** card — earn rate, redemption cap %, minimum balance to redeem, whether free items earn nothing, and the currency's name and icon, plus the per-check-in, per-visit and per-redemption rates. A programme can be scoped to one directory or a whole network, so another directory could call its currency something else and run different numbers — same code, different settings. A "Loyalty Terms" legal page can also be published per directory (see Legal Pages above).
 
+**Enrolling a business** is what turns its ZaarCash 💎 badge on. In the loyalty admin panel open **Participating Businesses**, pick the business from the **Enroll a business** dropdown and press **Enroll in loyalty**; the badge then appears on its listing in search and on the public loyalty list. To switch the badge back off, press **De-enroll** on its row.
+
 ## Branding
 Custom colors, logos, favicon per directory.
 
