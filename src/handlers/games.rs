@@ -221,6 +221,17 @@ async fn write_ledger(
     event_key: &str,
     amount: i32,
 ) -> Result<Uuid, AppError> {
+    // loy_wallets FKs loy_programs(directory_id); a signed-in player in a directory that has not
+    // locked a loyalty mode yet has no program row, which made the wallet insert violate
+    // loy_wallets_directory_id_fkey (games 500 in every city but palm-bay). Seed the parent row
+    // (default `offers_only`) first — ON CONFLICT leaves an already-chosen mode untouched.
+    sqlx::query(
+        "INSERT INTO loy_programs (directory_id, currency_name, currency_icon, mode) \
+         VALUES ($1, 'ZaarCash', '💎', 'offers_only') ON CONFLICT (directory_id) DO NOTHING",
+    )
+    .bind(directory_id)
+    .execute(&mut *conn)
+    .await?;
     sqlx::query("INSERT INTO loy_wallets (directory_id, user_id, pool) VALUES ($1, $2, 'network') ON CONFLICT DO NOTHING")
         .bind(directory_id)
         .bind(visitor_account_id)
