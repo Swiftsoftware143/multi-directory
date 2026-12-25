@@ -123,9 +123,14 @@ fn shell_chrome(slug: Option<&str>, label: &str) -> String {
     )
 }
 
-/// The ZaarHub assistant share link ("Chat with Zara") — the same bot every city publication
-/// site links to. The apex site footer carries it so a visitor can always reach the assistant.
-const CHAT_BOT_URL: &str = "https://www.newoaks.ai/share/4a7eec943e374dc685b8674b39030b2d";
+/// The official NewOaks "Zara" chat widget (bottom-right). Same embed as
+/// swiftimpactsolutions.com, ZaarHub bot id; `chatModeOnly` keeps it to the chat surface.
+const NEWOAKS_EMBED: &str = r#"<script>window.chatpilotConfig = { chatbotId: "4a7eec943e374dc685b8674b39030b2d", domain: "https://www.newoaks.ai", chatModeOnly: true }</script>
+<script src="https://www.newoaks.ai/embed.min.js" charset="utf-8" defer></script>"#;
+
+/// ADASwift accessibility widget (bottom-left). The loader no-ops until the "ZaarHub" client
+/// is activated (currently 404 "No client found for domain"), so it is safe to ship now.
+const ADA_LOADER: &str = r#"<script src="https://app.adaswift.com/widget/loader.js" data-domain="zaarhub.com" async></script>"#;
 
 /// Build footer HTML from DB — loads site config + legal pages marked show_in_footer
 async fn footer_html(pool: &sqlx::PgPool) -> String {
@@ -144,10 +149,7 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
     .map_err(|e| eprintln!("zaarhub_ssr: footer legal-page links query failed: {e}"))
     .unwrap_or_default();
 
-    let mut links = format!(
-        "<a href=\"{}\" target=\"_blank\" rel=\"noopener\">💬 Chat with Zara</a><a href=\"/zaarhub\">Cities</a>",
-        h(CHAT_BOT_URL)
-    );
+    let mut links = "<a href=\"/zaarhub\">Cities</a>".to_string();
     for r in &rows {
         let slug: String = r.try_get("slug").unwrap_or_default();
         let title: String = r.try_get("title").unwrap_or_default();
@@ -400,6 +402,7 @@ footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}footer
 @media(max-width:600px){{.picks-grid{{grid-template-columns:1fr}}.city-grid{{grid-template-columns:1fr}}}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+{new_oaks}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -412,6 +415,7 @@ footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}footer
 {explore}
 {footer}
 {cookie_banner}
+{ada}
 </body>
 </html>"#,
         hero = hero_html,
@@ -427,6 +431,8 @@ footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}footer
         crumbs = crumb_bar(&[("ZaarHub", "/"), ("Cities", "")]),
         footer = footer,
         cookie_banner = COOKIE_BANNER,
+        new_oaks = NEWOAKS_EMBED,
+        ada = ADA_LOADER,
         shell = shell_chrome(None, ""),
     ))
 }
@@ -767,6 +773,7 @@ footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{c
 @media(max-width:600px){{.detail-header{{flex-direction:column;align-items:center;text-align:center}}.offer-grid{{grid-template-columns:1fr}}}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+{new_oaks}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -779,6 +786,7 @@ footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{c
 </div>
 {footer}
 {cookie_banner}
+{ada}
 </body></html>"#,
         title = h(&page_title),
         desc = h(&desc.unwrap_or_default()),
@@ -805,6 +813,8 @@ footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{c
         offers_html = offers_html,
         footer = footer,
         cookie_banner = COOKIE_BANNER,
+        new_oaks = NEWOAKS_EMBED,
+        ada = ADA_LOADER,
         shell = shell_chrome(Some(&slug), &city_name),
     ))
     .into_response()
@@ -943,6 +953,7 @@ footer a{{color:#157D97;text-decoration:none}}
 .footer-links a{{font-weight:500}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+{new_oaks}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -953,6 +964,7 @@ footer a{{color:#157D97;text-decoration:none}}
 {explore}
 {footer}
 {cookie_banner}
+{ada}
 </body></html>"#,
             title = h(&title),
             slug = h(&slug),
@@ -961,6 +973,8 @@ footer a{{color:#157D97;text-decoration:none}}
             explore = explore_section(&legal_links),
             footer = footer,
             cookie_banner = COOKIE_BANNER,
+            new_oaks = NEWOAKS_EMBED,
+            ada = ADA_LOADER,
             shell = shell_chrome(None, ""),
         )),
     )
