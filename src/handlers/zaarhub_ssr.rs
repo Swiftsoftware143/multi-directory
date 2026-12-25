@@ -125,12 +125,12 @@ fn shell_chrome(slug: Option<&str>, label: &str) -> String {
 
 /// The official NewOaks "Zara" chat widget (bottom-right). Same embed as
 /// swiftimpactsolutions.com, ZaarHub bot id; `chatModeOnly` keeps it to the chat surface.
-const NEWOAKS_EMBED: &str = r#"<script>window.chatpilotConfig = { chatbotId: "4a7eec943e374dc685b8674b39030b2d", domain: "https://www.newoaks.ai", chatModeOnly: true }</script>
+pub(crate) const NEWOAKS_EMBED: &str = r#"<script>window.chatpilotConfig = { chatbotId: "4a7eec943e374dc685b8674b39030b2d", domain: "https://www.newoaks.ai", chatModeOnly: true }</script>
 <script src="https://www.newoaks.ai/embed.min.js" charset="utf-8" defer></script>"#;
 
 /// ADASwift accessibility widget (bottom-left). The loader no-ops until the "ZaarHub" client
 /// is activated (currently 404 "No client found for domain"), so it is safe to ship now.
-const ADA_LOADER: &str = r#"<script src="https://app.adaswift.com/widget/loader.js" data-domain="zaarhub.com" async></script>"#;
+pub(crate) const ADA_LOADER: &str = r#"<script src="https://app.adaswift.com/widget/loader.js" data-domain="zaarhub.com" async></script>"#;
 
 /// Build footer HTML from DB — loads site config + legal pages marked show_in_footer
 async fn footer_html(pool: &sqlx::PgPool) -> String {

@@ -230,6 +230,7 @@ pub async fn render_rfq_marketplace(
 <link rel="canonical" href="https://zaarhub.com/rfq-marketplace">
 <style>{css}</style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+{new_oaks}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -245,6 +246,7 @@ pub async fn render_rfq_marketplace(
 </div>
 {footer}
 {cookie_banner}
+{ada}
 </body>
 </html>"#,
         css = SHARED_CSS,
@@ -252,6 +254,8 @@ pub async fn render_rfq_marketplace(
         content = content,
         footer = footer,
         cookie_banner = COOKIE_BANNER,
+        new_oaks = crate::handlers::zaarhub_ssr::NEWOAKS_EMBED,
+        ada = crate::handlers::zaarhub_ssr::ADA_LOADER,
     ))
 }
 
@@ -342,6 +346,7 @@ pub async fn render_coop_hub(State(state): State<AppState>) -> impl axum::respon
 <link rel="canonical" href="https://zaarhub.com/coop-hub">
 <style>{css}</style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+{new_oaks}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -357,6 +362,7 @@ pub async fn render_coop_hub(State(state): State<AppState>) -> impl axum::respon
 </div>
 {footer}
 {cookie_banner}
+{ada}
 </body>
 </html>"#,
         css = SHARED_CSS,
@@ -364,6 +370,8 @@ pub async fn render_coop_hub(State(state): State<AppState>) -> impl axum::respon
         content = content,
         footer = footer,
         cookie_banner = COOKIE_BANNER,
+        new_oaks = crate::handlers::zaarhub_ssr::NEWOAKS_EMBED,
+        ada = crate::handlers::zaarhub_ssr::ADA_LOADER,
     ))
 }
 
@@ -459,6 +467,7 @@ pub async fn render_lead_exchange(
 <link rel="canonical" href="https://zaarhub.com/lead-exchange">
 <style>{css}</style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+{new_oaks}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -474,6 +483,7 @@ pub async fn render_lead_exchange(
 </div>
 {footer}
 {cookie_banner}
+{ada}
 </body>
 </html>"#,
         css = SHARED_CSS,
@@ -481,5 +491,7 @@ pub async fn render_lead_exchange(
         content = content,
         footer = footer,
         cookie_banner = COOKIE_BANNER,
+        new_oaks = crate::handlers::zaarhub_ssr::NEWOAKS_EMBED,
+        ada = crate::handlers::zaarhub_ssr::ADA_LOADER,
     ))
 }

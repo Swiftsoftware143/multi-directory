@@ -1323,6 +1323,7 @@ fn shell_start(
 {head}<style>{theme_root}
 {css}</style>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{new_oaks}
 </head>
 <body>
 {topbar}
@@ -1336,6 +1337,7 @@ fn shell_start(
         nav = nav,
         topbar = public_topbar(site_name, dir_label),
         newsletter = newsletter_block(dir_label),
+        new_oaks = crate::handlers::zaarhub_ssr::NEWOAKS_EMBED,
     )
 }
 
@@ -1360,11 +1362,12 @@ fn shell_end(site_name: &str, hq: Option<&str>) -> String {
 <a href=\"/distributor\">Supplier login</a>\
 <a href=\"https://l.zaarhub.com/terms-condition\">Terms</a>\
 <a href=\"https://l.zaarhub.com/privacy-policy\">Privacy</a></div>\
-{hq_line}<p>\u{00a9} {year} {site} \u{2014} local business directory</p></footer></body></html>",
+{hq_line}<p>\u{00a9} {year} {site} \u{2014} local business directory</p></footer>{ada}</body></html>",
         js = NEWSLETTER_JS,
         hq_line = hq_line,
         year = chrono::Utc::now().format("%Y"),
-        site = h(site_name)
+        site = h(site_name),
+        ada = crate::handlers::zaarhub_ssr::ADA_LOADER
     )
 }
 
