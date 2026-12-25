@@ -726,6 +726,15 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 </style>
 <script>window.chatpilotConfig = { chatbotId: "4a7eec943e374dc685b8674b39030b2d", domain: "https://www.newoaks.ai", chatModeOnly: true }</script>
 <script src="https://www.newoaks.ai/embed.min.js" charset="utf-8" defer></script>
+<style>
+/* Mobile: raise the NewOaks chat bubble + ADA button above the fixed bottom tab bar
+   (.zh-bottom-nav, 67px tall) so neither ever covers a nav tab. Both widgets are
+   inline-styled, so the override needs !important on the exact selectors. */
+@media (max-width:768px){
+  #adas-widget-btn{ bottom: 84px !important; }
+  div[aria-label="Chatbot Bubble Switch"]{ bottom: 112px !important; }
+}
+</style>
 </head>
 <body>
 <!--ZH-NAV-->
