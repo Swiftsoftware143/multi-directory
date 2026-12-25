@@ -186,6 +186,15 @@ pub fn create_router(s: AppState) -> Router {
             post(loyalty_reward_bank::load_codes),
         )
         .route(
+            "/admin/reward-bank/items/:id/image",
+            post(loyalty_reward_bank::upload_item_image)
+                .delete(loyalty_reward_bank::delete_item_image),
+        )
+        .route(
+            "/loyalty/reward-bank/items/:item_id/image",
+            get(loyalty_reward_bank::serve_item_image),
+        )
+        .route(
             "/admin/reward-bank/providers/:id",
             put(loyalty_reward_bank::set_provider),
         )

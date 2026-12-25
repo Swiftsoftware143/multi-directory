@@ -213,6 +213,13 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
         "/directories/:slug/loyalty/rewards/public",
         "public-loyalty-reward-shelf",
     ),
+    // The official product visual behind a shelf reward (kanban t_e46b735d). The public rewards
+    // shelf emits this path as image_url; a logged-out shopper must be able to load the art.
+    (
+        "GET",
+        "/loyalty/reward-bank/items/:item_id/image",
+        "public-loyalty-reward-bank-item-image",
+    ),
     // The directory's ACTIVE enrolled loyalty businesses (id/name/slug/multiplier) for the
     // ZaarHub app + website to badge listings without N detail calls. Public read only — no
     // member wallet, no business secret, just the enrolment flag + tier multiplier (t_42476493).
@@ -873,10 +880,12 @@ mod tests {
         // handlers read the optional visitor token; PUT /games/leaderboard/me stays private).
         // plus the public loyalty business list (GET /directories/:slug/loyalty/businesses/public —
         // the directory's active enrolled businesses for app/website listing badges; t_42476493).
+        // plus the public reward-bank item image (GET /loyalty/reward-bank/items/:item_id/image —
+        // the official product visual behind a shelf reward; kanban t_e46b735d).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            185,
-            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list)"
+            186,
+            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image)"
         );
     }
 }

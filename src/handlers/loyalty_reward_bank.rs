@@ -17,8 +17,10 @@ use crate::error::{ApiResult, AppError};
 use crate::handlers::tenant_scope::{claims_from_headers, is_platform_operator};
 use crate::AppState;
 use axum::{
+    body::Body,
     extract::{Path, Query, State},
-    http::HeaderMap,
+    http::{header, HeaderMap, StatusCode},
+    response::Response,
     Json,
 };
 use serde::Deserialize;
@@ -57,8 +59,9 @@ pub async fn list_bank(State(s): State<AppState>, headers: HeaderMap) -> ApiResu
             'items', (SELECT COALESCE(jsonb_agg(to_jsonb(b) || jsonb_build_object(
                 'stock', CASE WHEN b.delivery = 'code' THEN
                     (SELECT COUNT(*) FROM loy_bank_codes k WHERE k.item_id = b.id AND k.redemption_id IS NULL) END,
-                'given', (SELECT COUNT(*) FROM loy_redemptions r WHERE r.item_id = b.id AND r.status <> 'rejected')
-            ) ORDER BY b.kind, b.value_label), '[]') FROM loy_bank_items b))",
+                'given', (SELECT COUNT(*) FROM loy_redemptions r WHERE r.item_id = b.id AND r.status <> 'rejected'),
+                'image_url', CASE WHEN img.item_id IS NULL THEN NULL ELSE '/api/v1/loyalty/reward-bank/items/' || b.id::text || '/image' END
+            ) ORDER BY b.kind, b.value_label), '[]') FROM loy_bank_items b LEFT JOIN loy_bank_item_images img ON img.item_id = b.id))",
     )
     .fetch_one(&s.service_db)
     .await?;
@@ -326,6 +329,159 @@ pub async fn set_provider(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    Ok(Json(json!({"ok": true})))
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REWARD BANK ITEM IMAGES — official product visuals (kanban t_e46b735d)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Recognise the image content type from the BYTES themselves (magic bytes), never the caller's
+/// claimed Content-Type or the filename alone. Stored bytes are served back under the sniffed type.
+fn sniff_image_type(bytes: &[u8], fname: &str) -> String {
+    if bytes.len() >= 8 && bytes[..8] == *b"\x89PNG\r\n\x1a\n" {
+        return "image/png".to_string();
+    }
+    if bytes.len() >= 3 && bytes[..3] == *b"\xff\xd8\xff" {
+        return "image/jpeg".to_string();
+    }
+    if bytes.len() >= 12 && bytes[..4] == *b"RIFF" && bytes[8..12] == *b"WEBP" {
+        return "image/webp".to_string();
+    }
+    if bytes.len() >= 6 && (bytes[..6] == *b"GIF87a" || bytes[..6] == *b"GIF89a") {
+        return "image/gif".to_string();
+    }
+    let ext = std::path::Path::new(fname)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    match ext.as_str() {
+        "png" => "image/png".to_string(),
+        "jpg" | "jpeg" => "image/jpeg".to_string(),
+        "webp" => "image/webp".to_string(),
+        "gif" => "image/gif".to_string(),
+        _ => "application/octet-stream".to_string(),
+    }
+}
+
+/// GET /loyalty/reward-bank/items/:item_id/image — serve an item's official visual.
+///
+/// PUBLIC: a logged-out shopper browsing the reward shelf must be able to load the art, so this
+/// route sits on the public allowlist and the handler needs no claims. The row's presence is the
+/// flag — no row means 404 (never a redirect or a placeholder), which is how the mobile app knows
+/// to fall back to its icon.
+pub async fn serve_item_image(
+    State(s): State<AppState>,
+    Path(item_id): Path<Uuid>,
+) -> Result<Response, AppError> {
+    let row: Option<(String, Vec<u8>)> =
+        sqlx::query_as("SELECT content_type, bytes FROM loy_bank_item_images WHERE item_id = $1")
+            .bind(item_id)
+            .fetch_optional(&s.db)
+            .await?;
+
+    let Some((content_type, bytes)) = row else {
+        return Err(AppError::NotFound("Image".into()));
+    };
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "public, max-age=31536000, immutable")
+        .body(Body::from(bytes))
+        .map_err(|e| AppError::Internal(format!("could not build the image response: {e}")))
+}
+
+/// POST /admin/reward-bank/items/:item_id/image — replace an item's visual (multipart field
+/// `image`). The bytes are stored in the DB; a re-upload replaces the row in place.
+pub async fn upload_item_image(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(item_id): Path<Uuid>,
+    mut multipart: axum::extract::Multipart,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    need_operator(&claims)?;
+
+    let mut bytes: Option<Vec<u8>> = None;
+    let mut fname = String::new();
+    while let Ok(Some(field)) = multipart.next_field().await {
+        if field.name().map(|n| n == "image").unwrap_or(false) {
+            fname = field.file_name().unwrap_or("").to_string();
+            let data = field.bytes().await.unwrap_or_default();
+            if !data.is_empty() {
+                bytes = Some(data.to_vec());
+            }
+        }
+    }
+
+    let Some(bytes) = bytes else {
+        return Err(AppError::BadRequest("Provide an 'image' field".into()));
+    };
+    if bytes.len() > 8 * 1024 * 1024 {
+        return Err(AppError::Validation("Image must be under 8 MB".into()));
+    }
+
+    let content_type = sniff_image_type(&bytes, &fname);
+
+    // Verify the item exists before storing (a clear 404 beats a dangling FK error).
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM loy_bank_items WHERE id = $1)")
+            .bind(item_id)
+            .fetch_one(&s.service_db)
+            .await?;
+    if !exists {
+        return Err(AppError::NotFound("Item".into()));
+    }
+
+    sqlx::query(
+        "INSERT INTO loy_bank_item_images (item_id, content_type, bytes) VALUES ($1, $2, $3)
+         ON CONFLICT (item_id) DO UPDATE SET content_type = EXCLUDED.content_type, bytes = EXCLUDED.bytes, updated_at = now()",
+    )
+    .bind(item_id)
+    .bind(&content_type)
+    .bind(&bytes)
+    .execute(&s.service_db)
+    .await?;
+
+    sqlx::query(
+        "INSERT INTO loy_audit (actor, action, detail) VALUES ($1, 'bank.item_image_uploaded', $2)",
+    )
+    .bind(&claims.sub)
+    .bind(json!({"item": item_id, "content_type": content_type, "bytes": bytes.len()}))
+    .execute(&s.service_db)
+    .await?;
+
+    Ok(Json(json!({
+        "item_id": item_id,
+        "image_url": format!("/api/v1/loyalty/reward-bank/items/{item_id}/image")
+    })))
+}
+
+/// DELETE /admin/reward-bank/items/:item_id/image — remove an item's visual. The public rewards API
+/// then emits a NULL image_url for it and the app falls back to its icon.
+pub async fn delete_item_image(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(item_id): Path<Uuid>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_of(&s, &headers)?;
+    need_operator(&claims)?;
+
+    sqlx::query("DELETE FROM loy_bank_item_images WHERE item_id = $1")
+        .bind(item_id)
+        .execute(&s.service_db)
+        .await?;
+
+    sqlx::query(
+        "INSERT INTO loy_audit (actor, action, detail) VALUES ($1, 'bank.item_image_removed', $2)",
+    )
+    .bind(&claims.sub)
+    .bind(json!({"item": item_id}))
+    .execute(&s.service_db)
+    .await?;
+
     Ok(Json(json!({"ok": true})))
 }
 

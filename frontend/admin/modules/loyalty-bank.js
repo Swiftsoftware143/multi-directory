@@ -172,18 +172,56 @@ MDAdmin.queue(function () {
       var host = document.getElementById('bank-list');
       if (!items.length) { host.innerHTML = '<div style="font-size:.8rem;color:var(--text-secondary)">No bank items.</div>'; lbStatus('bank-status', 'Loaded', true); return; }
       host.innerHTML = '<table style="width:100%;font-size:.8rem;border-collapse:collapse"><thead><tr>' +
-        ['Reward', 'Fulfiller', 'Value', 'Delivery', 'Stock', 'Given', 'Status'].map(function (h) { return '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid var(--border)">' + h + '</th>'; }).join('') +
+        ['Reward', 'Fulfiller', 'Value', 'Delivery', 'Stock', 'Given', 'Status', 'Image'].map(function (h) { return '<th style="text-align:left;padding:4px 6px;border-bottom:1px solid var(--border)">' + h + '</th>'; }).join('') +
         '</tr></thead><tbody>' +
         items.map(function (it) {
+          var thumb = it.image_url
+            ? '<img src="' + it.image_url + '" alt="visual" style="height:32px;border-radius:4px;display:block;margin-bottom:2px">'
+            : '<span style="font-size:.7rem;color:var(--text-tertiary)">(none)</span>';
+          var imageCell = thumb +
+            '<input type="file" accept="image/*" id="bimg-' + it.id + '" style="font-size:.7rem;max-width:120px">' +
+            '<div style="margin-top:2px">' +
+            '<button type="button" onclick="__bankUploadImage(\'' + it.id + '\')">' + (it.image_url ? 'Replace' : 'Upload') + '</button>' +
+            (it.image_url ? ' <button type="button" onclick="__bankRemoveImage(\'' + it.id + '\')">Remove</button>' : '') +
+            '</div>';
           return '<tr><td style="padding:4px 6px">' + it.name + '</td>' +
             '<td style="padding:4px 6px">' + (it.provider_id || '') + '</td>' +
             '<td style="padding:4px 6px">' + (it.value_label || '') + '</td>' +
             '<td style="padding:4px 6px">' + (it.delivery || '') + '</td>' +
             '<td style="padding:4px 6px">' + (it.stock == null ? '—' : it.stock) + '</td>' +
             '<td style="padding:4px 6px">' + (it.given || 0) + '</td>' +
-            '<td style="padding:4px 6px">' + (it.active ? '🟢 live' : (it.verified_at ? '⏸ paused' : '⭕ unverified')) + '</td></tr>';
+            '<td style="padding:4px 6px">' + (it.active ? '🟢 live' : (it.verified_at ? '⏸ paused' : '⭕ unverified')) + '</td>' +
+            '<td style="padding:4px 6px">' + imageCell + '</td></tr>';
         }).join('') + '</tbody></table>';
       lbStatus('bank-status', 'Loaded', true);
+    }).catch(function (e) { lbStatus('bank-status', e.message, false); });
+  };
+});
+
+/* Reward Bank item image — upload/replace/remove (kanban t_e46b735d) */
+MDAdmin.queue(function () {
+  window.__bankUploadImage = function (id) {
+    var f = document.getElementById('bimg-' + id);
+    if (!f || !f.files.length) { lbStatus('bank-status', 'Choose an image file first.', false); return; }
+    var fd = new FormData();
+    fd.append('image', f.files[0]);
+    var authToken = window.token || localStorage.getItem('md_admin_token');
+    fetch(API_BASE + '/admin/reward-bank/items/' + encodeURIComponent(id) + '/image', {
+      method: 'POST', headers: { 'Authorization': 'Bearer ' + authToken }, body: fd
+    }).then(function (res) {
+      if (!res.ok) return res.json().then(function (d) { throw new Error(d.message || ('Failed ' + res.status)); });
+      showToast('Item image saved');
+      window.__bankLoad();
+    }).catch(function (e) { lbStatus('bank-status', e.message, false); });
+  };
+  window.__bankRemoveImage = function (id) {
+    var authToken = window.token || localStorage.getItem('md_admin_token');
+    fetch(API_BASE + '/admin/reward-bank/items/' + encodeURIComponent(id) + '/image', {
+      method: 'DELETE', headers: { 'Authorization': 'Bearer ' + authToken }
+    }).then(function (res) {
+      if (!res.ok) return res.json().then(function (d) { throw new Error(d.message || ('Failed ' + res.status)); });
+      showToast('Item image removed');
+      window.__bankLoad();
     }).catch(function (e) { lbStatus('bank-status', e.message, false); });
   };
 });

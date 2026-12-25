@@ -161,8 +161,8 @@ pub async fn public_rewards(
     let _directory_id = directory_id_by_slug(&s.db, &slug).await?;
     let rows: Value = sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(to_jsonb(r) || jsonb_build_object(
-            'items', (SELECT jsonb_agg(jsonb_build_object('level', t.level, 'item', to_jsonb(i) || jsonb_build_object('provider', p.name)) ORDER BY t.level)
-                       FROM loy_reward_tiers t JOIN loy_bank_items i ON i.id = t.item_id JOIN loy_providers p ON p.id = i.provider_id
+            'items', (SELECT jsonb_agg(jsonb_build_object('level', t.level, 'item', to_jsonb(i) || jsonb_build_object('provider', p.name, 'image_url', CASE WHEN img.item_id IS NULL THEN NULL ELSE '/api/v1/loyalty/reward-bank/items/' || i.id::text || '/image' END)) ORDER BY t.level)
+                       FROM loy_reward_tiers t JOIN loy_bank_items i ON i.id = t.item_id JOIN loy_providers p ON p.id = i.provider_id LEFT JOIN loy_bank_item_images img ON img.item_id = i.id
                        WHERE t.reward_id = r.id)
          ) ORDER BY r.points), '[]')
          FROM loy_rewards r WHERE r.directory_id IS NULL AND r.active = true",
