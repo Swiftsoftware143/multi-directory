@@ -220,6 +220,9 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
         "/loyalty/reward-bank/items/:item_id/image",
         "public-loyalty-reward-bank-item-image",
     ),
+    // The official visual behind a Home category tile (kanban t_95473540 follow-on). The category
+    // list emits this path as image_url; a logged-out shopper must be able to load the art.
+    ("GET", "/category-image/:slug", "public-category-image"),
     // The directory's ACTIVE enrolled loyalty businesses (id/name/slug/multiplier) for the
     // ZaarHub app + website to badge listings without N detail calls. Public read only — no
     // member wallet, no business secret, just the enrolment flag + tier multiplier (t_42476493).
@@ -882,10 +885,12 @@ mod tests {
         // the directory's active enrolled businesses for app/website listing badges; t_42476493).
         // plus the public reward-bank item image (GET /loyalty/reward-bank/items/:item_id/image —
         // the official product visual behind a shelf reward; kanban t_e46b735d).
+        // plus the public category image (GET /category-image/:slug — the official visual behind
+        // a Home category tile; one source for website + app).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            186,
-            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image)"
+            187,
+            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image)"
         );
     }
 }
