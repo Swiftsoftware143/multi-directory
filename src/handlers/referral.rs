@@ -94,7 +94,15 @@ pub async fn list_referrals(
                   r.referee_type, r.referee_id, r.referee_email, r.referee_name,
                   r.referral_code, r.status, r.zaarcash_earned,
                   r.verified_at, r.created_at,
-                  CASE WHEN r.referee_id IS NOT NULL THEN true ELSE false END AS used
+                  CASE WHEN r.referee_id IS NOT NULL THEN true ELSE false END AS used,
+                  CASE WHEN r.referee_type = 'business' AND r.referee_id IS NOT NULL
+                       THEN EXISTS (SELECT 1 FROM claimed_businesses cb
+                                     WHERE cb.business_id = r.referee_id AND cb.is_active = true)
+                       ELSE false END AS business_claimed,
+                  CASE WHEN r.referee_type = 'business' AND r.referee_id IS NOT NULL
+                       THEN EXISTS (SELECT 1 FROM loy_businesses lb
+                                     WHERE lb.business_id = r.referee_id AND lb.active = true)
+                       ELSE false END AS business_enrolled
            FROM referrals r
            LEFT JOIN visitor_accounts ra ON ra.id = r.referrer_id AND r.referrer_type = 'visitor'
            LEFT JOIN visitor_accounts da ON da.id = r.referee_id AND r.referee_type = 'visitor'
@@ -122,6 +130,8 @@ pub async fn list_referrals(
                 "status": r.try_get::<String, _>("status").unwrap_or_default(),
                 "zaarcash_earned": r.try_get::<i32, _>("zaarcash_earned").unwrap_or(0),
                 "used": r.try_get::<bool, _>("used").unwrap_or(false),
+                "business_claimed": r.try_get::<bool, _>("business_claimed").unwrap_or(false),
+                "business_enrolled": r.try_get::<bool, _>("business_enrolled").unwrap_or(false),
                 "created_at": r.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
             })
         })
@@ -186,21 +196,41 @@ pub async fn verify_referral(
         .unwrap_or(0)
         .max(0) as i32;
 
-    // Award the referrer's currency natively (graceful when no programme is configured).
+    // Award the referrer's ZaarCash into the LIVE wallet (loy_wallets / loy_ledger), the same
+    // balance the app reads via /loyalty/me. The wallet key follows the network's balance scope
+    // (network-wide => directory_id NULL, per-directory => directory_id). The ledger row keeps the
+    // directory_id for reporting. Only a visitor referrer earns (business referrers keep the amount
+    // on the row). The OLD loyalty_native/loyalty_members system is left untouched.
     if referrer_type == "visitor" {
         if let Some(dir) = directory {
-            if let Err(e) = crate::handlers::loyalty_native::credit_visitor_units(
-                &s.db,
-                &dir,
-                &referrer_id,
-                amount,
-                "referral",
-                "Referral reward",
+            let wkey = crate::handlers::tenant_scope::wallet_directory_key(&s.db, dir).await?;
+            sqlx::query(
+                "INSERT INTO loy_wallets (user_id, pool, directory_id) \
+                 VALUES ($1, 'network', $2) ON CONFLICT DO NOTHING",
             )
-            .await
-            {
-                eprintln!("[referral] credit failed for referrer {referrer_id}: {e}");
-            }
+            .bind(referrer_id)
+            .bind(wkey)
+            .execute(&s.db)
+            .await?;
+            sqlx::query(
+                "INSERT INTO loy_ledger (directory_id, user_id, pool, kind, points, ref, note) \
+                 VALUES ($1, $2, 'network', 'bonus', $3, $4, 'Referral reward')",
+            )
+            .bind(dir)
+            .bind(referrer_id)
+            .bind(amount)
+            .bind(format!("referral:{id}"))
+            .execute(&s.db)
+            .await?;
+            sqlx::query(
+                "UPDATE loy_wallets SET balance = balance + $2, last_activity = now() \
+                 WHERE user_id = $1 AND pool = 'network' AND directory_id IS NOT DISTINCT FROM $3",
+            )
+            .bind(referrer_id)
+            .bind(amount)
+            .bind(wkey)
+            .execute(&s.db)
+            .await?;
         }
     }
 
