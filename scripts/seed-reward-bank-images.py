@@ -32,7 +32,7 @@ ITEMS = [
     ("Hotel Savings Card \u2014 $500", "hotel_savings_card_500.jpg", "image/jpeg"),
     ("Complimentary Stay \u2014 Las Vegas", "las_vegas.png", "image/png"),
     ("Complimentary Stay \u2014 Nashville", "nashville.png", "image/png"),
-    ("Complimentary Stay \u2014 Spain", "barcelona.png", "image/png"),
+    ("Complimentary Stay \u2014 Barcelona, Spain", "barcelona.png", "image/png"),
 ]
 
 
