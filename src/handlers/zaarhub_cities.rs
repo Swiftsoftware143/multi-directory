@@ -171,8 +171,24 @@ fn search_result_json(
 
 /// List all active city pages
 pub async fn list_cities(State(state): State<AppState>) -> ApiResult<Json<Value>> {
+    // The city hero must match what the WEBSITE shows, so the app and the website never
+    // disagree. `directory_home` (subfolder.rs) resolves the hero as `homepage_config`
+    // first (the directory-scoped B-HERO) and `city_pages.hero_image_url` as the legacy
+    // fallback — `hero_banner = hc_hero.or(hero)`. Mirror that precedence here so the
+    // app reads the SAME hero the visitor sees on /<slug>. (city_pages.hero_image_url is
+    // NULL for every live city; the real heroes live in homepage_config.)
     let rows = sqlx::query(
-        "SELECT cp.*, (SELECT COUNT(*) FROM business_listings bl WHERE bl.city_page_id = cp.id) AS listing_count \
+        "SELECT cp.*, \
+                (SELECT COUNT(*) FROM business_listings bl WHERE bl.city_page_id = cp.id) AS listing_count, \
+                COALESCE( \
+                  (SELECT hc.hero_image_url \
+                   FROM homepage_config hc \
+                   JOIN directories d ON d.id = hc.directory_id \
+                   WHERE d.slug = cp.city_slug AND hc.enabled = true \
+                   ORDER BY hc.updated_at DESC \
+                   LIMIT 1), \
+                  cp.hero_image_url \
+                ) AS hero_image_resolved \
          FROM city_pages cp \
          WHERE cp.is_active = true \
          ORDER BY cp.display_order ASC, cp.city_name ASC"
@@ -187,7 +203,7 @@ pub async fn list_cities(State(state): State<AppState>) -> ApiResult<Json<Value>
         "city_name": r.try_get::<String, _>("city_name").unwrap_or_default(),
         "state": r.try_get::<Option<String>, _>("state").unwrap_or_default(),
         "description": r.try_get::<Option<String>, _>("description").unwrap_or_default(),
-        "hero_image_url": r.try_get::<Option<String>, _>("hero_image_url").unwrap_or_default(),
+        "hero_image_url": r.try_get::<Option<String>, _>("hero_image_resolved").unwrap_or_default(),
         "meta_title": r.try_get::<Option<String>, _>("meta_title").unwrap_or_default(),
         "meta_description": r.try_get::<Option<String>, _>("meta_description").unwrap_or_default(),
         "is_active": r.try_get::<bool, _>("is_active").unwrap_or(false),
