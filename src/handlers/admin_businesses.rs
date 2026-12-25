@@ -303,6 +303,17 @@ pub async fn approve_claim(
         crate::handlers::visitors::ClaimGrantError::Db(e) => AppError::Database(e),
     })?;
 
+    // Visitor→business referral auto-verify (kanban t_039645e3): approval makes the claim
+    // ACTIVE — the "claimed" half of the pair. If the business is already enrolled in loyalty,
+    // its pending business-referral rows are now payable. A failure here must not fail approval.
+    if let Err(e) =
+        crate::handlers::referral::auto_verify_business_referrals(&s.db, business_id).await
+    {
+        tracing::warn!(
+            "[claim] business referral auto-verify failed for business {business_id}: {e}"
+        );
+    }
+
     // David's sign-up rule: a password is never emailed. A newly created owner account gets its
     // own single-use "set your password" link (mailed separately below); an account that already
     // existed keeps the password its owner set. The approval mail just tells them the listing is

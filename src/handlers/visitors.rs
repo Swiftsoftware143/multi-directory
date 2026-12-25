@@ -766,6 +766,11 @@ pub struct ClaimBusinessRequest {
     #[serde(alias = "phone")]
     pub owner_phone: Option<String>,
     pub website: Option<String>,
+    /// Optional referral code from `?ref=CODE`. When present and live, the claim writes a
+    /// pending `referee_type='business'` referral row (visitor→business direction) that
+    /// auto-verifies once the business is both claimed AND enrolled in loyalty.
+    #[serde(default, alias = "ref")]
+    pub referral_code: Option<String>,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
@@ -1371,6 +1376,34 @@ pub async fn claim_business(
     .fetch_one(&s.db)
     .await?;
 
+    // Visitor→business referral WRITE path (kanban t_039645e3): a claim that carries
+    // `?ref=CODE` writes a pending `referee_type='business'` row. The reward only auto-verifies
+    // once the business is BOTH claimed (active) and enrolled in loyalty — see the auto-verify
+    // calls on the enroll + approve paths. A bad/expired code writes nothing and never fails the
+    // claim.
+    if let Some(code) = req.referral_code.as_deref() {
+        let biz_name_for_ref: Option<String> =
+            sqlx::query_scalar("SELECT name FROM businesses WHERE id = $1")
+                .bind(business_id)
+                .fetch_optional(&s.db)
+                .await
+                .ok()
+                .flatten();
+        if let Err(e) = crate::handlers::referral::attach_business_referral(
+            &s.db,
+            code,
+            business_id,
+            &owner_email,
+            biz_name_for_ref.as_deref().or(req.owner_name.as_deref()),
+        )
+        .await
+        {
+            tracing::warn!(
+                "[claim] business referral attach failed for business {business_id} code {code}: {e}"
+            );
+        }
+    }
+
     // Push to CoreSwift CRM (fire-and-forget, log on failure) — CUSTOMER claims only. This is the
     // mirror that leaked: a fixture claim created a contact on the directory's CoreSwift tenant,
     // and nothing in multi_directory's own teardown could reach it.
@@ -1632,6 +1665,17 @@ pub async fn claim_business(
             Err(e) => tracing::warn!(
                 "[claim] could not grant ownership of business {business_id} to {owner_email}: {e}"
             ),
+        }
+
+        // Visitor→business referral auto-verify (kanban t_039645e3): an auto-approved claim is
+        // ACTIVE immediately, so a business that was already enrolled is now both halves of the
+        // pair. Pay its pending business-referral rows. Never fails the claim.
+        if let Err(e) =
+            crate::handlers::referral::auto_verify_business_referrals(&s.db, business_id).await
+        {
+            tracing::warn!(
+                "[claim] business referral auto-verify failed for business {business_id}: {e}"
+            );
         }
     }
 

@@ -68,6 +68,118 @@ fn direction_key(referrer_type: &str, referee_type: &str) -> String {
     format!("{}_to_{}", referrer_type, referee_type)
 }
 
+/// Attach a business claim to a referral code: a claim carrying `?ref=CODE` writes a PENDING
+/// `referee_type='business'` row whose referrer is whoever owns that code (a visitor, for the
+/// visitor→business direction). Returns the referral id when a row was written. A bad/expired
+/// code never fails the claim — it simply writes nothing.
+pub async fn attach_business_referral(
+    db: &sqlx::PgPool,
+    code: &str,
+    business_id: Uuid,
+    referee_email: &str,
+    referee_name: Option<&str>,
+) -> Result<Option<Uuid>, AppError> {
+    let code = code.trim();
+    if code.is_empty() {
+        return Ok(None);
+    }
+    let referrer: Option<(String, Uuid, Option<String>)> = sqlx::query_as(
+        "SELECT referrer_type, referrer_id, referrer_email FROM referrals \
+         WHERE referral_code = $1 AND status <> 'expired' ORDER BY created_at ASC LIMIT 1",
+    )
+    .bind(code)
+    .fetch_optional(db)
+    .await?;
+    let Some((referrer_type, referrer_id, referrer_email)) = referrer else {
+        return Ok(None);
+    };
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO referrals (referrer_type, referrer_id, referrer_email, referee_type, \
+         referee_id, referee_email, referee_name, referral_code, direction, status) \
+         VALUES ($1, $2, $3, 'business', $4, $5, $6, $7, 'inbound', 'pending') RETURNING id",
+    )
+    .bind(&referrer_type)
+    .bind(referrer_id)
+    .bind(&referrer_email)
+    .bind(business_id)
+    .bind(referee_email)
+    .bind(referee_name)
+    .bind(code)
+    .fetch_one(db)
+    .await?;
+    Ok(Some(id))
+}
+
+/// Auto-verify pending visitor→business referrals once a business has BOTH claimed its listing
+/// (active) AND enrolled in loyalty. Pays each referrer's live wallet and marks the row paid.
+/// Returns the number of referrals verified (0 when either gate is still open).
+pub async fn auto_verify_business_referrals(
+    db: &sqlx::PgPool,
+    business_id: Uuid,
+) -> Result<u32, AppError> {
+    let claimed: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM claimed_businesses WHERE business_id = $1 AND is_active = true)",
+    )
+    .bind(business_id)
+    .fetch_one(db)
+    .await?;
+    let enrolled: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM loy_businesses WHERE business_id = $1 AND active = true)",
+    )
+    .bind(business_id)
+    .fetch_one(db)
+    .await?;
+    if !claimed || !enrolled {
+        return Ok(0);
+    }
+
+    // The directory that owns the reward is the business's own directory.
+    let directory: Option<Uuid> =
+        sqlx::query_scalar("SELECT directory_id FROM businesses WHERE id = $1")
+            .bind(business_id)
+            .fetch_optional(db)
+            .await?
+            .flatten();
+
+    let amounts = reward_amounts(db, directory).await;
+
+    let pending: Vec<(Uuid, String, Uuid)> = sqlx::query_as(
+        "SELECT id, referrer_type, referrer_id FROM referrals \
+         WHERE referee_type = 'business' AND referee_id = $1 AND status = 'pending'",
+    )
+    .bind(business_id)
+    .fetch_all(db)
+    .await?;
+
+    let mut paid = 0u32;
+    for (id, referrer_type, referrer_id) in pending {
+        let amount = amounts
+            .get(direction_key(&referrer_type, "business"))
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0)
+            .max(0) as i32;
+        credit_referrer_wallet(
+            db,
+            &referrer_type,
+            referrer_id,
+            directory,
+            amount,
+            &format!("referral:{id}"),
+        )
+        .await?;
+        sqlx::query(
+            "UPDATE referrals SET status = 'paid', zaarcash_earned = $1, verified_at = now(), \
+             updated_at = now() WHERE id = $2",
+        )
+        .bind(amount)
+        .bind(id)
+        .execute(db)
+        .await?;
+        paid += 1;
+    }
+    Ok(paid)
+}
+
 async fn account_directory(db: &sqlx::PgPool, account_id: Uuid) -> Option<Uuid> {
     sqlx::query_scalar::<_, Option<Uuid>>("SELECT directory_id FROM visitor_accounts WHERE id = $1")
         .bind(account_id)
@@ -76,6 +188,54 @@ async fn account_directory(db: &sqlx::PgPool, account_id: Uuid) -> Option<Uuid> 
         .ok()
         .flatten()
         .flatten()
+}
+
+/// Credit a visitor referrer's LIVE wallet (loy_wallets / loy_ledger) for a referral reward.
+/// The wallet key follows the network's balance scope; the ledger keeps `directory` for
+/// reporting. Business referrers keep the amount on the row only (no wallet credit).
+async fn credit_referrer_wallet(
+    db: &sqlx::PgPool,
+    referrer_type: &str,
+    referrer_id: Uuid,
+    directory: Option<Uuid>,
+    amount: i32,
+    ref_note: &str,
+) -> Result<(), AppError> {
+    if referrer_type != "visitor" {
+        return Ok(());
+    }
+    let Some(dir) = directory else {
+        return Ok(());
+    };
+    let wkey = crate::handlers::tenant_scope::wallet_directory_key(db, dir).await?;
+    sqlx::query(
+        "INSERT INTO loy_wallets (user_id, pool, directory_id) \
+         VALUES ($1, 'network', $2) ON CONFLICT DO NOTHING",
+    )
+    .bind(referrer_id)
+    .bind(wkey)
+    .execute(db)
+    .await?;
+    sqlx::query(
+        "INSERT INTO loy_ledger (directory_id, user_id, pool, kind, points, ref, note) \
+         VALUES ($1, $2, 'network', 'bonus', $3, $4, 'Referral reward')",
+    )
+    .bind(dir)
+    .bind(referrer_id)
+    .bind(amount)
+    .bind(ref_note)
+    .execute(db)
+    .await?;
+    sqlx::query(
+        "UPDATE loy_wallets SET balance = balance + $2, last_activity = now() \
+         WHERE user_id = $1 AND pool = 'network' AND directory_id IS NOT DISTINCT FROM $3",
+    )
+    .bind(referrer_id)
+    .bind(amount)
+    .bind(wkey)
+    .execute(db)
+    .await?;
+    Ok(())
 }
 
 #[derive(Debug, Deserialize)]

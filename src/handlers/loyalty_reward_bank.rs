@@ -698,6 +698,19 @@ pub async fn enroll_business(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+
+    // Visitor→business referral auto-verify (kanban t_039645e3): enrollment may be the last half
+    // of a "claimed AND enrolled" pair. Pay any pending business-referral rows whose business is
+    // now both claimed (active) and enrolled. A failure here must not fail the enrollment.
+    if let Err(e) =
+        crate::handlers::referral::auto_verify_business_referrals(&s.db, b.business_id).await
+    {
+        tracing::warn!(
+            "[loyalty] business referral auto-verify failed for business {}: {e}",
+            b.business_id
+        );
+    }
+
     Ok(Json(json!({"business_id": b.business_id, "active": true})))
 }
 
