@@ -964,6 +964,10 @@ pub fn create_router(s: AppState) -> Router {
         .route("/blog-qa/search-all", get(blog_qa::search_all))
         .route("/cities", get(zaarhub_cities::list_cities))
         .route("/categories", get(categories::list_all_categories))
+        .route(
+            "/category-image/:slug",
+            get(categories::serve_category_image),
+        )
         // Public aliases for frontend
         .route("/stats/public", get(zaarhub::get_homepage))
         .route("/subscription-plans", get(monetization::list_plans))

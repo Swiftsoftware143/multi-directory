@@ -436,14 +436,17 @@ pub async fn list_categories(
 ) -> ApiResult<Json<Value>> {
     let city = q.city.unwrap_or_default().trim().to_string();
     let rows = sqlx::query(
-        "SELECT dc.slug AS slug, dc.name AS name, count(b.id) AS cnt \
+        "SELECT dc.slug AS slug, dc.name AS name, count(b.id) AS cnt, \
+                CASE WHEN img.slug IS NULL THEN NULL \
+                     ELSE '/api/v1/category-image/' || dc.slug END AS image_url \
          FROM businesses b \
          JOIN directories d ON d.id = b.directory_id \
          LEFT JOIN directory_categories dc ON dc.id = b.category_id \
+         LEFT JOIN category_images img ON img.slug = dc.slug \
          WHERE dc.slug IS NOT NULL \
            AND b.is_active = true \
            AND ($1 = '' OR d.slug = $1) \
-         GROUP BY dc.slug, dc.name \
+         GROUP BY dc.slug, dc.name, img.slug \
          ORDER BY cnt DESC, dc.name",
     )
     .bind(&city)
@@ -457,6 +460,7 @@ pub async fn list_categories(
                 "name": r.try_get::<String, _>("name").unwrap_or_default(),
                 "slug": r.try_get::<String, _>("slug").unwrap_or_default(),
                 "count": r.try_get::<i64, _>("cnt").unwrap_or(0),
+                "image_url": r.try_get::<Option<String>, _>("image_url").unwrap_or(None),
             })
         })
         .collect();
