@@ -2660,6 +2660,7 @@ pub async fn list_featured_events(
            JOIN directories d ON d.id = e.directory_id
            WHERE e.status = 'active'
              AND e.zaarhub_featured = true
+             AND (e.event_date >= NOW() - INTERVAL '1 day')
              AND COALESCE((d.zaarhub_config->>'show_events')::boolean, true) = true
              AND (d.zaarhub_config->>'network_visible')::boolean = true"#;
     const EVENTS_COLUMNS: &str = r#"SELECT e.id, e.title, e.description, e.event_date, e.location,

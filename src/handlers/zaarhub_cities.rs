@@ -179,7 +179,12 @@ pub async fn list_cities(State(state): State<AppState>) -> ApiResult<Json<Value>
     // NULL for every live city; the real heroes live in homepage_config.)
     let rows = sqlx::query(
         "SELECT cp.*, \
-                (SELECT COUNT(*) FROM business_listings bl WHERE bl.city_page_id = cp.id) AS listing_count, \
+                COALESCE( \
+                  NULLIF((SELECT COUNT(*) FROM businesses b \
+                          JOIN directories d2 ON d2.id = b.directory_id \
+                          WHERE d2.slug = cp.city_slug AND b.is_active = true), 0), \
+                  (SELECT COUNT(*) FROM business_listings bl WHERE bl.city_page_id = cp.id) \
+                ) AS listing_count, \
                 COALESCE( \
                   (SELECT hc.hero_image_url \
                    FROM homepage_config hc \
@@ -188,10 +193,26 @@ pub async fn list_cities(State(state): State<AppState>) -> ApiResult<Json<Value>
                    ORDER BY hc.updated_at DESC \
                    LIMIT 1), \
                   cp.hero_image_url \
-                ) AS hero_image_resolved \
+                ) AS hero_image_resolved, \
+                COALESCE( \
+                  (SELECT sm.title FROM seo_meta sm \
+                   JOIN directories d3 ON d3.id = sm.page_id \
+                   WHERE d3.slug = cp.city_slug AND sm.page_type = 'city' \
+                     AND sm.title IS NOT NULL AND btrim(sm.title) <> '' \
+                   LIMIT 1), \
+                  cp.meta_title \
+                ) AS meta_title_resolved, \
+                COALESCE( \
+                  (SELECT sm.description FROM seo_meta sm \
+                   JOIN directories d4 ON d4.id = sm.page_id \
+                   WHERE d4.slug = cp.city_slug AND sm.page_type = 'city' \
+                     AND sm.description IS NOT NULL AND btrim(sm.description) <> '' \
+                   LIMIT 1), \
+                  cp.meta_description \
+                ) AS meta_description_resolved \
          FROM city_pages cp \
          WHERE cp.is_active = true \
-         ORDER BY cp.display_order ASC, cp.city_name ASC"
+         ORDER BY cp.display_order ASC, cp.city_name ASC",
     )
     .fetch_all(&state.db)
     .await?;
@@ -203,9 +224,10 @@ pub async fn list_cities(State(state): State<AppState>) -> ApiResult<Json<Value>
         "city_name": r.try_get::<String, _>("city_name").unwrap_or_default(),
         "state": r.try_get::<Option<String>, _>("state").unwrap_or_default(),
         "description": r.try_get::<Option<String>, _>("description").unwrap_or_default(),
+        "intro_copy": r.try_get::<Option<String>, _>("intro_copy").unwrap_or_default(),
         "hero_image_url": r.try_get::<Option<String>, _>("hero_image_resolved").unwrap_or_default(),
-        "meta_title": r.try_get::<Option<String>, _>("meta_title").unwrap_or_default(),
-        "meta_description": r.try_get::<Option<String>, _>("meta_description").unwrap_or_default(),
+        "meta_title": r.try_get::<Option<String>, _>("meta_title_resolved").unwrap_or_default(),
+        "meta_description": r.try_get::<Option<String>, _>("meta_description_resolved").unwrap_or_default(),
         "is_active": r.try_get::<bool, _>("is_active").unwrap_or(false),
         "display_order": r.try_get::<i32, _>("display_order").unwrap_or(0),
         // The city's own centre (migration 170). The Populate panel reads these to bias the
@@ -419,6 +441,7 @@ pub async fn list_categories(
          JOIN directories d ON d.id = b.directory_id \
          LEFT JOIN directory_categories dc ON dc.id = b.category_id \
          WHERE dc.slug IS NOT NULL \
+           AND b.is_active = true \
            AND ($1 = '' OR d.slug = $1) \
          GROUP BY dc.slug, dc.name \
          ORDER BY cnt DESC, dc.name",
