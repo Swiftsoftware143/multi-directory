@@ -340,18 +340,18 @@ pub async fn list_rewards(
     Path(slug): Path<String>,
 ) -> ApiResult<Json<Value>> {
     let claims = claims_of(&s, &headers)?;
-    let directory_id =
-        crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
-            .await?;
+    // Authorization only: the shelf is now ONE network-wide source (directory_id NULL), but a
+    // directory admin of this slug must still be able to view/edit it. The id is no longer used.
+    let _ = crate::handlers::tenant_scope::assert_directory_admin_by_slug(&s.db, &claims, &slug)
+        .await?;
     let rows: Value = sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(to_jsonb(r) || jsonb_build_object(
             'items', (SELECT jsonb_agg(jsonb_build_object('level', t.level, 'item', to_jsonb(i) || jsonb_build_object('provider', p.name, 'provider_id', p.id)) ORDER BY t.level)
                        FROM loy_reward_tiers t JOIN loy_bank_items i ON i.id = t.item_id JOIN loy_providers p ON p.id = i.provider_id
                        WHERE t.reward_id = r.id)
          ) ORDER BY r.shelf), '[]')
-         FROM loy_rewards r WHERE r.directory_id = $1",
+         FROM loy_rewards r WHERE r.directory_id IS NULL",
     )
-    .bind(directory_id)
     .fetch_one(&s.db)
     .await?;
     Ok(Json(rows))
@@ -410,26 +410,16 @@ pub async fn upsert_reward(
     }
 
     let mut tx = s.db.begin().await?;
-    // A reward lives on a program, but the admin should be able to build the shelf before (or
-    // without) locking a mode. Ensure the program row exists with the default currency; the mode
-    // is chosen separately and locked by `set_mode`.
-    sqlx::query(
-        "INSERT INTO loy_programs (directory_id, currency_name, currency_icon, mode)
-         VALUES ($1, 'ZaarCash', '💎', 'offers_only')
-         ON CONFLICT (directory_id) DO NOTHING",
-    )
-    .bind(directory_id)
-    .execute(&mut *tx)
-    .await?;
+    // The shelf is ONE network-wide source (t_c0e4e5f8): rewards are directory_id NULL, shared by
+    // every city. The directory-admin guard still authorizes the edit; the id is kept for the audit.
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO loy_rewards (id, directory_id, shelf, name, description, points, min_businesses, max_per_month, needs_approval, active)
-         VALUES (COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (id) DO UPDATE SET shelf = $3, name = $4, description = $5, points = $6,
-           min_businesses = $7, max_per_month = $8, needs_approval = $9, active = $10
+         VALUES (COALESCE($1, gen_random_uuid()), NULL, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (id) DO UPDATE SET shelf = $2, name = $3, description = $4, points = $5,
+           min_businesses = $6, max_per_month = $7, needs_approval = $8, active = $9
          RETURNING id",
     )
     .bind(b.id)
-    .bind(directory_id)
     .bind(b.shelf)
     .bind(&b.name)
     .bind(&b.description)

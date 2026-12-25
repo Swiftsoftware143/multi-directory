@@ -151,21 +151,22 @@ pub async fn my_loyalty(
 }
 
 /// GET /directories/:slug/loyalty/rewards — the shelf the customer sees (active rewards only,
-/// with their point price and the bank items behind them).
+/// with their point price and the bank items behind them). The reward shelf is ONE network-wide
+/// source (t_c0e4e5f8): every directory slug resolves to the same network-level rows
+/// (directory_id NULL). The slug lookup still validates the city (404 on an unknown slug).
 pub async fn public_rewards(
     State(s): State<AppState>,
     Path(slug): Path<String>,
 ) -> ApiResult<Json<Value>> {
-    let directory_id = directory_id_by_slug(&s.db, &slug).await?;
+    let _directory_id = directory_id_by_slug(&s.db, &slug).await?;
     let rows: Value = sqlx::query_scalar(
         "SELECT COALESCE(jsonb_agg(to_jsonb(r) || jsonb_build_object(
             'items', (SELECT jsonb_agg(jsonb_build_object('level', t.level, 'item', to_jsonb(i) || jsonb_build_object('provider', p.name)) ORDER BY t.level)
                        FROM loy_reward_tiers t JOIN loy_bank_items i ON i.id = t.item_id JOIN loy_providers p ON p.id = i.provider_id
                        WHERE t.reward_id = r.id)
          ) ORDER BY r.points), '[]')
-         FROM loy_rewards r WHERE r.directory_id = $1 AND r.active = true",
+         FROM loy_rewards r WHERE r.directory_id IS NULL AND r.active = true",
     )
-    .bind(directory_id)
     .fetch_one(&s.db)
     .await?;
     Ok(Json(rows))
@@ -252,10 +253,9 @@ pub async fn redeem(
     // The reward and its (first/only) bank item — the velocity level is resolved from the
     // member's tier below; the base level (0) item is the default.
     let reward: Option<(i32, i32, i32, bool)> = sqlx::query_as(
-        "SELECT points, min_businesses, max_per_month, needs_approval FROM loy_rewards WHERE id = $1 AND directory_id = $2 AND active = true FOR UPDATE",
+        "SELECT points, min_businesses, max_per_month, needs_approval FROM loy_rewards WHERE id = $1 AND directory_id IS NULL AND active = true FOR UPDATE",
     )
     .bind(reward_id)
-    .bind(directory_id)
     .fetch_optional(&mut *tx)
     .await?;
     let (points, min_businesses, max_per_month, needs_approval) =
