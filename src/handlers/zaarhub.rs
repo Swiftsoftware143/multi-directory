@@ -230,6 +230,12 @@ pub struct DealCard {
     pub featured: Option<bool>,
     pub business_category: Option<String>,
     pub business_category_slug: Option<String>,
+    /// true when a real business owner created the deal (portal/API); false for the seeded
+    /// placeholder deals the network ships before any owner has posted. The frontend renders a
+    /// diagonal "sample" banner on cards where this is false so customers never mistake a
+    /// seeded example for a real offer.
+    #[serde(default)]
+    pub created_by_owner: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -590,11 +596,11 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     }
 
     // Featured deals across the network (respects zaarhub_config.show_deals per directory)
-    let deals = sqlx::query_as::<_, (Uuid, String, Option<String>, Option<String>, Option<String>, Option<i32>, Option<String>, String, String, String, Option<DateTime<Utc>>, Option<bool>, Option<String>, Option<String>)>(
+    let deals = sqlx::query_as::<_, (Uuid, String, Option<String>, Option<String>, Option<String>, Option<i32>, Option<String>, String, String, String, Option<DateTime<Utc>>, Option<bool>, Option<String>, Option<String>, bool)>(
         r#"SELECT de.id, de.title, de.description, de.deal_price, de.original_price, de.discount_percent,
                   de.image_url, b.name as biz_name, b.slug as biz_slug, d.slug as dir_slug,
                   de.end_date, de.zaarhub_featured,
-                  dc.name AS business_category, dc.slug AS business_category_slug
+                  dc.name AS business_category, dc.slug AS business_category_slug, de.created_by_owner
            FROM deals de
            JOIN businesses b ON b.id = de.business_id
            JOIN directories d ON d.id = de.directory_id
@@ -629,6 +635,7 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
                 featured,
                 biz_cat,
                 biz_cat_slug,
+                created_by_owner,
             )| {
                 DealCard {
                     id,
@@ -645,6 +652,7 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
                     featured,
                     business_category: biz_cat,
                     business_category_slug: biz_cat_slug,
+                    created_by_owner,
                 }
             },
         )
@@ -1446,10 +1454,10 @@ pub async fn get_city_page(
         .collect();
 
     // Active deals in this city
-    let deals = sqlx::query_as::<_, (Uuid, String, Option<String>, Option<String>, Option<String>, Option<i32>, Option<String>, String, String, Option<DateTime<Utc>>, Option<bool>, Option<String>, Option<String>)>(
+    let deals = sqlx::query_as::<_, (Uuid, String, Option<String>, Option<String>, Option<String>, Option<i32>, Option<String>, String, String, Option<DateTime<Utc>>, Option<bool>, Option<String>, Option<String>, bool)>(
         r#"SELECT de.id, de.title, de.description, de.deal_price, de.original_price, de.discount_percent,
                   de.image_url, b.name as biz_name, b.slug as biz_slug, de.end_date, de.featured,
-                  dc.name AS business_category, dc.slug AS business_category_slug
+                  dc.name AS business_category, dc.slug AS business_category_slug, de.created_by_owner
            FROM deals de
            JOIN businesses b ON b.id = de.business_id
            LEFT JOIN directory_categories dc ON dc.id = b.category_id
@@ -1480,6 +1488,7 @@ pub async fn get_city_page(
                 featured,
                 biz_cat,
                 biz_cat_slug,
+                created_by_owner,
             )| {
                 DealCard {
                     id,
@@ -1496,6 +1505,7 @@ pub async fn get_city_page(
                     featured,
                     business_category: biz_cat,
                     business_category_slug: biz_cat_slug,
+                    created_by_owner,
                 }
             },
         )

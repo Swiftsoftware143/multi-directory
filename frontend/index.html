@@ -86,6 +86,11 @@ a:hover{text-decoration:underline}
 .zh-header{position:sticky;top:0;z-index:100;background:var(--header-bg);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
 .zh-header-inner{max-width:1280px;margin:0 auto;padding:0 24px;display:flex;align-items:center;height:68px;gap:16px}
 .zh-logo{display:flex;align-items:center;gap:2px;white-space:nowrap;flex-shrink:0}
+/* "Zaar" wordmark is white in the dark logo and dark ink in the light logo, so the header
+   swaps them by theme — white "Zaar" on a white header is invisible. */
+.zh-logo .zh-logo-dark{display:none}
+html[data-theme="dark"] .zh-logo .zh-logo-dark{display:inline-block}
+html[data-theme="dark"] .zh-logo .zh-logo-light{display:none}
 .zh-logo .logo-emoji{font-size:1.3rem;display:inline-block;line-height:1}
 .zh-logo span{font-size:1.2rem;font-weight:800;color:var(--heading);letter-spacing:-.5px}
 .zh-logo small{font-size:.7rem;font-weight:400;color:var(--text-muted);margin-left:2px}
@@ -209,8 +214,12 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .zh-deals-scroll{display:flex;gap:16px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
 .zh-deals-scroll::-webkit-scrollbar{height:4px}
 .zh-deals-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
-.zh-deal-card{flex:0 0 300px;scroll-snap-align:start;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;transition:all .2s}
+.zh-deal-card{flex:0 0 300px;scroll-snap-align:start;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;transition:all .2s;position:relative}
 .zh-deal-card:hover{box-shadow:var(--shadow);transform:translateY(-2px)}
+/* Diagonal "sample" ribbon over the seeded placeholder deals — so a customer never mistakes
+   a network-seeded example for a real, owner-posted offer. */
+.zh-sample-ribbon{position:absolute;top:13px;left:-34px;transform:rotate(-45deg);background:rgba(15,23,42,.82);color:#fff;font-size:.68rem;font-weight:800;letter-spacing:.06em;padding:4px 40px;z-index:3;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.25);white-space:nowrap}
+.zh-sample-ribbon small{display:block;font-weight:600;font-size:.6rem;opacity:.85;letter-spacing:.04em}
 .zh-deal-img{height:140px;background:var(--primary-light);display:flex;align-items:center;justify-content:center;font-size:2.5rem;color:var(--primary)}
 .zh-deal-body{padding:16px}
 .zh-deal-body h4{font-size:.95rem;font-weight:700;margin-bottom:4px}
@@ -1357,7 +1366,8 @@ function renderShell(){
 <div class="zh-header">
   <div class="zh-header-inner">
     <a class="zh-logo" href="#/" onclick="location.hash='#/'">
-      <img src="/logo.png?v=4" alt="ZaarHub" style="height:34px;width:auto">
+      <img class="zh-logo-light" src="/logo-light.png?v=1" alt="ZaarHub" style="height:34px;width:auto">
+      <img class="zh-logo-dark" src="/logo.png?v=4" alt="ZaarHub" style="height:34px;width:auto">
     </a>
     <div class="zh-city-select" id="zh-city-select">
       <input type="text" class="zh-city-input" id="zh-city-input" placeholder="City" autocomplete="off" onfocus="openCityDropdown()" oninput="filterCityDropdown(this.value)" onkeydown="onCityKeydown(event)">
@@ -1778,6 +1788,7 @@ function renderHomepageContent(d){
     var priceHtml=dl.deal_price?'<div class="price">$'+esc(dl.deal_price)+(dl.original_price?' <s>$'+esc(dl.original_price)+'</s>':'')+'</div>':''
     var endHtml=dl.end_date?'<span style="font-size:.75rem;color:var(--text-muted)">Valid until '+new Date(dl.end_date).toLocaleDateString()+'</span>':''
     dealsHtml+='<div class="zh-deal-card" onclick="location.hash=\'#/deal/'+esc(dl&&dl.id||'')+'\'">'+
+      (dl.created_by_owner===false?'<span class="zh-sample-ribbon">SAMPLE DEAL<small>Place your deal here</small></span>':'')+
       '<div class="zh-deal-img">'+(dl.image_url?'<img src="'+esc(dl.image_url)+'" alt="" style="width:100%;height:100%;object-fit:cover">':'🎉')+'</div>'+
       '<div class="zh-deal-body">'+
       '<h4>'+esc(dl.title)+'</h4>'+
@@ -3046,6 +3057,7 @@ async function loadDealsPage(){
       var dl=deals[i];var priceHtml=dl.deal_price?'$'+esc(dl.deal_price)+(dl.original_price?' <s>$'+esc(dl.original_price)+'</s>':'')+'</div>':''
       var cityTag=dl.directory_slug?'<span style="color:var(--primary);font-size:.72rem;font-weight:600">'+toTitle(dl.directory_slug)+' · </span>':''
       h+='<div class="zh-deal-card" style="flex:0 0 280px" onclick="location.hash=\'#/deal/'+dl.id+'\'">'+
+        (dl.created_by_owner===false?'<span class="zh-sample-ribbon">SAMPLE DEAL<small>Place your deal here</small></span>':'')+
         '<div class="zh-deal-img">'+(dl.image_url?'<img src="'+esc(dl.image_url)+'" style="width:100%;height:100%;object-fit:cover" loading="lazy">':'🎉')+'</div>'+
         '<div class="zh-deal-body"><h4>'+esc(dl.title)+'</h4>'+
         '<div class="price">'+priceHtml+'</div>'+

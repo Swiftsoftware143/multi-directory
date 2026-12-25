@@ -2323,10 +2323,10 @@ pub async fn home_nav_html(pool: &PgPool) -> String {
     // its entry points; growth past the cap scrolls instead of growing the strip.
     let group_links: Vec<Vec<(String, String)>> = groups.iter().map(|g| g.links.clone()).collect();
     let explore = compact_explore_groups(&group_links, 12);
-    nav_strip(
-        "<div class=\"crumbs\" aria-label=\"Breadcrumb\"><span>ZaarHub home</span></div>",
-        &explore,
-    )
+    // No breadcrumb on the homepage: "ZaarHub home" as a crumb is redundant with the logo
+    // right below it and added no onward value (David, 2026-12-25). The "Keep exploring" city
+    // chips stay — they are the real no-JS onward links.
+    nav_strip("", &explore)
 }
 
 /// Navigation for a CITY page (`/<slug>`) in the SPA document: Home › City, then
