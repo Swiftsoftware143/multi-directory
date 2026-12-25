@@ -760,6 +760,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 // ── Helpers ──
 async function g(url){var ctrl=new AbortController();var timer=setTimeout(function(){ctrl.abort()},15000);try{var r=await fetch('/api/v1'+url,{signal:ctrl.signal});if(!r.ok){let e=await r.json().catch(()=>({}));throw new Error(e.message||e.error||'Request failed')}clearTimeout(timer);return r.json()}catch(e){clearTimeout(timer);throw e}}
 function esc(s){if(!s)return '';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+// deal_price is a display string that may already carry its own $ / % / OFF / FREE form.
+// Prepend $ only for a bare number; otherwise render the value as the business wrote it,
+// so "$25 OFF", "10% OFF", "FREE" and "$40" never become "$$25 OFF", "$10% OFF", "$FREE".
+function fmtPrice(p){if(!p)return '';p=String(p).trim();if(!p)return '';if(/^\$/.test(p))return p;if(/[^0-9.]/.test(p))return p;return '$'+p}
 /* David's redundancy rule: a listing on its own city's page must not repeat the town
    name. Google's formatted address already contains '…, City, ST ZIP, USA', so when the
    business's OWN city equals the one being viewed, drop that city (and the trailing ', USA')
@@ -1543,7 +1547,7 @@ function buildTodayMessages(d,deals,events,spotlights){
   var msgs=[]
   if(deals&&deals.length){
     for(var i=0;i<Math.min(deals.length,3);i++){
-      var dl=deals[i];msgs.push('🎉 Deal: '+esc(dl.title)+' at '+esc(dl.business_name||'')+(dl.deal_price?' - $'+dl.deal_price:''))
+      var dl=deals[i];msgs.push('🎉 Deal: '+esc(dl.title)+' at '+esc(dl.business_name||'')+(dl.deal_price?' - '+fmtPrice(dl.deal_price):''))
     }
   }
   if(events&&events.length){
@@ -1785,7 +1789,7 @@ function renderHomepageContent(d){
   var dealsHtml=''
   for(var i=0;i<deals.length;i++){
     var dl=deals[i]
-    var priceHtml=dl.deal_price?'<div class="price">$'+esc(dl.deal_price)+(dl.original_price?' <s>$'+esc(dl.original_price)+'</s>':'')+'</div>':''
+    var priceHtml=dl.deal_price?'<div class="price">'+esc(fmtPrice(dl.deal_price))+(dl.original_price?' <s>'+esc(fmtPrice(dl.original_price))+'</s>':'')+'</div>':''
     var endHtml=dl.end_date?'<span style="font-size:.75rem;color:var(--text-muted)">Valid until '+new Date(dl.end_date).toLocaleDateString()+'</span>':''
     dealsHtml+='<div class="zh-deal-card" onclick="location.hash=\'#/deal/'+esc(dl&&dl.id||'')+'\'">'+
       (dl.created_by_owner===false?'<span class="zh-sample-ribbon">SAMPLE DEAL<small>Place your deal here</small></span>':'')+
@@ -2564,7 +2568,7 @@ function renderCityPage(d){
 <div class="zh-deal-card-sm" onclick="location.hash='#/deal/${dl.id}'">
   <div class="zh-deal-sm-body">
     <h4>${esc(dl.title)}</h4>
-    ${dl.deal_price?'<div class="price">$'+esc(dl.deal_price)+(dl.original_price?' <s>$'+esc(dl.original_price)+'</s>':'')+'</div>':''}
+    ${dl.deal_price?'<div class="price">'+esc(fmtPrice(dl.deal_price))+(dl.original_price?' <s>'+esc(fmtPrice(dl.original_price))+'</s>':'')+'</div>':''}
     <div class="biz">${esc(dl.business_name||'')}</div>
     ${dl.discount_percent?'<span class="deal-badge">-'+dl.discount_percent+'%</span>':''}
   </div>
@@ -2923,7 +2927,7 @@ function renderSearchResults(r){
     for(var i=0;i<deals.length;i++){
       var dl=deals[i]
       h+='<div class="zh-deal-card-sm"><div class="zh-deal-sm-body"><h4>'+esc(dl.title)+'</h4>'+
-        (dl.deal_price?'<div class="price">$'+esc(dl.deal_price)+'</div>':'')+
+        (dl.deal_price?'<div class="price">'+esc(fmtPrice(dl.deal_price))+'</div>':'')+
         '<div class="biz">'+esc(dl.business_name||'')+'</div></div></div>'
     }
     h+='</div>'
@@ -3054,7 +3058,7 @@ async function loadDealsPage(){
     }
     var h='<div class="zh-deals-scroll" style="flex-wrap:wrap">'
     for(var i=0;i<deals.length;i++){
-      var dl=deals[i];var priceHtml=dl.deal_price?'$'+esc(dl.deal_price)+(dl.original_price?' <s>$'+esc(dl.original_price)+'</s>':'')+'</div>':''
+      var dl=deals[i];var priceHtml=dl.deal_price?esc(fmtPrice(dl.deal_price))+(dl.original_price?' <s>'+esc(fmtPrice(dl.original_price))+'</s>':'')+'</div>':''
       var cityTag=dl.directory_slug?'<span style="color:var(--primary);font-size:.72rem;font-weight:600">'+toTitle(dl.directory_slug)+' · </span>':''
       h+='<div class="zh-deal-card" style="flex:0 0 280px" onclick="location.hash=\'#/deal/'+dl.id+'\'">'+
         (dl.created_by_owner===false?'<span class="zh-sample-ribbon">SAMPLE DEAL<small>Place your deal here</small></span>':'')+
@@ -3117,8 +3121,8 @@ function renderDealDetail(d){
   var dirSlug=esc(d.directory_slug||'')
   var dirName=esc(d.directory_name||'')
   var bizId=d.business_id||''
-  var dealPrice=esc(d.deal_price||'')
-  var origPrice=esc(d.original_price||'')
+  var dealPrice=esc(fmtPrice(d.deal_price))
+  var origPrice=esc(fmtPrice(d.original_price))
   var currency=d.currency||'USD'
   var bizLat=d.latitude
   var bizLng=d.longitude
@@ -3150,9 +3154,9 @@ function renderDealDetail(d){
   var priceHtml=''
   if(d.deal_price){
     if(d.original_price){
-      priceHtml='<div class="dl-prices"><span class="dl-original">$'+esc(d.original_price)+'</span><span class="dl-price">$'+esc(d.deal_price)+'</span></div>'
+      priceHtml='<div class="dl-prices"><span class="dl-original">'+esc(fmtPrice(d.original_price))+'</span><span class="dl-price">'+esc(fmtPrice(d.deal_price))+'</span></div>'
     }else{
-      priceHtml='<div class="dl-prices"><span class="dl-price">$'+esc(d.deal_price)+'</span></div>'
+      priceHtml='<div class="dl-prices"><span class="dl-price">'+esc(fmtPrice(d.deal_price))+'</span></div>'
     }
   }else if(d.coupon_code){
     priceHtml='<div class="dl-prices"><span class="dl-price" style="font-size:1.8rem">Code: '+esc(d.coupon_code)+'</span></div>'
@@ -3233,8 +3237,8 @@ function renderDealDetail(d){
   if(!highlights||highlights.length===0){
     highlights=[]
     if(d.discount_percent)highlights.push('Save '+d.discount_percent+'% off regular price')
-    if(bizName)highlights.push('Valid at '+bizName)
-    if(d.deal_price)highlights.push('Special price: $'+d.deal_price)
+    if(d.business_name)highlights.push('Valid at '+d.business_name)
+    if(d.deal_price)highlights.push('Special price: '+fmtPrice(d.deal_price))
     if(d.terms)highlights.push(d.terms)
     if(highlights.length===0&&d.description)highlights.push(d.description)
     if(highlights.length>5)highlights=highlights.slice(0,5)
@@ -3329,8 +3333,8 @@ function renderDealDetail(d){
   }
 
   var sidebarHtml='<div class="zh-deal-sticky-bar">'+
-    (origPrice?'<div class="sb-original">$'+origPrice+'</div>':'')+
-    (dealPrice?'<div class="sb-price">$'+dealPrice+'</div>':'')+
+    (origPrice?'<div class="sb-original">'+origPrice+'</div>':'')+
+    (dealPrice?'<div class="sb-price">'+dealPrice+'</div>':'')+
     (d.discount_percent?'<div class="sb-discount">-'+d.discount_percent+'%</div>':'')+
     compactTimerHtml+
     stockBar+
@@ -3377,7 +3381,7 @@ function renderDealDetail(d){
         (bizAddr?'<span>📍 '+esc(bizAddr)+'</span>':'')+
       '</div>'
       if(dealPrice&&origPrice){
-        templateContentBefore+='<div class="zh-tier-pricing"><div class="zh-tier-card featured"><div class="tier-name">🎟️ Deal Price</div><div class="tier-price">$'+dealPrice+'</div><div style="font-size:.75rem;color:var(--text-muted);text-decoration:line-through">$'+origPrice+'</div></div></div>'
+        templateContentBefore+='<div class="zh-tier-pricing"><div class="zh-tier-card featured"><div class="tier-name">🎟️ Deal Price</div><div class="tier-price">'+dealPrice+'</div><div style="font-size:.75rem;color:var(--text-muted);text-decoration:line-through">'+origPrice+'</div></div></div>'
       }
       templateClaimBtnMod='event'
     }
@@ -3414,7 +3418,7 @@ function renderDealDetail(d){
   // ── Social Share Section ──
   var shareHtml=''
   var dealUrl=window.location.href
-  var shareText=encodeURIComponent(d.title+' — '+bizName+' on ZaarHub')
+  var shareText=encodeURIComponent(d.title+' — '+(d.business_name||'')+' on ZaarHub')
   var shareUrl=encodeURIComponent(dealUrl)
   if(isPremium){
     shareHtml='<div class="zh-share-section">'+
@@ -3451,7 +3455,7 @@ function renderDealDetail(d){
 
   // ── Mobile Bottom Bar HTML ──
   var mobileBarHtml='<div class="zh-deal-mobile-bar" id="zhMobileDealBar">'+
-    '<div class="mb-price">'+(origPrice?'<s>$'+origPrice+'</s> ':'')+(dealPrice?'$'+dealPrice:'')+'</div>'+
+    '<div class="mb-price">'+(origPrice?'<s>'+origPrice+'</s> ':'')+(dealPrice?dealPrice:'')+'</div>'+
     (d.show_timer&&d.end_date?'<div class="mb-timer" id="mbTimerDisplay">Calculating...</div>':'')+
     '<button class="mb-cta" style="background:'+ctaColor+'" onclick="claimDeal(\''+d.id+'\')">🎟️ '+esc(ctaText||'Claim')+'</button>'+
   '</div>'
@@ -3482,7 +3486,7 @@ function renderDealDetail(d){
           maxZoom:19
         }).addTo(map)
         var marker=L.marker([bizLat,bizLng]).addTo(map)
-        marker.bindPopup('<strong>'+esc(bizName)+'</strong>').openPopup()
+        marker.bindPopup('<strong>'+bizName+'</strong>').openPopup()
         // Store map instance for tab switching
         window._zhDealMapInstance=map
       }
@@ -4019,7 +4023,7 @@ function renderBizPage(d){
   (b.address?'<div style="margin-bottom:24px"><h3 style="margin-bottom:8px;font-size:1.1rem;font-weight:600">📍 Location</h3><p style="color:var(--text-light)">'+esc(zhAddrClean(b.address,b.city))+'<br>'+esc(b.city)+', '+esc(b.state)+'</p>'+walkLine+'</div>':'')+
   zhHoursHtml(b.hours)+
   '</div><div>'+
-  (d.deals&&d.deals.length?'<div style="margin-bottom:24px"><h3 style="margin-bottom:8px;font-size:1.1rem;font-weight:600">🎁 Current Deals</h3>'+d.deals.map(function(dl){return '<div style="background:var(--bg-teal);padding:14px;border-radius:8px;margin-bottom:8px"><strong>'+esc(dl.title)+'</strong>'+(dl.deal_price?'<div style="color:var(--teal);font-weight:700;margin-top:4px">$'+esc(dl.deal_price)+(dl.original_price?' <span style="text-decoration:line-through;color:var(--text-muted)">$'+esc(dl.original_price)+'</span>':'')+'</div>':'')+(dl.description?'<div style="font-size:.85rem;color:var(--text-light);margin-top:4px">'+esc(dl.description)+'</div>':'')+'</div>'}).join('')+'</div>':'')+
+  (d.deals&&d.deals.length?'<div style="margin-bottom:24px"><h3 style="margin-bottom:8px;font-size:1.1rem;font-weight:600">🎁 Current Deals</h3>'+d.deals.map(function(dl){return '<div style="background:var(--bg-teal);padding:14px;border-radius:8px;margin-bottom:8px"><strong>'+esc(dl.title)+'</strong>'+(dl.deal_price?'<div style="color:var(--teal);font-weight:700;margin-top:4px">'+esc(fmtPrice(dl.deal_price))+(dl.original_price?' <span style="text-decoration:line-through;color:var(--text-muted)">'+esc(fmtPrice(dl.original_price))+'</span>':'')+'</div>':'')+(dl.description?'<div style="font-size:.85rem;color:var(--text-light);margin-top:4px">'+esc(dl.description)+'</div>':'')+'</div>'}).join('')+'</div>':'')+
   '<!-- Reviews Section --><div style="margin-bottom:24px"><h3 style="margin-bottom:8px;font-size:1.1rem;font-weight:600">Reviews</h3><div id="zhReviewTiers" style="border:1px solid var(--border-light);border-radius:12px;overflow:hidden;margin-bottom:12px">'+reviewTiers+'</div><button id="zhSubmitReviewBtn" onclick="zhToggleReviewForm()" style="padding:10px 20px;background:var(--teal);color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:.85rem;margin-bottom:16px">✍️ Submit a Review</button><div id="zhCommunityReviews"><h4 style="margin-bottom:6px;font-size:.95rem;font-weight:600">Community Reviews ('+cCount+')</h4>'+
   (d.reviews&&d.reviews.length?d.reviews.map(function(rv){var s='★'.repeat(rv.rating)+'☆'.repeat(5-rv.rating);return '<div style="padding:10px 0;border-bottom:1px solid var(--border-light)"><div style="font-size:.9rem">'+s+'</div><div style="font-weight:600;font-size:.85rem;margin-top:2px">'+esc(rv.reviewer_name||'Anonymous')+(rv.is_verified?' <span style="background:#dcfce7;color:#166534;font-size:.7rem;padding:1px 6px;border-radius:6px;font-weight:600">✅ Verified customer</span>':'')+'</div>'+(rv.content?'<div style="font-size:.85rem;color:var(--text-light);margin-top:4px">'+esc(rv.content)+'</div>':'')+'</div>'}).join(''):'<p style="color:var(--text-light);font-size:.85rem">'+(Number(d.imported_review_count||b.review_count||0)>0?'The '+Number(d.imported_review_count||b.review_count||0).toLocaleString()+' reviews and '+(b.rating||'')+'-star rating above come from public business listings. No ZaarHub customer has reviewed this place yet — be the first!':'No reviews yet — be the first!')+'</p>')+
   '</div></div><!-- Write Review --><div id="zhReviewForm" style="display:none;background:var(--bg-teal);padding:16px;border-radius:12px;margin-bottom:16px"><h4 style="font-size:.95rem;margin-bottom:8px;font-weight:600">✍️ Write a Review</h4><div style="margin-bottom:8px"><label style="font-size:.8rem;display:block;margin-bottom:4px;font-weight:500">Rating</label><div id="zhStarPicker" style="font-size:1.5rem;cursor:pointer"><span data-star="1" onclick="pickStar(1)" style="color:var(--border)">★</span><span data-star="2" onclick="pickStar(2)" style="color:var(--border)">★</span><span data-star="3" onclick="pickStar(3)" style="color:var(--border)">★</span><span data-star="4" onclick="pickStar(4)" style="color:var(--border)">★</span><span data-star="5" onclick="pickStar(5)" style="color:var(--border)">★</span></div></div><div style="margin-bottom:8px"><label style="font-size:.8rem;display:block;margin-bottom:4px;font-weight:500">Your thoughts</label><textarea id="zhReviewContent" placeholder="Share your experience..." style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;font-size:.85rem;outline:none;resize:vertical;min-height:60px;font-family:inherit"></textarea></div><button onclick="handleSubmitReview('+ (b.id||state.bizId||'') +')" style="padding:10px 20px;background:var(--teal);color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:.85rem">⭐ Post Review</button></div>'+

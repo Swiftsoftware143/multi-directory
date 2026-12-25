@@ -432,6 +432,8 @@ a:hover{text-decoration:underline}
 // ── Helpers ──
 async function g(url){var ctrl=new AbortController();var timer=setTimeout(function(){ctrl.abort()},15000);try{var r=await fetch('/api/v1'+url,{signal:ctrl.signal});if(!r.ok){let e=await r.json().catch(()=>({}));throw new Error(e.message||e.error||'Request failed')}clearTimeout(timer);return r.json()}catch(e){clearTimeout(timer);throw e}}
 function esc(s){if(!s)return '';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+// deal_price may already carry its own $ / % / OFF / FREE form — only prepend $ to a bare number.
+function fmtPrice(p){if(!p)return '';p=String(p).trim();if(!p)return '';if(/^\$/.test(p))return p;if(/[^0-9.]/.test(p))return p;return '$'+p}
 /* SEO: business cards link to the real server-rendered page /<city>/businesses/<slug> */
 function bizHref(citySlug,bizSlug){if(!citySlug||!bizSlug)return '';return '/'+encodeURIComponent(citySlug)+'/businesses/'+encodeURIComponent(bizSlug)}
 function bizLink(href,label){return href?('<a class="zh-biz-link" href="'+href+'" onclick="event.stopPropagation()" style="color:inherit;text-decoration:none">'+label+'</a>'):label}
@@ -773,7 +775,7 @@ function buildTodayMessages(d,deals,events,spotlights){
   var msgs=[]
   if(deals&&deals.length){
     for(var i=0;i<Math.min(deals.length,3);i++){
-      var dl=deals[i];msgs.push('🎉 Deal: '+esc(dl.title)+' at '+esc(dl.business_name||'')+(dl.deal_price?' - $'+dl.deal_price:''))
+      var dl=deals[i];msgs.push('🎉 Deal: '+esc(dl.title)+' at '+esc(dl.business_name||'')+(dl.deal_price?' - '+fmtPrice(dl.deal_price):''))
     }
   }
   if(events&&events.length){
@@ -938,7 +940,7 @@ function renderHomepageContent(d){
   var dealsHtml=''
   for(var i=0;i<deals.length;i++){
     var dl=deals[i]
-    var priceHtml=dl.deal_price?'<div class="price">$'+esc(dl.deal_price)+(dl.original_price?' <s>$'+esc(dl.original_price)+'</s>':'')+'</div>':''
+    var priceHtml=dl.deal_price?'<div class="price">'+esc(fmtPrice(dl.deal_price))+(dl.original_price?' <s>'+esc(fmtPrice(dl.original_price))+'</s>':'')+'</div>':''
     var endHtml=dl.end_date?'<span style="font-size:.75rem;color:var(--text-muted)">Valid until '+new Date(dl.end_date).toLocaleDateString()+'</span>':''
     dealsHtml+='<div class="zh-deal-card" onclick="location.hash=\'#/city/'+esc(dl&&dl.directory_slug||'')+'\'">'+
       (dl.created_by_owner===false?'<span class="zh-sample-ribbon">SAMPLE DEAL<small>Place your deal here</small></span>':'')+
@@ -1358,7 +1360,7 @@ function renderCityPage(d){
 <div class="zh-deal-card-sm">
   <div class="zh-deal-sm-body">
     <h4>${esc(dl.title)}</h4>
-    ${dl.deal_price?'<div class="price">$'+esc(dl.deal_price)+(dl.original_price?' <s>$'+esc(dl.original_price)+'</s>':'')+'</div>':''}
+    ${dl.deal_price?'<div class="price">'+esc(fmtPrice(dl.deal_price))+(dl.original_price?' <s>'+esc(fmtPrice(dl.original_price))+'</s>':'')+'</div>':''}
     <div class="biz">${esc(dl.business_name||'')}</div>
     ${dl.discount_percent?'<span class="deal-badge">-'+dl.discount_percent+'%</span>':''}
   </div>
@@ -1619,7 +1621,7 @@ function renderSearchResults(r){
     for(var i=0;i<deals.length;i++){
       var dl=deals[i]
       h+='<div class="zh-deal-card-sm"><div class="zh-deal-sm-body"><h4>'+esc(dl.title)+'</h4>'+
-        (dl.deal_price?'<div class="price">$'+esc(dl.deal_price)+'</div>':'')+
+        (dl.deal_price?'<div class="price">'+esc(fmtPrice(dl.deal_price))+'</div>':'')+
         '<div class="biz">'+esc(dl.business_name||'')+'</div></div></div>'
     }
     h+='</div>'
@@ -1654,7 +1656,7 @@ async function loadDealsPage(){
     }
     var h='<div class="zh-deals-scroll" style="flex-wrap:wrap">'
     for(var i=0;i<deals.length;i++){
-      var dl=deals[i];var priceHtml=dl.deal_price?'$'+esc(dl.deal_price)+(dl.original_price?' <s>$'+esc(dl.original_price)+'</s>':'')+'</div>':''
+      var dl=deals[i];var priceHtml=dl.deal_price?esc(fmtPrice(dl.deal_price))+(dl.original_price?' <s>'+esc(fmtPrice(dl.original_price))+'</s>':'')+'</div>':''
       h+='<div class="zh-deal-card" style="flex:0 0 280px" onclick="location.hash=\'#/city/'+dl.directory_slug+'\'">'+
         (dl.created_by_owner===false?'<span class="zh-sample-ribbon">SAMPLE DEAL<small>Place your deal here</small></span>':'')+
         '<div class="zh-deal-img">'+(dl.image_url?'<img src="'+esc(dl.image_url)+'" style="width:100%;height:100%;object-fit:cover">':'🎉')+'</div>'+
