@@ -488,6 +488,12 @@ async fn main() {
     // enforced by the database, so a scheduled run and a manual run cannot double-bill.
     handlers::settlement::start_settlement_scheduler(state.service_db.clone());
 
+    // Sponsored-listing expiry: deactivate sponsorships the day after their end_date and
+    // re-derive each card's is_featured from the active, in-date sponsorship signal (the city
+    // import had bulk-set is_featured true on ~85% of cards). Same statements as migration 245,
+    // re-run hourly so a running box never trusts a stale flag (kanban t_38d6c83f).
+    handlers::monetization::start_sponsored_listing_expiry_sweep(state.service_db.clone());
+
     // Start the sitemap-submission scheduler (B91/B117 gap #10) — daily (cadence
     // is admin-editable) regeneration + search-engine submission of the sitemap.
     // Disabled settings are never touched; nothing is hardwired.

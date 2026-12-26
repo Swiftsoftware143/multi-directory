@@ -8,7 +8,9 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use sqlx::PgPool;
 use std::collections::HashMap;
+use std::time::Duration;
 use uuid::Uuid;
 
 use crate::error::{ApiResult, AppError};
@@ -1099,13 +1101,81 @@ pub async fn directory_sponsored_listings(
         .ok_or_else(|| AppError::NotFound("Directory not found".into()))?;
 
     let listings = sqlx::query_as::<_, SponsoredListing>(
-        "SELECT * FROM sponsored_listings WHERE directory_id = $1 AND is_active = true ORDER BY slot_position ASC"
+        "SELECT * FROM sponsored_listings WHERE directory_id = $1 AND is_active = true AND start_date <= CURRENT_DATE AND end_date >= CURRENT_DATE ORDER BY slot_position ASC"
     )
     .bind(dir.0)
     .fetch_all(&s.db)
     .await?;
 
     Ok(Json(json!(listings)))
+}
+
+// ── Sponsored-listing expiry sweep ─────────────────────────────────────────────
+// Every hour: (1) deactivate sponsorships whose end_date has passed, and (2) re-derive
+// `business_listings.is_featured` from the ONLY real source — an active, in-date Featured
+// sponsorship. The city import had bulk-set `is_featured` true on ~85% of cards, so a
+// listing is "Featured" only while it actually holds the badge (kanban t_38d6c83f).
+// Mirrors migration 245_sponsored_listing_expiry.sql, which does the same two statements
+// once at boot; this keeps them true on a running box without a rebuild.
+
+const EXPIRY_SWEEP_INTERVAL_SECS: u64 = 3600;
+
+pub fn start_sponsored_listing_expiry_sweep(db: PgPool) {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(Duration::from_secs(EXPIRY_SWEEP_INTERVAL_SECS));
+        loop {
+            interval.tick().await;
+            match sweep_expired_sponsored_listings(&db).await {
+                Ok((deactivated, featured_flipped)) => {
+                    if deactivated > 0 || featured_flipped > 0 {
+                        tracing::info!(
+                            "[sponsored-listings] sweep deactivated={deactivated} featured_flipped={featured_flipped}"
+                        );
+                    }
+                }
+                Err(e) => tracing::error!("[sponsored-listings] expiry sweep failed: {e}"),
+            }
+        }
+    });
+}
+
+/// Deactivate expired sponsorships and re-derive the featured flag. Returns
+/// (sponsorships deactivated, business_listings rows whose is_featured changed).
+pub async fn sweep_expired_sponsored_listings(db: &PgPool) -> Result<(u64, u64), sqlx::Error> {
+    let deactivated = sqlx::query(
+        "UPDATE sponsored_listings SET is_active = false, updated_at = NOW() \
+          WHERE is_active = true AND end_date < CURRENT_DATE",
+    )
+    .execute(db)
+    .await?
+    .rows_affected();
+
+    let flipped = sqlx::query(
+        "UPDATE business_listings bl \
+            SET is_featured = EXISTS ( \
+                  SELECT 1 FROM sponsored_listings sl \
+                   WHERE sl.business_id = bl.business_id \
+                     AND sl.featured = true \
+                     AND sl.is_active = true \
+                     AND sl.start_date <= CURRENT_DATE \
+                     AND sl.end_date >= CURRENT_DATE \
+                ) \
+          WHERE bl.is_featured IS DISTINCT FROM ( \
+                  EXISTS ( \
+                    SELECT 1 FROM sponsored_listings sl2 \
+                     WHERE sl2.business_id = bl.business_id \
+                       AND sl2.featured = true \
+                       AND sl2.is_active = true \
+                       AND sl2.start_date <= CURRENT_DATE \
+                       AND sl2.end_date >= CURRENT_DATE \
+                  ) \
+                )",
+    )
+    .execute(db)
+    .await?
+    .rows_affected();
+
+    Ok((deactivated, flipped))
 }
 
 // ?????? Monetization Dashboard ??????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????????
