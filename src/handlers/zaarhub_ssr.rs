@@ -980,3 +980,59 @@ footer a{{color:#157D97;text-decoration:none}}
     )
         .into_response()
 }
+
+/// GET /register — the network newsletter signup surface (a real page, never a redirect
+/// loop). The signup form posts to the SAME global endpoint the city pages' footer form
+/// uses (`/api/v1/directories/newsletter`), so a /register subscriber lands in the same
+/// pool. `shell_chrome` already renders the topbar, the inline newsletter form (with the
+/// "Get the Android app" CTA beside Subscribe) and the JS that powers it.
+pub async fn render_register_page(State(state): State<AppState>) -> axum::response::Response {
+    let footer = footer_html(&state.db).await;
+    let title = "Join your city's newsletter";
+    (
+        axum::http::StatusCode::OK,
+        axum::response::Html(format!(
+            r#"<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>{title} | ZaarHub</title>
+<meta name="description" content="Get local news and deals by email from your ZaarHub city — subscribe to your city's newsletter or download the Android app.">
+<meta property="og:title" content="{title} | ZaarHub">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://zaarhub.com/register">
+<style>
+*{{margin:0;padding:0;box-sizing:border-box}}
+body{{font-family:Inter,system-ui,sans-serif;background:#f8f9fc;color:#1a1a2e;line-height:1.7}}
+.page{{max-width:900px;margin:0 auto;padding:40px 20px;text-align:center}}
+.page h1{{font-size:32px;font-weight:800;margin:0 0 12px;color:#0F172A}}
+.page p{{margin-bottom:16px;color:#4b5563;font-size:15px}}
+footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}
+footer a{{color:#157D97;text-decoration:none}}
+.footer-links{{display:flex;gap:20px;justify-content:center;margin-bottom:12px;flex-wrap:wrap}}
+.footer-links a{{font-weight:500}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+{new_oaks}
+</head>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<body>
+{shell}
+<div class="page">
+<h1>{title}</h1>
+<p>Subscribe above to get local news &amp; deals by email from your city, or download the Android app to keep your community with you.</p>
+</div>
+{footer}
+{cookie_banner}
+{ada}
+</body></html>"#,
+            title = h(title),
+            shell = shell_chrome(None, ""),
+            footer = footer,
+            cookie_banner = COOKIE_BANNER,
+            new_oaks = NEWOAKS_EMBED,
+            ada = ADA_LOADER,
+        )),
+    )
+        .into_response()
+}

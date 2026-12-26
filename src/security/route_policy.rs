@@ -393,6 +393,11 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     // --- /reviews ----------------------------------------------------
     ("GET", "/reviews", "reviews-read"),
     ("GET", "/reviews/stats/:business_id", "reviews-stats"),
+    // --- /register ----------------------------------------------------
+    // The network newsletter signup surface (public SSR page; not a redirect). Its form
+    // posts to the same global endpoint as the city pages' footer form.
+    ("GET", "/register", "outer-ssr"),
+    ("GET", "/register/", "outer-ssr"),
     // --- /rfq-marketplace --------------------------------------------
     ("GET", "/rfq-marketplace", "outer-ssr"),
     ("GET", "/rfq-marketplace/", "outer-ssr"),
@@ -907,8 +912,8 @@ mod tests {
         // preview only, the approval gate lives in the database).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            192,
-            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image)"
+            194,
+            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image, +2 register page)"
         );
     }
 }

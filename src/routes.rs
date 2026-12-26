@@ -3097,6 +3097,11 @@ pub fn create_router(s: AppState) -> Router {
         .route("/zaarhub", get(zaarhub_ssr::render_cities_index))
         // ??? ZaarHub legal pages (public SSR)
         .route("/legal/:slug", get(zaarhub_ssr::render_legal_page))
+        // ??? ZaarHub newsletter signup surface (public SSR; posts to the same global
+        //     endpoint as the city pages' footer form). Trailing-slash twin so a crawler
+        //     that appends "/" never lands on a 404.
+        .route("/register", get(zaarhub_ssr::render_register_page))
+        .route("/register/", get(zaarhub_ssr::render_register_page))
         // ??? B2B Moat SSR pages (public: RFQ marketplace, co-op hub, lead exchange)
         .route("/rfq-marketplace", get(b2b_ssr::render_rfq_marketplace))
         .route("/rfq-marketplace/", get(b2b_ssr::render_rfq_marketplace))

@@ -901,6 +901,15 @@ fn city_hub_html(
         lede
     ));
 
+    // "Get the Android app" — a real anchor in the SERVED HTML. The city home page's
+    // newsletter signup form is JS-rendered in the footer, so this CTA must be
+    // server-rendered here or a crawler (and the "download links in served HTML" check)
+    // sees nothing.
+    out.push_str(&format!(
+        "<p style=\"margin:0 0 18px\">{}</p>",
+        android_app_cta()
+    ));
+
     // The city's own introduction — hand-written per city (migration 188), a blank line
     // separating paragraphs. It is deliberately NOT derived from `description`: that column is
     // the 158-character meta description and stays exactly as it was (requirement 5).
@@ -1238,6 +1247,13 @@ pub fn newsletter_registration_url(slug: &str) -> Option<&'static str> {
     })
 }
 
+/// "Get the Android app" CTA — a stable link to /download (never the raw APK, never a
+/// version-specific URL) so a future APK release needs no page edit. No iOS copy: the
+/// download page itself states there is no iOS build yet.
+fn android_app_cta() -> String {
+    r#"<a href="https://zaarhub.com/download" style="display:inline-flex;align-items:center;gap:6px;background:#0f172a;color:#fff;border:1px solid #334155;border-radius:8px;padding:10px 18px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap">&#128241; Get the Android app</a>"#.to_string()
+}
+
 /// Inline newsletter signup — on EVERY public page, not just the footer
 /// (card B89). Posts to the per-directory subscriber endpoint when the page
 /// belongs to a city, and to the network/global endpoint otherwise.
@@ -1273,10 +1289,12 @@ pub(crate) fn newsletter_block(dir_label: Option<(&str, &str)>) -> String {
 <label class=\"zh-nl-label\" for=\"zh-nl-email\">\u{1f4e7} Get local news &amp; deals by email</label>\
 <input id=\"zh-nl-email\" type=\"email\" name=\"email\" required placeholder=\"you@example.com\" aria-label=\"Email address\">\
 <button type=\"submit\">Subscribe</button>\
+{android}\
 <span class=\"zh-nl-msg\" role=\"status\" aria-live=\"polite\"></span>\
 </form></div>",
         advert = advert,
         endpoint = endpoint,
+        android = android_app_cta(),
     )
 }
 
