@@ -1171,7 +1171,7 @@ document.body.appendChild(helpIcon);
        "visitor", so every visit 404'd on /api/v1/public/directories/visitor/survey and the
        bogus value was cached in md_active_slug, breaking the survey on other non-city pages
        too. With no slug the widget correctly uses the network endpoint for this audience. -->
-  <script src="/survey-widget.js" defer></script>
+  <script src="/survey-widget.js?v=2" defer></script>
   <!-- Real scannable QR encoder for the loyalty wallet (vendored, no CDN dependency) -->
   <script src="/qrcode.min.js" defer></script>
   <!-- Visitor tracking beacon: writes visitor_sessions + visitor_events -->
