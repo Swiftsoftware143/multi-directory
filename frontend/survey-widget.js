@@ -68,9 +68,6 @@
   var skipKey = 'survey_skipped_' + keyScope + '_' + audience;
   var activeCompleteKey = completeKey;
   var activeSkipKey = skipKey;
-  try {
-    if (localStorage.getItem(completeKey) || localStorage.getItem(skipKey)) return;
-  } catch (e) { /* storage blocked: still show the survey */ }
 
   function visitorToken() {
     try { return localStorage.getItem('visitorToken') || ''; } catch (e) { return ''; }
@@ -117,7 +114,21 @@
       })
       .catch(function () { /* silent: onboarding must never break the page */ });
   }
-  fetchSurvey();
+  function runSurvey() {
+    // Customer questionnaires map into CoreSwift against the respondent's name/email, which
+    // only exist once signed in — so show them after sign-up (David), never on an anonymous
+    // first visit. Business and supplier keep the first-visit trigger.
+    if (audience === 'customer' && !visitorToken()) return;
+    try {
+      if (localStorage.getItem(activeCompleteKey) || localStorage.getItem(activeSkipKey)) return;
+    } catch (e) { /* storage blocked: still show the survey */ }
+    fetchSurvey();
+  }
+
+  // The visitor portal calls this after a successful sign-in so the questionnaire appears the
+  // moment the visitor is authenticated (their name/email are then on file for CoreSwift).
+  window.mdSurveyShow = runSurvey;
+  runSurvey();
 
   // ── Rendering ──
   function el(tag, style, text) {
@@ -142,10 +153,14 @@
 
     var modal = el('div', 'background:#fff;border-radius:16px;padding:32px;max-width:560px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 25px 50px -12px rgba(0,0,0,0.4);position:relative;');
 
-    var closeBtn = el('button', 'position:absolute;top:12px;right:16px;background:none;border:none;font-size:24px;cursor:pointer;color:#94a3b8;line-height:1;', '\u00d7');
-    closeBtn.setAttribute('aria-label', 'Skip');
-    closeBtn.onclick = function () { skip(overlay); };
-    modal.appendChild(closeBtn);
+    // The customer questionnaire is mandatory (David): no × and no Skip, so it cannot be
+    // bypassed. Business and supplier keep the dismissible form.
+    if (audience !== 'customer') {
+      var closeBtn = el('button', 'position:absolute;top:12px;right:16px;background:none;border:none;font-size:24px;cursor:pointer;color:#94a3b8;line-height:1;', '\u00d7');
+      closeBtn.setAttribute('aria-label', 'Skip');
+      closeBtn.onclick = function () { skip(overlay); };
+      modal.appendChild(closeBtn);
+    }
 
     var title = el('h2', 'font-size:1.4rem;font-weight:700;color:#0f172a;margin:0 0 8px 0;', survey.title || 'Help us personalize your experience');
     modal.appendChild(title);
@@ -320,10 +335,13 @@
     modal.appendChild(progressTrack);
     modal.appendChild(formBody);
 
-    var btnRow = el('div', 'display:flex;gap:10px;justify-content:space-between;align-items:center;');
-    var skipBtn = el('button', 'padding:10px 16px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#64748b;', 'Skip');
-    skipBtn.type = 'button';
-    skipBtn.onclick = function () { skip(overlay); };
+    var btnRow = el('div', 'display:flex;gap:10px;justify-content:' + (audience === 'customer' ? 'flex-end' : 'space-between') + ';align-items:center;');
+    var skipBtn = null;
+    if (audience !== 'customer') {
+      skipBtn = el('button', 'padding:10px 16px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#64748b;', 'Skip');
+      skipBtn.type = 'button';
+      skipBtn.onclick = function () { skip(overlay); };
+    }
 
     var navGroup = el('div', 'display:flex;gap:10px;');
     var backBtn = el('button', 'padding:10px 16px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#334155;', 'Back');
@@ -336,7 +354,7 @@
     nextBtn.onclick = function () { advance(); };
     navGroup.appendChild(nextBtn);
 
-    btnRow.appendChild(skipBtn);
+    if (skipBtn) btnRow.appendChild(skipBtn);
     btnRow.appendChild(navGroup);
 
     var current = 0;

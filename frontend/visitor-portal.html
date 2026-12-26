@@ -418,6 +418,10 @@ async function doLogin() {
     localStorage.setItem('visitorToken', r.access_token);
     localStorage.setItem('visitorInfo', JSON.stringify(r.visitor));
     loadDashboard();
+    // Show the onboarding questionnaire now that the visitor is signed in (their name/email
+    // are on file, so the answers map into CoreSwift against the real person). Mandatory —
+    // the widget offers no skip for the customer audience.
+    if (window.mdSurveyShow) window.mdSurveyShow();
   } catch(e) {
     showError(e.message);
   }
@@ -1171,7 +1175,7 @@ document.body.appendChild(helpIcon);
        "visitor", so every visit 404'd on /api/v1/public/directories/visitor/survey and the
        bogus value was cached in md_active_slug, breaking the survey on other non-city pages
        too. With no slug the widget correctly uses the network endpoint for this audience. -->
-  <script src="/survey-widget.js?v=2" defer></script>
+  <script src="/survey-widget.js?v=3" defer></script>
   <!-- Real scannable QR encoder for the loyalty wallet (vendored, no CDN dependency) -->
   <script src="/qrcode.min.js" defer></script>
   <!-- Visitor tracking beacon: writes visitor_sessions + visitor_events -->
