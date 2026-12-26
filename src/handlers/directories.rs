@@ -447,10 +447,12 @@ pub async fn create_directory(
     // is logged and the directory is still created.
     let report = provision_directory_defaults(&s.db, directory.id).await;
     tracing::info!(
-        "[directory] provisioned defaults for {}: {} ad zone(s), {} email template(s)",
+        "[directory] provisioned defaults for {}: {} ad zone(s), {} email template(s), {} city page, {} survey(s)",
         slug,
         report.ad_zones_created,
-        report.email_templates_created
+        report.email_templates_created,
+        report.city_page_created,
+        report.surveys_created
     );
 
     // W28 — a new city arrives knowing its neighbours: ask Google for the localities around it
@@ -1477,6 +1479,97 @@ pub async fn seed_system_email_templates(
 pub struct ProvisionReport {
     pub ad_zones_created: u64,
     pub email_templates_created: u64,
+    pub city_page_created: u64,
+    pub surveys_created: u64,
+}
+
+/// Seed the public city page for a directory. The mobile app's city list and the rich
+/// `/<slug>` landing page read `city_pages`, not `directories` — a directory without one is
+/// invisible outside the admin. Idempotent per (tenant_id, city_slug): a page the admin has
+/// already authored is never overwritten.
+async fn seed_city_page(db: &sqlx::PgPool, directory_id: Uuid) -> Result<u64, sqlx::Error> {
+    let (slug, name, state): (String, String, Option<String>) =
+        sqlx::query_as("SELECT slug, name, state FROM directories WHERE id = $1")
+            .bind(directory_id)
+            .fetch_one(db)
+            .await?;
+
+    let state = state.unwrap_or_default();
+    let place = if state.is_empty() {
+        name.clone()
+    } else {
+        format!("{name}, {state}")
+    };
+    let description = format!(
+        "Discover the best local businesses in {place}. From restaurants to home services, find top-rated businesses near you."
+    );
+    let meta_title = format!("Best Businesses in {place}");
+    let meta_description =
+        format!("Find top-rated local businesses in {place}. Browse reviews, deals, and more.");
+
+    let res = sqlx::query(
+        r#"INSERT INTO city_pages (tenant_id, city_slug, city_name, state, description, meta_title, meta_description, is_active, display_order)
+           VALUES ('00000000-0000-0000-0000-000000000001', $1, $2, $3, $4, $5, $6, true,
+                   (SELECT COALESCE(MAX(display_order), 0) + 1 FROM city_pages))
+           ON CONFLICT (tenant_id, city_slug) DO NOTHING"#,
+    )
+    .bind(&slug)
+    .bind(&name)
+    .bind(&state)
+    .bind(&description)
+    .bind(&meta_title)
+    .bind(&meta_description)
+    .execute(db)
+    .await?;
+
+    Ok(res.rows_affected())
+}
+
+/// Copy the network's published onboarding questionnaires (customer/business/supplier) onto a
+/// new directory so a city inherits the same onboarding flow and CoreSwift mappings as its
+/// siblings. The title is re-pointed to the new city; everything else is copied as-is.
+/// Idempotent per (directory_id, audience). Returns 0 when the network has no primary city to
+/// copy from (the very first directory of a new network).
+async fn seed_survey_templates(db: &sqlx::PgPool, directory_id: Uuid) -> Result<u64, sqlx::Error> {
+    let template_id: Option<Uuid> = sqlx::query_scalar(
+        r#"SELECT id FROM directories
+            WHERE network_id = (SELECT network_id FROM directories WHERE id = $1)
+              AND is_primary = true AND id <> $1
+            LIMIT 1"#,
+    )
+    .bind(directory_id)
+    .fetch_optional(db)
+    .await?;
+
+    let Some(template_id) = template_id else {
+        return Ok(0);
+    };
+
+    let (dir_name, network_name): (String, Option<String>) = sqlx::query_as(
+        "SELECT d.name, n.name FROM directories d LEFT JOIN networks n ON n.id = d.network_id WHERE d.id = $1",
+    )
+    .bind(directory_id)
+    .fetch_one(db)
+    .await?;
+    let title = match network_name {
+        Some(n) => format!("Welcome to {n} {dir_name}"),
+        None => format!("Welcome to {dir_name}"),
+    };
+
+    let res = sqlx::query(
+        r#"INSERT INTO directory_surveys (directory_id, audience, enabled, title, description, questions, completion_tags, trigger_event, required, status, reward_units, network_id, published_at, coreswift_list_id)
+           SELECT $1, ds.audience, ds.enabled, $2, ds.description, ds.questions, ds.completion_tags, ds.trigger_event, ds.required, ds.status, ds.reward_units, ds.network_id, now(), ds.coreswift_list_id
+           FROM directory_surveys ds
+           WHERE ds.directory_id = $3 AND ds.status = 'published' AND ds.enabled = true
+           ON CONFLICT (directory_id, audience) DO NOTHING"#,
+    )
+    .bind(directory_id)
+    .bind(&title)
+    .bind(template_id)
+    .execute(db)
+    .await?;
+
+    Ok(res.rows_affected())
 }
 
 /// Idempotently fill every PER-DIRECTORY default a new directory needs. Never fails the
@@ -1524,9 +1617,27 @@ pub async fn provision_directory_defaults(
         0
     };
 
+    let city_page_created = match seed_city_page(db, directory_id).await {
+        Ok(n) => n,
+        Err(e) => {
+            eprintln!("[directory] city-page provisioning failed for {directory_id}: {e}");
+            0
+        }
+    };
+
+    let surveys_created = match seed_survey_templates(db, directory_id).await {
+        Ok(n) => n,
+        Err(e) => {
+            eprintln!("[directory] survey provisioning failed for {directory_id}: {e}");
+            0
+        }
+    };
+
     ProvisionReport {
         ad_zones_created,
         email_templates_created,
+        city_page_created,
+        surveys_created,
     }
 }
 
@@ -1555,6 +1666,8 @@ pub async fn provision_defaults(
         "directory": directory.slug,
         "ad_zones_created": report.ad_zones_created,
         "email_templates_created": report.email_templates_created,
+        "city_page_created": report.city_page_created,
+        "surveys_created": report.surveys_created,
     })))
 }
 
