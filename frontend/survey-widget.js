@@ -13,6 +13,10 @@
  *
  * The completion reward shown on the form and the currency credited on submit come from the
  * questionnaire the admin published — nothing about the reward is hardcoded here.
+ *
+ * One question at a time (David): the form is a step-through, not a wall of questions. One
+ * question shows at a time and only that question swaps in place — the modal never scrolls
+ * or jumps. Back/Next move between steps; Submit appears on the last step.
  */
 (function () {
   'use strict';
@@ -155,10 +159,17 @@
     }
 
     var answers = {};
-    var formBody = el('div', 'margin-bottom:20px;');
     var errorBox = el('p', 'display:none;font-size:0.85rem;color:#b91c1c;margin:0 0 12px 0;');
 
-    (survey.questions || []).forEach(function (q, i) {
+    // One question at a time (David). Build every question's input once (so answers and check
+    // state survive Back/Next), hide them all, and reveal only the current step. The question
+    // panel has a min-height so the modal stays put — only the question swaps in place.
+    var qs = survey.questions || [];
+    var total = qs.length;
+    var wraps = [];
+
+    var formBody = el('div', 'min-height:150px;margin-bottom:20px;');
+    qs.forEach(function (q, i) {
       var qid = q.id || ('q_' + i);
       var qtype = (q.type || 'short_text').toLowerCase();
       if (qtype === 'text') qtype = 'short_text';
@@ -168,7 +179,8 @@
       var options = q.options || [];
       var qTags = q.tags || [];
 
-      var wrap = el('div', 'margin-bottom:16px;');
+      var wrap = el('div', 'margin-bottom:0;');
+      wrap.style.display = 'none';
       var label = el('div', CSS.label, (q.label || q.question || 'Question ' + (i + 1)));
       if (q.required) {
         var star = el('span', CSS.star, ' *');
@@ -217,13 +229,12 @@
           cb.value = optionValue(o);
           cb.style.cssText = 'accent-color:#157D97;';
           cb.onchange = function () {
-            if (!answers[qid]) answers[qid] = { value: [], tags: [] };
-            if (this.checked) {
-              answers[qid].value.push(optionValue(o));
-            } else {
-              var idx = answers[qid].value.indexOf(optionValue(o));
-              if (idx > -1) answers[qid].value.splice(idx, 1);
-            }
+            // Rebuild the value from the live DOM state, so Back/Next and re-checks never
+            // duplicate or strand a value.
+            var checked = Array.prototype.slice.call(
+              wrap.querySelectorAll('input[type=checkbox]:checked')
+            ).map(function (c) { return c.value; });
+            answers[qid] = { value: checked, tags: qTags };
           };
           row.appendChild(cb);
           row.appendChild(document.createTextNode(optionLabel(o)));
@@ -295,26 +306,86 @@
       }
 
       wrap.setAttribute('data-mdq', qid);
+      wraps.push(wrap);
       formBody.appendChild(wrap);
     });
 
+    var progressLabel = el('div', 'font-size:0.78rem;font-weight:600;color:#64748b;margin:0 0 6px 0;');
+    var progressTrack = el('div', 'height:4px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:16px;');
+    var progressFill = el('div', 'height:100%;width:0%;background:#157D97;border-radius:999px;transition:width .2s ease;');
+    progressTrack.appendChild(progressFill);
+
     modal.appendChild(errorBox);
+    modal.appendChild(progressLabel);
+    modal.appendChild(progressTrack);
     modal.appendChild(formBody);
 
-    var btnRow = el('div', 'display:flex;gap:10px;justify-content:flex-end;');
-    var skipBtn = el('button', 'padding:10px 20px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#64748b;', 'Skip');
+    var btnRow = el('div', 'display:flex;gap:10px;justify-content:space-between;align-items:center;');
+    var skipBtn = el('button', 'padding:10px 16px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#64748b;', 'Skip');
     skipBtn.type = 'button';
     skipBtn.onclick = function () { skip(overlay); };
-    btnRow.appendChild(skipBtn);
 
-    var submitBtn = el('button', 'padding:10px 24px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:none;background:#157D97;color:#fff;', 'Submit');
-    submitBtn.type = 'button';
-    submitBtn.onclick = function () { submit(survey, answers, overlay, errorBox, submitBtn); };
-    btnRow.appendChild(submitBtn);
+    var navGroup = el('div', 'display:flex;gap:10px;');
+    var backBtn = el('button', 'padding:10px 16px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:1px solid #e2e8f0;background:#fff;color:#334155;', 'Back');
+    backBtn.type = 'button';
+    backBtn.onclick = function () { showStep(current - 1); };
+    navGroup.appendChild(backBtn);
+
+    var nextBtn = el('button', 'padding:10px 24px;border-radius:8px;font-size:0.9rem;font-weight:600;cursor:pointer;border:none;background:#157D97;color:#fff;', 'Next');
+    nextBtn.type = 'button';
+    nextBtn.onclick = function () { advance(); };
+    navGroup.appendChild(nextBtn);
+
+    btnRow.appendChild(skipBtn);
+    btnRow.appendChild(navGroup);
+
+    var current = 0;
+
+    function answerIsEmpty(a) {
+      if (!a) return true;
+      var v = a.value;
+      if (v == null) return true;
+      if (Array.isArray(v)) return v.length === 0;
+      if (typeof v === 'string') return v.trim() === '';
+      return false;
+    }
+
+    function showStep(i) {
+      if (i < 0) i = 0;
+      if (i >= total) i = total - 1;
+      current = i;
+      for (var k = 0; k < wraps.length; k++) {
+        wraps[k].style.display = k === i ? '' : 'none';
+      }
+      progressLabel.textContent = 'Question ' + (i + 1) + ' of ' + total;
+      progressFill.style.width = (((i + 1) / total) * 100) + '%';
+      backBtn.style.visibility = i === 0 ? 'hidden' : 'visible';
+      nextBtn.textContent = i === total - 1 ? 'Submit' : 'Next';
+      errorBox.style.display = 'none';
+    }
+
+    function advance() {
+      var q = qs[current];
+      if (q.required) {
+        var qid = q.id || ('q_' + current);
+        if (answerIsEmpty(answers[qid])) {
+          errorBox.textContent = 'Please answer this question.';
+          errorBox.style.display = 'block';
+          return;
+        }
+      }
+      if (current === total - 1) {
+        submit(survey, answers, overlay, errorBox, nextBtn);
+        return;
+      }
+      showStep(current + 1);
+    }
 
     modal.appendChild(btnRow);
     overlay.appendChild(modal);
     document.body.appendChild(overlay);
+
+    showStep(0);
   }
 
   // ── Submit ──
