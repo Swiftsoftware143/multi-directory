@@ -101,7 +101,7 @@ fn crumb_bar(items: &[(&str, &str)]) -> String {
 /// exact same markup/CSS/JS as the subfolder shell so the surfaces cannot
 /// drift; the styles are injected inline here because these pages carry their
 /// own <style> block rather than the subfolder stylesheet.
-fn shell_chrome(slug: Option<&str>, label: &str) -> String {
+pub(crate) fn shell_chrome(slug: Option<&str>, label: &str) -> String {
     let dir_label = slug.map(|s| (s, label));
     format!(
         "<style>\
@@ -133,7 +133,7 @@ pub(crate) const NEWOAKS_EMBED: &str = r#"<script>window.chatpilotConfig = { cha
 pub(crate) const ADA_LOADER: &str = r#"<script src="https://app.adaswift.com/widget/loader.js" data-domain="zaarhub.com" async></script>"#;
 
 /// Build footer HTML from DB — loads site config + legal pages marked show_in_footer
-async fn footer_html(pool: &sqlx::PgPool) -> String {
+pub(crate) async fn footer_html(pool: &sqlx::PgPool) -> String {
     let (site_name, copyright_year): (String, String) = sqlx::query_as(
         "SELECT COALESCE(site_name, 'ZaarHub'), COALESCE(copyright_year, '2026') FROM zaarhub_site_config LIMIT 1"
     ).fetch_optional(pool).await.unwrap_or(None).unwrap_or(("ZaarHub".into(), "2026".into()));
@@ -170,7 +170,7 @@ async fn footer_html(pool: &sqlx::PgPool) -> String {
 }
 
 /// Cookie consent banner HTML — shown at page bottom until accepted
-const COOKIE_BANNER: &str = r#"<div id="cookie-banner" style="position:fixed;bottom:0;left:0;right:0;background:#1a1a2e;color:white;padding:20px 24px;z-index:9999;display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;box-shadow:0 -4px 20px rgba(0,0,0,.3);font-size:13px;line-height:1.5">
+pub(crate) const COOKIE_BANNER: &str = r#"<div id="cookie-banner" style="position:fixed;bottom:0;left:0;right:0;background:#1a1a2e;color:white;padding:20px 24px;z-index:9999;display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;box-shadow:0 -4px 20px rgba(0,0,0,.3);font-size:13px;line-height:1.5">
 <div style="max-width:900px">We use cookies for essential site functionality and analytics to improve your experience. By continuing to use ZaarHub, you accept our <a href="https://l.zaarhub.com/privacy-policy" style="color:#157D97">Privacy Policy</a> and <a href="https://l.zaarhub.com/terms-condition" style="color:#157D97">Terms of Service</a>.</div>
 <div style="display:flex;gap:10px">
 <button onclick="document.getElementById('cookie-banner').style.display='none';localStorage.setItem('zaarhub_cookies_accepted','1')" style="background:#157D97;color:white;border:none;padding:10px 24px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap">Accept All</button>

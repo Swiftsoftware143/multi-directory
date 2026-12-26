@@ -3104,6 +3104,14 @@ pub fn create_router(s: AppState) -> Router {
         .route("/coop-hub/", get(b2b_ssr::render_coop_hub))
         .route("/lead-exchange", get(b2b_ssr::render_lead_exchange))
         .route("/lead-exchange/", get(b2b_ssr::render_lead_exchange))
+        // ??? ZaarHub PR newsroom (public SSR; UNAPPROVED draft preview only — phase 1,
+        //     no approval row, no distribution row). Index twins /newsroom + /newsroom/ +
+        //     /newsroom.html; release permalinks /newsroom/<slug>/ (+ .html twin).
+        .route("/newsroom", get(newsroom::render_newsroom_index))
+        .route("/newsroom/", get(newsroom::render_newsroom_index))
+        .route("/newsroom.html", get(newsroom::render_newsroom_index))
+        .route("/newsroom/:slug", get(newsroom::render_newsroom_release))
+        .route("/newsroom/:slug/", get(newsroom::render_newsroom_release))
         // ??? ZaarHub SEO (sitemap + robots)
         .route("/zaarhub-sitemap.xml", get(zaarhub_seo::sitemap_xml))
         .route("/zaarhub-robots.txt", get(zaarhub_seo::robots_txt))

@@ -117,6 +117,7 @@ pub mod float_rule;
 pub mod listing_invite;
 pub mod loyalty_native;
 pub mod messaging;
+pub mod newsroom;
 pub mod onboarding_questionnaire;
 pub mod onboarding_survey;
 pub mod polls;
