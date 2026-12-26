@@ -4416,7 +4416,44 @@ setTimeout(function(){
   if(dot)dot.style.display='block'
 },300)
 
+// ── CoreSwift support widget (session-gated) ─────────────────────────────────
+// The ZaarHub helpdesk widget (article search -> "Talk to a person" -> ticket)
+// mounts ONLY inside the logged-in shell and is gone on sign-out. It is never a
+// hardcoded <script> on the public page: the mount first checks the live shopper
+// session, then resolves the ZaarHub desk the same way the help centre does
+// (https://app.coreswiftcrm.com/help/zaarhub -> kb/index -> tenant_id -> widget.js).
+function mountCoreSwiftSupport(){
+  // Gate: a visitor with no session must never see the widget.
+  if(!isLoggedIn()){ return; }
+  // Idempotent: the widget script itself also guards on #crm-support-root.
+  if(document.getElementById('crm-support-root') || document.getElementById('zh-cs-support-script')){ return; }
+  // Stack it ABOVE the NewOaks chat bubble (bottom-right) and clear of the ADA
+  // button (bottom-left). The widget's own styles load later, so !important wins.
+  var style=document.createElement('style');
+  style.id='zh-cs-support-style';
+  style.textContent=
+    '.csb-fab{bottom:124px !important;right:20px !important;}'+
+    '.csb-panel{bottom:192px !important;right:20px !important;}'+
+    '@media (max-width:768px){'+
+      '.csb-fab{bottom:192px !important;}'+
+      '.csb-panel{bottom:260px !important;}'+
+    '}';
+  document.head.appendChild(style);
+  // Resolve the desk the way the help centre does (slug -> tenant id -> widget.js).
+  fetch('https://app.coreswiftcrm.com/api/public/helpdesk/kb/index?w=zaarhub',{mode:'cors'})
+    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+    .then(function(d){
+      if(!d || !d.tenant_id) return;
+      var s=document.createElement('script');
+      s.id='zh-cs-support-script';
+      s.src='https://app.coreswiftcrm.com/s/'+encodeURIComponent(d.tenant_id)+'/widget.js';
+      s.async=true;
+      document.body.appendChild(s);
+    })
+    .catch(function(){ /* a support widget that fails to load must never break the directory */ });
+}
 route()
+mountCoreSwiftSupport()
 </script>
 <!-- Visitor tracking beacon: writes visitor_sessions + visitor_events -->
 <script src="/tracking-beacon.js?v=4" defer></script>
