@@ -331,6 +331,16 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     ("POST", "/messages/:business_id", "guest-message"),
     // --- /my-bookings ------------------------------------------------
     ("GET", "/my-bookings", "my-bookings"),
+    // --- /newsroom ----------------------------------------------------
+    // The ZaarHub PR newsroom. Index twins + release permalinks are public SEO pages a crawler
+    // (and a logged-out visitor) must read anonymously. Phase 1 renders the UNAPPROVED draft
+    // preview only (red banner, noindex); nothing is published or distributed — the approval
+    // gates live in the database, not in the renderer.
+    ("GET", "/newsroom", "newsroom"),
+    ("GET", "/newsroom/", "newsroom"),
+    ("GET", "/newsroom.html", "newsroom"),
+    ("GET", "/newsroom/:slug", "newsroom"),
+    ("GET", "/newsroom/:slug/", "newsroom"),
     // --- /notifications ----------------------------------------------
     ("GET", "/notifications/:directory_id", "notifications"),
     // --- /p ----------------------------------------------------------
@@ -645,6 +655,11 @@ mod tests {
             "/p/trap-door",
             "/l/abc123",
             "/zaarhub-sitemap.xml",
+            "/newsroom",
+            "/newsroom/",
+            "/newsroom.html",
+            "/newsroom/zaarhub-city-directories-florida",
+            "/newsroom/zaarhub-city-directories-florida/",
             "/directories/palm-bay/businesses/12345678-1234-1234-1234-123456789012/reviews",
             "/zaarhub/legal/resolved",
             "/zaarhub/legal/business/12345678-1234-1234-1234-123456789012",
@@ -887,9 +902,12 @@ mod tests {
         // the official product visual behind a shelf reward; kanban t_e46b735d).
         // plus the public category image (GET /category-image/:slug — the official visual behind
         // a Home category tile; one source for website + app).
+        // plus the PR newsroom (GET /newsroom[.html|/] and /newsroom/:slug[/] — the ZaarHub
+        // newsroom index twins + release permalinks; public SEO pages, phase-1 UNAPPROVED draft
+        // preview only, the approval gate lives in the database).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            187,
+            192,
             "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image)"
         );
     }
