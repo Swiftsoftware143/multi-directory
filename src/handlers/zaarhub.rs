@@ -569,10 +569,10 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     .await?;
 
     let mut city_list: Vec<Value> = Vec::with_capacity(cities.len());
-    for (id, name, slug, desc, city, _raw_count, zh_config, state, region) in cities {
-        // A city card must show the same number its own page reports (`total_businesses` =
-        // the town-scoped count), not the directory-wide COUNT(*) across every town it holds.
-        let count = directory_spot_count(&s.db, id, city.as_deref()).await;
+    for (id, name, slug, desc, _city, raw_count, zh_config, state, region) in cities {
+        // A city card shows the directory's ACTIVE count (the canonical number the city page
+        // and the SSR header also report) — one number, never a town-scoped subset.
+        let count = raw_count;
         let featured_url = zh_config.and_then(|c| {
             c.get("featured_image_url")
                 .and_then(|v| v.as_str().map(|s| s.to_string()))
@@ -1132,30 +1132,6 @@ pub(crate) async fn city_town_scope(
     (local_towns, home_town, town_filter)
 }
 
-/// A directory's "spots" count as the city page reports it (`total_businesses`) — the homepage
-/// city card must show the SAME number. Both surfaces run the same `city_town_scope` town-scoping
-/// instead of a raw directory-wide `COUNT(*)`, so a card that says "236 spots" opens a page that
-/// also says 236 rather than the directory-wide total across every town it holds.
-async fn directory_spot_count(pool: &PgPool, dir_id: Uuid, dir_city: Option<&str>) -> i64 {
-    let (local_towns, _home_town, _town_filter) = city_town_scope(pool, dir_id, dir_city).await;
-    if local_towns.is_empty() {
-        sqlx::query_scalar(
-            "SELECT COUNT(*) FROM businesses WHERE directory_id = $1 AND is_active = true",
-        )
-        .bind(dir_id)
-        .fetch_one(pool)
-        .await
-        .unwrap_or(0)
-    } else {
-        local_towns
-            .iter()
-            .find(|t| t.is_home)
-            .map(|t| t.count)
-            .filter(|c| *c > 0)
-            .unwrap_or_else(|| local_towns.iter().map(|t| t.count).sum())
-    }
-}
-
 /// GET /api/v1/zaarhub/cities/:slug — full directory/city page data
 pub async fn get_city_page(
     State(s): State<AppState>,
@@ -1211,26 +1187,17 @@ pub async fn get_city_page(
     // category chips so a chip exists iff this JSON would count a business behind it.
     let (local_towns, home_town, town_filter) =
         city_town_scope(&s.db, dir_id, dir_city.as_deref()).await;
-    // Business count — the city's own town, not every town the directory happens to hold.
-    let dir_biz_count: i64 = sqlx::query_scalar(
+    // Business count — the directory's ACTIVE listings (businesses.is_active = true). One
+    // canonical number across every surface: this city API, the SSR city header
+    // (subfolder::directory_home `total`) and the MCP listing_count all answer the same value,
+    // so the home-town subset is gone (lane decision, Muse seq 9710).
+    let biz_count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM businesses WHERE directory_id = $1 AND is_active = true",
     )
     .bind(dir_id)
     .fetch_one(&s.db)
     .await
     .unwrap_or(0);
-    let home_count: i64 = local_towns
-        .iter()
-        .find(|t| t.is_home)
-        .map(|t| t.count)
-        .unwrap_or(0);
-    let biz_count: i64 = if local_towns.is_empty() {
-        dir_biz_count
-    } else if home_count > 0 {
-        home_count
-    } else {
-        local_towns.iter().map(|t| t.count).sum()
-    };
 
     // Total reviews in this directory
     let total_reviews: i64 = sqlx::query_scalar(
