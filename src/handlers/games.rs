@@ -1252,8 +1252,8 @@ pub async fn leaderboard(
         return week_board(&s.db, scope_dir, caller).await;
     }
 
-    let rows: Vec<(Uuid, Option<String>, i32, i32)> = sqlx::query_as(
-        "SELECT a.player_id, va.name, a.seconds, a.hints \
+    let rows: Vec<(Option<Uuid>, Option<String>, i32, i32)> = sqlx::query_as(
+        "SELECT p.visitor_id, va.name, a.seconds, a.hints \
          FROM game_attempts a \
          JOIN game_players p ON p.id = a.player_id \
          LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
@@ -1284,8 +1284,8 @@ pub async fn leaderboard(
     let mut out_rows = Vec::new();
     let mut me = None;
     let mut caller_in_top = false;
-    for (i, (pid, name, seconds, hints)) in rows.iter().enumerate() {
-        let is_me = caller == Some(*pid);
+    for (i, (vid, name, seconds, hints)) in rows.iter().enumerate() {
+        let is_me = caller == *vid;
         if is_me {
             caller_in_top = true;
         }
@@ -1346,13 +1346,13 @@ async fn week_board(db: &PgPool, scope_dir: Uuid, caller: Option<Uuid>) -> ApiRe
     let (today, _) = today_ny();
     let monday = today - Duration::days(today.weekday().num_days_from_monday() as i64);
 
-    let rows: Vec<(Uuid, Option<String>, i64)> = sqlx::query_as(
-        "SELECT a.player_id, va.name, COUNT(*) AS puzzles \
+    let rows: Vec<(Option<Uuid>, Option<String>, i64)> = sqlx::query_as(
+        "SELECT p.visitor_id, va.name, COUNT(*) AS puzzles \
          FROM game_attempts a \
          JOIN game_players p ON p.id = a.player_id \
          LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
          WHERE va.directory_id = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board \
-         GROUP BY a.player_id, va.name ORDER BY puzzles DESC, MAX(a.finished_at) ASC LIMIT 50",
+         GROUP BY p.visitor_id, va.name ORDER BY puzzles DESC, MAX(a.finished_at) ASC LIMIT 50",
     )
     .bind(scope_dir)
     .bind(monday)
@@ -1360,7 +1360,7 @@ async fn week_board(db: &PgPool, scope_dir: Uuid, caller: Option<Uuid>) -> ApiRe
     .await?;
 
     let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(DISTINCT a.player_id) FROM game_attempts a JOIN game_players p ON p.id = a.player_id \
+        "SELECT COUNT(DISTINCT p.visitor_id) FROM game_attempts a JOIN game_players p ON p.id = a.player_id \
          LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
          WHERE va.directory_id = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board",
     )
@@ -1372,8 +1372,8 @@ async fn week_board(db: &PgPool, scope_dir: Uuid, caller: Option<Uuid>) -> ApiRe
     let mut out_rows = Vec::new();
     let mut me = None;
     let mut caller_in_top = false;
-    for (i, (pid, name, count)) in rows.iter().enumerate() {
-        let is_me = caller == Some(*pid);
+    for (i, (vid, name, count)) in rows.iter().enumerate() {
+        let is_me = caller == *vid;
         if is_me {
             caller_in_top = true;
         }
