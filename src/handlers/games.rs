@@ -1214,6 +1214,28 @@ pub struct BoardQuery {
     range: String,
 }
 
+/// The directory a leaderboard is scoped to. A signed-in member's board is their HOME city
+/// (the onboarding city on their visitor account), which follows them no matter which city they
+/// happen to be toggled to. A guest (no account, no home city) falls back to the slug the app sent.
+async fn board_scope_dir(
+    pool: &PgPool,
+    caller: Option<Uuid>,
+    slug: &str,
+) -> Result<Uuid, AppError> {
+    if let Some(visitor_id) = caller {
+        let home: Option<Uuid> =
+            sqlx::query_scalar("SELECT directory_id FROM visitor_accounts WHERE id = $1")
+                .bind(visitor_id)
+                .fetch_optional(pool)
+                .await?
+                .flatten();
+        if let Some(dir) = home {
+            return Ok(dir);
+        }
+    }
+    directory_id_by_slug(pool, slug).await
+}
+
 pub async fn leaderboard(
     State(s): State<AppState>,
     headers: HeaderMap,
@@ -1222,8 +1244,12 @@ pub async fn leaderboard(
     let caller = extract_visitor_id_optional(&headers, &s.config.jwt_secret);
     let (today, _) = today_ny();
 
+    // The board follows the caller's HOME city (their onboarding city), not the city they toggled
+    // to. Events/businesses change with the toggle; the leaderboard stays put with their home city.
+    let scope_dir = board_scope_dir(&s.db, caller, &q.directory_slug).await?;
+
     if q.range == "week" {
-        return week_board(&s.db, &q.directory_slug, caller).await;
+        return week_board(&s.db, scope_dir, caller).await;
     }
 
     let rows: Vec<(Uuid, Option<String>, i32, i32)> = sqlx::query_as(
@@ -1231,12 +1257,12 @@ pub async fn leaderboard(
          FROM game_attempts a \
          JOIN game_players p ON p.id = a.player_id \
          LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
-         WHERE a.directory_slug = $1 AND a.game = $2 AND a.puzzle_date = $3 \
+         WHERE va.directory_id = $1 AND a.game = $2 AND a.puzzle_date = $3 \
            AND a.finished_at IS NOT NULL AND p.on_board \
            AND (a.seconds + a.hints * $4) >= $5 \
          ORDER BY (a.seconds + a.hints * $4) ASC, a.finished_at ASC LIMIT 50",
     )
-    .bind(&q.directory_slug)
+    .bind(scope_dir)
     .bind(&q.game)
     .bind(today)
     .bind(HINT_SECONDS as i32)
@@ -1246,9 +1272,10 @@ pub async fn leaderboard(
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM game_attempts a JOIN game_players p ON p.id = a.player_id \
-         WHERE a.directory_slug = $1 AND a.game = $2 AND a.puzzle_date = $3 AND a.finished_at IS NOT NULL AND p.on_board",
+         LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
+         WHERE va.directory_id = $1 AND a.game = $2 AND a.puzzle_date = $3 AND a.finished_at IS NOT NULL AND p.on_board",
     )
-    .bind(&q.directory_slug)
+    .bind(scope_dir)
     .bind(&q.game)
     .bind(today)
     .fetch_one(&s.db)
@@ -1270,9 +1297,10 @@ pub async fn leaderboard(
         if let Some(cid) = caller {
             let my: Option<(i32, i32)> = sqlx::query_as(
                 "SELECT a.seconds, a.hints FROM game_attempts a JOIN game_players p ON p.id = a.player_id \
-                 WHERE a.directory_slug = $1 AND a.game = $2 AND a.puzzle_date = $3 AND a.finished_at IS NOT NULL AND p.on_board AND p.visitor_id = $4",
+                 LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
+                 WHERE va.directory_id = $1 AND a.game = $2 AND a.puzzle_date = $3 AND a.finished_at IS NOT NULL AND p.on_board AND p.visitor_id = $4",
             )
-            .bind(&q.directory_slug)
+            .bind(scope_dir)
             .bind(&q.game)
             .bind(today)
             .bind(cid)
@@ -1283,10 +1311,11 @@ pub async fn leaderboard(
                 if rt >= fastest(&q.game) as i64 {
                     let faster: i64 = sqlx::query_scalar(
                         "SELECT COUNT(*) FROM game_attempts a JOIN game_players p ON p.id = a.player_id \
-                         WHERE a.directory_slug = $1 AND a.game = $2 AND a.puzzle_date = $3 AND a.finished_at IS NOT NULL AND p.on_board \
+                         LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
+                         WHERE va.directory_id = $1 AND a.game = $2 AND a.puzzle_date = $3 AND a.finished_at IS NOT NULL AND p.on_board \
                          AND (a.seconds + a.hints * $4) < $5",
                     )
-                    .bind(&q.directory_slug)
+                    .bind(scope_dir)
                     .bind(&q.game)
                     .bind(today)
                     .bind(HINT_SECONDS as i32)
@@ -1313,7 +1342,7 @@ pub async fn leaderboard(
     ))
 }
 
-async fn week_board(db: &PgPool, slug: &str, caller: Option<Uuid>) -> ApiResult<Json<Value>> {
+async fn week_board(db: &PgPool, scope_dir: Uuid, caller: Option<Uuid>) -> ApiResult<Json<Value>> {
     let (today, _) = today_ny();
     let monday = today - Duration::days(today.weekday().num_days_from_monday() as i64);
 
@@ -1322,19 +1351,20 @@ async fn week_board(db: &PgPool, slug: &str, caller: Option<Uuid>) -> ApiResult<
          FROM game_attempts a \
          JOIN game_players p ON p.id = a.player_id \
          LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
-         WHERE a.directory_slug = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board \
+         WHERE va.directory_id = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board \
          GROUP BY a.player_id, va.name ORDER BY puzzles DESC, MAX(a.finished_at) ASC LIMIT 50",
     )
-    .bind(slug)
+    .bind(scope_dir)
     .bind(monday)
     .fetch_all(db)
     .await?;
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(DISTINCT a.player_id) FROM game_attempts a JOIN game_players p ON p.id = a.player_id \
-         WHERE a.directory_slug = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board",
+         LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
+         WHERE va.directory_id = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board",
     )
-    .bind(slug)
+    .bind(scope_dir)
     .bind(monday)
     .fetch_one(db)
     .await?;
@@ -1357,10 +1387,10 @@ async fn week_board(db: &PgPool, slug: &str, caller: Option<Uuid>) -> ApiResult<
                 "SELECT va.name, COUNT(*) AS puzzles FROM game_attempts a \
                  JOIN game_players p ON p.id = a.player_id \
                  LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
-                 WHERE a.directory_slug = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board AND p.visitor_id = $3 \
+                 WHERE va.directory_id = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board AND p.visitor_id = $3 \
                  GROUP BY va.name",
             )
-            .bind(slug)
+            .bind(scope_dir)
             .bind(monday)
             .bind(cid)
             .fetch_optional(db)
@@ -1369,10 +1399,11 @@ async fn week_board(db: &PgPool, slug: &str, caller: Option<Uuid>) -> ApiResult<
                 let faster: i64 = sqlx::query_scalar(
                     "SELECT COUNT(*) FROM (SELECT a.player_id, COUNT(*) AS puzzles FROM game_attempts a \
                      JOIN game_players p ON p.id = a.player_id \
-                     WHERE a.directory_slug = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board \
+                     LEFT JOIN visitor_accounts va ON va.id = p.visitor_id \
+                     WHERE va.directory_id = $1 AND a.puzzle_date >= $2 AND a.finished_at IS NOT NULL AND p.on_board \
                      GROUP BY a.player_id) x WHERE x.puzzles > $3",
                 )
-                .bind(slug)
+                .bind(scope_dir)
                 .bind(monday)
                 .bind(count)
                 .fetch_one(db)
