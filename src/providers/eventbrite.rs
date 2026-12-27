@@ -76,6 +76,17 @@ struct DestinationTag {
 fn city_wof_id(city: &str) -> Option<&'static str> {
     match city.to_lowercase().as_str() {
         "orlando" => Some("85933091"),
+        "st. petersburg" => Some("85931833"),
+        "boca raton" => Some("85932083"),
+        "hollywood" => Some("85932381"),
+        "apopka" => Some("85933133"),
+        "palm bay" => Some("85932925"),
+        "palm coast" => Some("85933013"),
+        "pompano beach" => Some("85932289"),
+        "st. cloud" => Some("85932591"),
+        "winter garden" => Some("85933081"),
+        // Lake Nona is a neighbourhood of Orlando (no WOF locality of its own) — use Orange County.
+        "lake nona" => Some("102085847"),
         _ => None,
     }
 }
