@@ -46,6 +46,8 @@ pub const KNOWN_CHAINS: &[&str] = &[
     "cheesecake factory",
     "applebees",
     "chili",
+    "bubba gump",
+    "flippers pizza",
     "tgi fridays",
     "buffalo wild wings",
     "wingstop",
@@ -170,7 +172,7 @@ pub const CHAIN_TYPES: &[&str] = &[
 pub fn is_likely_franchise(name: &str, types: &[String]) -> bool {
     let n = name.to_lowercase();
     for chain in KNOWN_CHAINS {
-        if n.contains(chain) {
+        if chain_name_matches(&n, chain) {
             return true;
         }
     }
@@ -184,6 +186,19 @@ pub fn is_likely_franchise(name: &str, types: &[String]) -> bool {
     // Strong multi-type signal: a place carrying 2+ chain-type tags is almost
     // certainly a big-box / corporate location, not a local small business.
     type_hits >= 2
+}
+
+/// A chain keyword matches the business name when a multi-word keyword appears as a substring
+/// (e.g. "burger king" in "Burger King #5") OR a single-word keyword appears as a WHOLE word
+/// (e.g. "mobil" does NOT match "mobile grooming", and "bp" does not match "PlumbPerfect").
+fn chain_name_matches(name_lower: &str, chain: &str) -> bool {
+    if chain.contains(' ') {
+        name_lower.contains(chain)
+    } else {
+        name_lower
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|w| w == chain)
+    }
 }
 
 #[cfg(test)]
@@ -211,5 +226,17 @@ mod tests {
     fn single_type_is_not_enough() {
         let types = vec!["restaurant".to_string()];
         assert!(!is_likely_franchise("Local Eatery", &types));
+    }
+
+    #[test]
+    fn single_word_chain_is_whole_word_matched() {
+        // Whole-word match: a keyword must not fire inside a longer word.
+        assert!(!is_likely_franchise("All Creatures Mobile Grooming", &[]));
+        assert!(!is_likely_franchise("PlumbPerfect, LLC", &[]));
+        assert!(!is_likely_franchise("Garibaldi Mexican Restaurant", &[]));
+        assert!(!is_likely_franchise("Shellie Campbell DVM", &[]));
+        // Multi-word chains match by substring.
+        assert!(is_likely_franchise("Bubba Gump Shrimp Co.", &[]));
+        assert!(is_likely_franchise("Flippers Pizza Co.", &[]));
     }
 }

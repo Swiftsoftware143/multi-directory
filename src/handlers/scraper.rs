@@ -506,6 +506,10 @@ pub async fn populate_category(
             })
             .unwrap_or_default();
         let filed = crate::utils::category_guard::is_decided(&name, &types, &cat_name);
+        // Big chains / national franchises are not for the community directory (David):
+        // flag them the same way the Google refresh does, so they are excluded from public
+        // listings instead of being published as a small local business.
+        let franchise = crate::utils::franchise::is_likely_franchise(&name, &types);
         let latitude = place
             .get("geometry")
             .and_then(|g| g.get("location"))
@@ -520,8 +524,8 @@ pub async fn populate_category(
         let res = sqlx::query(
             "INSERT INTO businesses (directory_id, name, slug, category_id, address, city, state, \
              phone, email, website, latitude, longitude, rating, review_count, business_type, \
-             is_active) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULL,$9,$10,$11,$12,$13,'local',true) \
+             is_franchise, is_active) \
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULL,$9,$10,$11,$12,$13,'local',$14,true) \
              ON CONFLICT (directory_id, slug) DO NOTHING",
         )
         .bind(dir_id)
@@ -537,6 +541,7 @@ pub async fn populate_category(
         .bind(longitude)
         .bind(rating)
         .bind(review_count)
+        .bind(franchise)
         .execute(&s.db)
         .await;
 
