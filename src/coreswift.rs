@@ -1106,11 +1106,16 @@ pub async fn sync_contact_tags(
 /// CoreSwift shows while the SKU is unmapped; `interval` is one of [`purchase_interval`].
 /// `amount_cents` is what the buyer actually paid. Nothing here moves money in CoreSwift — it
 /// records a sale that already happened on the directory side.
+///
+/// `tag` is the approved family tag, sent verbatim so CoreSwift stamps it on the buyer's card even
+/// when no tag-sync runs on this path (checkout). `None` on the monetization path, which syncs the
+/// tag itself.
 #[allow(clippy::too_many_arguments)]
 pub async fn push_directory_purchase(
     tenant_id: Uuid,
     source_app: &str,
     product: &str,
+    tag: Option<&str>,
     sku: &str,
     purchase_id: &str,
     interval: &str,
@@ -1145,6 +1150,13 @@ pub async fn push_directory_purchase(
     }
     if let Some(md) = metadata {
         body["metadata"] = md;
+    }
+    // The approved family tag must land on the buyer's card even when no tag-sync runs on this
+    // path (checkout) — CoreSwift stamps `tag` verbatim (kanban t_3cfa6a61).
+    if let Some(tag) = tag {
+        if !tag.trim().is_empty() {
+            body["tag"] = json!(tag);
+        }
     }
     let resp = HTTP
         .post(format!("{base}/api/v1/webhooks/purchase"))
@@ -1312,6 +1324,7 @@ async fn push_business_monetization_inner(
             id.tenant_id,
             "multidirectory",
             product_label,
+            None,
             sku,
             purchase_id,
             interval,
@@ -1361,14 +1374,16 @@ pub fn spawn_monetization_push(
 }
 
 /// Fire-and-forget purchase push for a sale recorded by the CHECKOUT webhook (the real-money
-/// path). Purchase-only — no tag sync (the plan's family tag is handled elsewhere). Idempotent on
-/// `purchase_id` (the provider session id). Best-effort: never blocks the checkout.
+/// path). Purchase-only — no tag sync runs on this path, so the approved family tag is sent as the
+/// explicit `tag` field (`product` is the family tag when present, else the bare tier name).
+/// Idempotent on `purchase_id` (the provider session id). Best-effort: never blocks the checkout.
 #[allow(clippy::too_many_arguments)]
 pub fn spawn_directory_purchase(
     db: sqlx::PgPool,
     business_id: Uuid,
     sku: String,
     product: String,
+    tag: Option<String>,
     interval: String,
     amount_cents: Option<i64>,
     purchase_id: String,
@@ -1381,6 +1396,7 @@ pub fn spawn_directory_purchase(
                 id.tenant_id,
                 "multidirectory",
                 &product,
+                tag.as_deref(),
                 &sku,
                 &purchase_id,
                 &interval,

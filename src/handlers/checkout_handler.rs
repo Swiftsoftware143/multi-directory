@@ -1350,15 +1350,32 @@ async fn handle_checkout_completed(
                 .map(|r| r.0);
 
                 // The plan's SKU is its own `plan_tiers.slug` (kanban t_07dbd043); the name is the
-                // seller label CoreSwift shows while the workspace admin maps that SKU.
-                let (sku, plan_name): (String, String) =
-                    sqlx::query_as("SELECT slug, name FROM plan_tiers WHERE id = $1")
-                        .bind(plan_id)
-                        .fetch_optional(db)
-                        .await?
-                        .unwrap_or_else(|| {
-                            ("directory_plan".to_string(), "Directory plan".to_string())
-                        });
+                // seller label CoreSwift shows while the workspace admin maps that SKU. The approved
+                // family tag is `plan_tiers.coreswift_tag` — that is what must land on the buyer's
+                // card, not the bare tier name (kanban t_3cfa6a61).
+                let (sku, plan_name, family_tag): (String, String, Option<String>) =
+                    sqlx::query_as(
+                        "SELECT slug, name, coreswift_tag FROM plan_tiers WHERE id = $1",
+                    )
+                    .bind(plan_id)
+                    .fetch_optional(db)
+                    .await?
+                    .unwrap_or_else(|| {
+                        (
+                            "directory_plan".to_string(),
+                            "Directory plan".to_string(),
+                            None,
+                        )
+                    });
+
+                // The checkout path runs no tag-sync, so the family tag is sent as the explicit
+                // `tag` field (CoreSwift stamps it verbatim). The product label is the family tag
+                // when present, else the bare tier name, so the recorded purchase shows a sane label.
+                let product_label = family_tag
+                    .clone()
+                    .map(|t| t.trim().to_string())
+                    .filter(|t| !t.is_empty())
+                    .unwrap_or_else(|| plan_name.clone());
 
                 let updated = sqlx::query(
                     "UPDATE business_subscriptions SET tier_id = $1, price_paid = $2, \
@@ -1410,7 +1427,8 @@ async fn handle_checkout_completed(
                     service_db.clone(),
                     business_id,
                     sku,
-                    plan_name,
+                    product_label,
+                    family_tag,
                     interval,
                     amount_cents,
                     provider_session_id.clone(),
