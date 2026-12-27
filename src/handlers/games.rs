@@ -1633,7 +1633,9 @@ pub async fn create_game_sponsor(
     .fetch_one(&s.db)
     .await?;
 
-    // CoreSwift (kanban t_11e521b5): a game sponsor is a sponsorship — family tag + city sponsor.
+    // CoreSwift (kanban t_11e521b5 + t_07dbd043): a game sponsor is a sponsorship — family tag +
+    // city sponsor, plus a purchase record (sku `game_sponsor`). No amount column exists on
+    // game_sponsors, so none is sent.
     crate::coreswift::spawn_monetization_push(
         s.service_db.clone(),
         business_id,
@@ -1641,6 +1643,9 @@ pub async fn create_game_sponsor(
         true,
         vec![],
         format!("md-game-{}", id),
+        crate::coreswift::sku::GAME_SPONSOR.to_string(),
+        crate::coreswift::purchase_interval::ONE_OFF.to_string(),
+        None,
     );
 
     Ok(Json(json!({ "id": id, "status": "sponsored" })))

@@ -734,7 +734,15 @@ pub async fn push_claimed_business(
 /// Unlike the claimed-business push (which warns and carries on when the list-add fails), a failed
 /// list-add here is returned as an error: the Sponsors membership IS the point of this call, and the
 /// caller records `sponsored_listings.crm_pushed_at` only on success.
-pub async fn push_sponsor_business(db: &PgPool, business_id: Uuid) -> Result<(), String> {
+///
+/// `amount_cents` is what the buyer paid for the sponsorship (kanban t_07dbd043). `purchase_id`
+/// is the idempotency key — per-listing so repeated sponsorships of the same business each land.
+pub async fn push_sponsor_business(
+    db: &PgPool,
+    business_id: Uuid,
+    amount_cents: Option<i64>,
+    purchase_id: &str,
+) -> Result<(), String> {
     // Same guard as push_claimed_business: directory_id is NULLABLE and a business with no directory
     // has no directory config to push to. Read-side only — the row is "not found".
     let dir_id = sqlx::query_scalar::<_, Uuid>(
@@ -833,7 +841,10 @@ pub async fn push_sponsor_business(db: &PgPool, business_id: Uuid) -> Result<(),
         "ZaarHub - Sponsored Listing",
         true,
         &[],
-        &format!("md-sponsored-{business_id}"),
+        purchase_id,
+        sku::SPONSORED_LISTING,
+        purchase_interval::ONE_OFF,
+        amount_cents,
     )
     .await;
 
@@ -986,6 +997,36 @@ pub async fn assign_contact_tag(
     Ok(())
 }
 
+/// Directory paid-product SKU catalog (kanban t_07dbd043) — the ONE place the directory's own
+/// product codes are defined. These strings are pushed as `sku` on the CoreSwift purchase
+/// webhook and are the key the CoreSwift workspace admin maps to one of their own CoreSwift
+/// products. Nothing here is a CoreSwift product id or a hardcoded mapping — only the directory's
+/// stable, lowercase, space-free product code.
+///
+/// Plan subscriptions are the deliberate exception: their SKU is the plan's own
+/// `plan_tiers.slug` (e.g. `zaarhub-featured`, `zaarhub-premium`) — the directory's per-plan code
+/// — so no constant can enumerate them here.
+pub mod sku {
+    pub const SPONSORED_LISTING: &str = "sponsored_listing";
+    pub const AD_ZONE: &str = "ad_zone";
+    pub const GAME_SPONSOR: &str = "game_sponsor";
+    pub const BLOG_ARTICLE: &str = "blog_article";
+}
+
+/// Billing-interval values the CoreSwift purchase door accepts.
+pub mod purchase_interval {
+    pub const ONE_OFF: &str = "one_off";
+    pub const MONTHLY: &str = "monthly";
+    pub const QUARTERLY: &str = "quarterly";
+    pub const YEARLY: &str = "yearly";
+}
+
+/// Convert a decimal price (numeric(10,2)) to integer cents for `amount_cents`.
+pub fn decimal_to_cents(d: &rust_decimal::Decimal) -> i64 {
+    let f: f64 = (*d).try_into().unwrap_or(0.0);
+    (f * 100.0).round() as i64
+}
+
 // ── Sponsored-monetization → CoreSwift tagging (kanban t_11e521b5) ───────────
 //
 // The approved SKU→tag map (bus seq 10217) is pushed through TWO CoreSwift doors:
@@ -1057,36 +1098,58 @@ pub async fn sync_contact_tags(
     Ok(())
 }
 
-/// Record a directory purchase through the CoreSwift purchase webhook door. `purchase_id` is the
-/// idempotency key — a replay writes nothing. Best-effort by contract.
+/// Record a directory purchase through the CoreSwift purchase webhook door (kanban t_c3f1344f /
+/// t_07dbd043). `purchase_id` is the idempotency key — a replay writes nothing (CoreSwift dedupes
+/// on tenant + source + external_ref). Best-effort by contract.
+///
+/// `sku` is the directory's OWN product code (see [`sku`]); `product` is the seller label
+/// CoreSwift shows while the SKU is unmapped; `interval` is one of [`purchase_interval`].
+/// `amount_cents` is what the buyer actually paid. Nothing here moves money in CoreSwift — it
+/// records a sale that already happened on the directory side.
+#[allow(clippy::too_many_arguments)]
 pub async fn push_directory_purchase(
     tenant_id: Uuid,
     source_app: &str,
     product: &str,
+    sku: &str,
     purchase_id: &str,
+    interval: &str,
+    amount_cents: Option<i64>,
+    occurred_at: &str,
     email: &str,
     name: &str,
     company: Option<&str>,
+    metadata: Option<Value>,
 ) -> Result<(), String> {
     let key = internal_key();
     if key.is_empty() {
         return Err("CORESWIFT_INTERNAL_KEY not set".to_string());
     }
     let base = coreswift_url();
+    let mut body = json!({
+        "source_app": source_app,
+        "tenant_id": tenant_id.to_string(),
+        "product": product,
+        "sku": sku,
+        "purchase_id": purchase_id,
+        "interval": interval,
+        "occurred_at": occurred_at,
+        "buyer": {
+            "email": email,
+            "name": name,
+            "company": company.unwrap_or(""),
+        },
+    });
+    if let Some(cents) = amount_cents {
+        body["amount_cents"] = json!(cents);
+    }
+    if let Some(md) = metadata {
+        body["metadata"] = md;
+    }
     let resp = HTTP
         .post(format!("{base}/api/v1/webhooks/purchase"))
         .header("x-internal-key", &key)
-        .json(&json!({
-            "source_app": source_app,
-            "tenant_id": tenant_id.to_string(),
-            "product": product,
-            "purchase_id": purchase_id,
-            "buyer": {
-                "email": email,
-                "name": name,
-                "company": company.unwrap_or(""),
-            },
-        }))
+        .json(&body)
         .send()
         .await
         .map_err(|e| format!("CoreSwift purchase push failed: {e}"))?;
@@ -1102,6 +1165,10 @@ pub async fn push_directory_purchase(
 /// The whole sponsored-monetization push for a business: stamp the approved family tag (plus
 /// `<XX> - Sponsor` when `sponsor`), move tags on upgrade via `remove_tags`, and record the
 /// purchase. Logs only — never blocks the sale.
+///
+/// `sku` / `interval` / `amount_cents` describe the SALE being recorded (kanban t_07dbd043).
+/// A tag-only move (downgrade/cancel) passes an empty `sku`, which records no purchase.
+#[allow(clippy::too_many_arguments)]
 pub async fn push_business_monetization(
     db: &PgPool,
     business_id: Uuid,
@@ -1109,6 +1176,9 @@ pub async fn push_business_monetization(
     sponsor: bool,
     remove_tags: &[String],
     purchase_id: &str,
+    sku: &str,
+    interval: &str,
+    amount_cents: Option<i64>,
 ) {
     let outcome = push_business_monetization_inner(
         db,
@@ -1117,6 +1187,9 @@ pub async fn push_business_monetization(
         sponsor,
         remove_tags,
         purchase_id,
+        sku,
+        interval,
+        amount_cents,
     )
     .await;
     match outcome {
@@ -1131,15 +1204,21 @@ pub async fn push_business_monetization(
     }
 }
 
-async fn push_business_monetization_inner(
+/// The buyer identity + CoreSwift tenant resolved for a business's directory. Shared by the
+/// monetization tag pipeline and the checkout purchase push.
+struct BusinessIdentity {
+    dir_id: Uuid,
+    tenant_id: Uuid,
+    name: String,
+    email: String,
+    dir_slug: String,
+}
+
+/// Resolve the directory, CoreSwift tenant, buyer identity and directory slug for a business.
+async fn resolve_business_identity(
     db: &PgPool,
     business_id: Uuid,
-    family_tag: &str,
-    sponsor: bool,
-    remove_tags: &[String],
-    purchase_id: &str,
-) -> Result<(), String> {
-    // Resolve the business's directory + CoreSwift tenant + identity.
+) -> Result<BusinessIdentity, String> {
     let row: Option<(Option<Uuid>, String, Option<String>)> =
         sqlx::query_as("SELECT directory_id, name, email FROM businesses WHERE id = $1")
             .bind(business_id)
@@ -1155,17 +1234,49 @@ async fn push_business_monetization_inner(
     }
 
     let (tenant_id, _, _, _) = resolve_config(db, dir_id).await?;
+    let dir_slug: String =
+        sqlx::query_scalar::<_, String>("SELECT slug FROM directories WHERE id = $1")
+            .bind(dir_id)
+            .fetch_optional(db)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+
+    Ok(BusinessIdentity {
+        dir_id,
+        tenant_id,
+        name,
+        email,
+        dir_slug,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn push_business_monetization_inner(
+    db: &PgPool,
+    business_id: Uuid,
+    family_tag: &str,
+    sponsor: bool,
+    remove_tags: &[String],
+    purchase_id: &str,
+    sku: &str,
+    interval: &str,
+    amount_cents: Option<i64>,
+) -> Result<(), String> {
+    let id = resolve_business_identity(db, business_id).await?;
 
     let mut add_tags: Vec<String> = Vec::new();
     if !family_tag.is_empty() {
         add_tags.push(family_tag.to_string());
     }
     if sponsor {
-        if let Some(code) = city_code(db, dir_id).await {
+        if let Some(code) = city_code(db, id.dir_id).await {
             add_tags.push(format!("{code} - Sponsor"));
         } else {
             tracing::warn!(
-                "[coreswift] business {business_id}: no city_code for directory {dir_id} — sponsor tag skipped"
+                "[coreswift] business {business_id}: no city_code for directory {} — sponsor tag skipped",
+                id.dir_id
             );
         }
     }
@@ -1177,10 +1288,10 @@ async fn push_business_monetization_inner(
     };
 
     sync_contact_tags(
-        tenant_id,
+        id.tenant_id,
         "multidirectory",
-        &email,
-        &name,
+        &id.email,
+        &id.name,
         None,
         &add_tags,
         remove_tags,
@@ -1188,15 +1299,31 @@ async fn push_business_monetization_inner(
     )
     .await?;
 
-    if !family_tag.is_empty() {
+    if !sku.is_empty() {
+        // Seller label: the family tag when there is one, else the SKU itself (an unmapped paid
+        // plan with no family tag still records a purchase with a sane label).
+        let product_label = if family_tag.is_empty() {
+            sku
+        } else {
+            family_tag
+        };
+        let occurred_at = chrono::Utc::now().to_rfc3339();
         push_directory_purchase(
-            tenant_id,
+            id.tenant_id,
             "multidirectory",
-            family_tag,
+            product_label,
+            sku,
             purchase_id,
-            &email,
-            &name,
+            interval,
+            amount_cents,
+            &occurred_at,
+            &id.email,
+            &id.name,
             None,
+            Some(json!({
+                "directory": id.dir_slug,
+                "order_ref": purchase_id,
+            })),
         )
         .await?;
     }
@@ -1205,6 +1332,7 @@ async fn push_business_monetization_inner(
 }
 
 /// Spawn the fire-and-forget monetization push on the service pool (no request scope behind it).
+#[allow(clippy::too_many_arguments)]
 pub fn spawn_monetization_push(
     db: sqlx::PgPool,
     business_id: Uuid,
@@ -1212,6 +1340,9 @@ pub fn spawn_monetization_push(
     sponsor: bool,
     remove_tags: Vec<String>,
     purchase_id: String,
+    sku: String,
+    interval: String,
+    amount_cents: Option<i64>,
 ) {
     tokio::spawn(async move {
         push_business_monetization(
@@ -1221,8 +1352,56 @@ pub fn spawn_monetization_push(
             sponsor,
             &remove_tags,
             &purchase_id,
+            &sku,
+            &interval,
+            amount_cents,
         )
         .await;
+    });
+}
+
+/// Fire-and-forget purchase push for a sale recorded by the CHECKOUT webhook (the real-money
+/// path). Purchase-only — no tag sync (the plan's family tag is handled elsewhere). Idempotent on
+/// `purchase_id` (the provider session id). Best-effort: never blocks the checkout.
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_directory_purchase(
+    db: sqlx::PgPool,
+    business_id: Uuid,
+    sku: String,
+    product: String,
+    interval: String,
+    amount_cents: Option<i64>,
+    purchase_id: String,
+) {
+    tokio::spawn(async move {
+        let occurred_at = chrono::Utc::now().to_rfc3339();
+        let result = async {
+            let id = resolve_business_identity(&db, business_id).await?;
+            push_directory_purchase(
+                id.tenant_id,
+                "multidirectory",
+                &product,
+                &sku,
+                &purchase_id,
+                &interval,
+                amount_cents,
+                &occurred_at,
+                &id.email,
+                &id.name,
+                None,
+                Some(json!({
+                    "directory": id.dir_slug,
+                    "order_ref": purchase_id,
+                })),
+            )
+            .await
+        }
+        .await;
+        if let Err(e) = result {
+            tracing::warn!(
+                "[coreswift] purchase push failed for business {business_id} ({sku}): {e}"
+            );
+        }
     });
 }
 

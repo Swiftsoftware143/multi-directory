@@ -155,6 +155,39 @@ async fn paid_tier_tag(db: &sqlx::PgPool, tier_id: Option<Uuid>) -> Option<Strin
     }
 }
 
+/// The plan's SKU (its own `plan_tiers.slug`) for a paid plan. `None` when the tier is absent.
+async fn plan_sku(db: &sqlx::PgPool, tier_id: Option<Uuid>) -> Option<String> {
+    let tier_id = tier_id?;
+    sqlx::query_scalar::<_, String>("SELECT slug FROM plan_tiers WHERE id = $1")
+        .bind(tier_id)
+        .fetch_optional(db)
+        .await
+        .ok()
+        .flatten()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// True when the plan tier is a PAID tier (price_monthly > 0). A paid plan records a purchase
+/// even when it has no `coreswift_tag` (kanban t_07dbd043).
+async fn plan_is_paid(db: &sqlx::PgPool, tier_id: Option<Uuid>) -> bool {
+    let tier_id = match tier_id {
+        Some(id) => id,
+        None => return false,
+    };
+    sqlx::query_scalar::<_, Option<rust_decimal::Decimal>>(
+        "SELECT price_monthly FROM plan_tiers WHERE id = $1",
+    )
+    .bind(tier_id)
+    .fetch_optional(db)
+    .await
+    .ok()
+    .flatten()
+    .flatten()
+    .map(|p| p > rust_decimal::Decimal::ZERO)
+    .unwrap_or(false)
+}
+
 /// GET /api/v1/tiers
 pub async fn list_tiers(State(s): State<AppState>) -> ApiResult<impl IntoResponse> {
     let tiers =
@@ -470,9 +503,20 @@ pub async fn create_subscription(
     // Satellite cities: recompute this business's placements from its new subscription.
     let _ = crate::entitlements::sync_placements(&s.db, business_id).await;
 
-    // CoreSwift (kanban t_11e521b5): stamp the plan's approved family tag + a purchase record.
-    // Best-effort and idempotent — CoreSwift down never blocks the subscription.
-    if let Some(family_tag) = paid_tier_tag(&s.db, sub.tier_id).await {
+    // CoreSwift (kanban t_11e521b5 + t_07dbd043): stamp the plan's approved family tag AND push a
+    // purchase record (sku + interval + amount) for every PAID plan. Best-effort and idempotent —
+    // CoreSwift down never blocks the subscription.
+    let family_tag = paid_tier_tag(&s.db, sub.tier_id).await.unwrap_or_default();
+    if plan_is_paid(&s.db, sub.tier_id).await {
+        let sku = plan_sku(&s.db, sub.tier_id).await.unwrap_or_default();
+        let interval = match sub.billing_cycle.as_deref() {
+            Some("yearly") => crate::coreswift::purchase_interval::YEARLY,
+            _ => crate::coreswift::purchase_interval::MONTHLY,
+        };
+        let amount = sub
+            .price_paid
+            .as_ref()
+            .map(crate::coreswift::decimal_to_cents);
         crate::coreswift::spawn_monetization_push(
             s.service_db.clone(),
             business_id,
@@ -480,6 +524,9 @@ pub async fn create_subscription(
             false,
             vec![],
             format!("md-sub-{}", sub.id),
+            sku,
+            interval.to_string(),
+            amount,
         );
     }
 
@@ -687,7 +734,8 @@ pub async fn create_ad_zone(
     .fetch_one(&s.db)
     .await?;
 
-    // CoreSwift (kanban t_11e521b5): an ad zone sold to an advertiser stamps the family tag.
+    // CoreSwift (kanban t_11e521b5 + t_07dbd043): an ad zone sold to an advertiser stamps the
+    // family tag AND records a purchase (sku `ad_zone`, monthly, at the zone's price).
     if let Some(advertiser_id) = zone.current_advertiser_id {
         crate::coreswift::spawn_monetization_push(
             s.service_db.clone(),
@@ -696,6 +744,11 @@ pub async fn create_ad_zone(
             false,
             vec![],
             format!("md-adzone-{}", zone.id),
+            crate::coreswift::sku::AD_ZONE.to_string(),
+            crate::coreswift::purchase_interval::MONTHLY.to_string(),
+            zone.price_monthly
+                .as_ref()
+                .map(crate::coreswift::decimal_to_cents),
         );
     }
 
@@ -752,8 +805,8 @@ pub async fn update_ad_zone(
     .fetch_one(&s.db)
     .await?;
 
-    // CoreSwift (kanban t_11e521b5): a NEW advertiser on the zone stamps the family tag (an edit
-    // that keeps the same advertiser does not re-push).
+    // CoreSwift (kanban t_11e521b5 + t_07dbd043): a NEW advertiser on the zone stamps the family
+    // tag AND records a purchase (an edit that keeps the same advertiser does not re-push).
     if let Some(advertiser_id) = zone.current_advertiser_id {
         if zone.current_advertiser_id != existing.current_advertiser_id {
             crate::coreswift::spawn_monetization_push(
@@ -763,6 +816,11 @@ pub async fn update_ad_zone(
                 false,
                 vec![],
                 format!("md-adzone-{}", zone.id),
+                crate::coreswift::sku::AD_ZONE.to_string(),
+                crate::coreswift::purchase_interval::MONTHLY.to_string(),
+                zone.price_monthly
+                    .as_ref()
+                    .map(crate::coreswift::decimal_to_cents),
             );
         }
     }
@@ -1054,7 +1112,25 @@ RETURNING id, directory_id, business_id, slot_position, start_date, end_date, is
 /// `sponsored_listings.crm_pushed_at`, so the membership loop is auditable per listing.
 pub(crate) fn spawn_sponsor_push(db: sqlx::PgPool, listing_id: Uuid, business_id: Uuid) {
     tokio::spawn(async move {
-        match crate::coreswift::push_sponsor_business(&db, business_id).await {
+        // The buyer's paid amount for the sponsorship (kanban t_07dbd043).
+        let amount_cents = sqlx::query_scalar::<_, Option<rust_decimal::Decimal>>(
+            "SELECT price_paid FROM sponsored_listings WHERE id = $1",
+        )
+        .bind(listing_id)
+        .fetch_optional(&db)
+        .await
+        .ok()
+        .flatten()
+        .flatten()
+        .map(|p| crate::coreswift::decimal_to_cents(&p));
+        match crate::coreswift::push_sponsor_business(
+            &db,
+            business_id,
+            amount_cents,
+            &format!("md-sponsored-{listing_id}"),
+        )
+        .await
+        {
             Ok(()) => {
                 let _ = sqlx::query(
                     "UPDATE sponsored_listings SET crm_pushed_at = NOW() WHERE id = $1",
@@ -1466,12 +1542,23 @@ pub async fn upgrade_subscription(
     // Satellite cities: a plan change recomputes placements (Featured -> region, Premium -> all).
     let _ = crate::entitlements::sync_placements(&s.db, req.business_id).await;
 
-    // CoreSwift (kanban t_11e521b5): move the plan family tag (remove the old, stamp the new)
-    // and record the upgrade as a purchase. Best-effort, idempotent.
+    // CoreSwift (kanban t_11e521b5 + t_07dbd043): move the plan family tag (remove the old, stamp
+    // the new) and record the plan change. Best-effort, idempotent. No amount is sent here —
+    // payment happens through checkout, never this endpoint, so we do not invent a paid figure.
     let old_tag = paid_tier_tag(&s.db, old_tier_id).await;
     let new_tag = paid_tier_tag(&s.db, Some(req.plan_id)).await;
     if old_tag.is_some() || new_tag.is_some() {
         let remove: Vec<String> = old_tag.into_iter().collect();
+        let sku = if price > 0.0 {
+            plan_sku(&s.db, Some(req.plan_id)).await.unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let interval = if cycle == "yearly" {
+            crate::coreswift::purchase_interval::YEARLY
+        } else {
+            crate::coreswift::purchase_interval::MONTHLY
+        };
         crate::coreswift::spawn_monetization_push(
             s.service_db.clone(),
             req.business_id,
@@ -1479,6 +1566,9 @@ pub async fn upgrade_subscription(
             false,
             remove,
             format!("md-upgrade-{}", req.business_id),
+            sku,
+            interval.to_string(),
+            None,
         );
     }
 
@@ -1544,7 +1634,8 @@ pub async fn downgrade_subscription(
         // Satellite cities: a downgrade recomputes placements.
         let _ = crate::entitlements::sync_placements(&s.db, req.business_id).await;
 
-        // CoreSwift (kanban t_11e521b5): move the plan family tag on downgrade.
+        // CoreSwift (kanban t_11e521b5 + t_07dbd043): move the plan family tag on downgrade.
+        // No purchase is recorded — a downgrade is not a sale (no money moves).
         let old_tag = paid_tier_tag(&s.db, old_tier_id).await;
         let new_tag = paid_tier_tag(&s.db, Some(plan_id)).await;
         if old_tag.is_some() || new_tag.is_some() {
@@ -1556,6 +1647,9 @@ pub async fn downgrade_subscription(
                 false,
                 remove,
                 format!("md-downgrade-{}", req.business_id),
+                String::new(),
+                crate::coreswift::purchase_interval::ONE_OFF.to_string(),
+                None,
             );
         }
 
@@ -1571,7 +1665,8 @@ pub async fn downgrade_subscription(
         // Satellite cities: cancelling lapses the subscription — clear the placements.
         let _ = crate::entitlements::sync_placements(&s.db, req.business_id).await;
 
-        // CoreSwift (kanban t_11e521b5): a cancellation drops the paid family tag.
+        // CoreSwift (kanban t_11e521b5 + t_07dbd043): a cancellation drops the paid family tag.
+        // No purchase is recorded — a cancellation is not a sale.
         if let Some(old_tag) = paid_tier_tag(&s.db, old_tier_id).await {
             crate::coreswift::spawn_monetization_push(
                 s.service_db.clone(),
@@ -1580,6 +1675,9 @@ pub async fn downgrade_subscription(
                 false,
                 vec![old_tag],
                 format!("md-cancel-{}", req.business_id),
+                String::new(),
+                crate::coreswift::purchase_interval::ONE_OFF.to_string(),
+                None,
             );
         }
 

@@ -247,7 +247,8 @@ pub async fn generate_article(
     .fetch_one(&s.db)
     .await?;
 
-    // CoreSwift (kanban t_11e521b5): a PAID blog article (has a business) stamps the family tag.
+    // CoreSwift (kanban t_11e521b5 + t_07dbd043): a PAID blog article (has a business) stamps the
+    // family tag AND records a purchase (sku `blog_article`).
     if let Some(business_id) = req.business_id {
         crate::coreswift::spawn_monetization_push(
             s.service_db.clone(),
@@ -256,6 +257,9 @@ pub async fn generate_article(
             false,
             vec![],
             format!("md-blog-{}", article.id),
+            crate::coreswift::sku::BLOG_ARTICLE.to_string(),
+            crate::coreswift::purchase_interval::ONE_OFF.to_string(),
+            None,
         );
     }
 

@@ -908,7 +908,7 @@ pub async fn stripe_webhook(
     // Handle the event
     match event_type {
         "checkout.session.completed" => {
-            handle_checkout_completed(&state.db, &event_body, "stripe").await?;
+            handle_checkout_completed(&state.db, &state.service_db, &event_body, "stripe").await?;
         }
         "checkout.session.expired" => {
             if let Some(session) = event_body.get("data").and_then(|d| d.get("object")) {
@@ -1244,7 +1244,7 @@ pub async fn paypal_webhook(
 
     match event_type {
         "CHECKOUT.ORDER.APPROVED" | "PAYMENT.CAPTURE.COMPLETED" => {
-            handle_checkout_completed(&state.db, &event_body, "paypal").await?;
+            handle_checkout_completed(&state.db, &state.service_db, &event_body, "paypal").await?;
         }
         _ => {
             sqlx::query("UPDATE payment_webhook_events SET status = 'ignored' WHERE event_id = $1")
@@ -1264,6 +1264,7 @@ pub async fn paypal_webhook(
 /// Handle a completed checkout — update session status and trigger fulfillment
 async fn handle_checkout_completed(
     db: &sqlx::PgPool,
+    service_db: &sqlx::PgPool,
     event_body: &serde_json::Value,
     provider_type: &str,
 ) -> Result<(), AppError> {
@@ -1348,6 +1349,17 @@ async fn handle_checkout_completed(
                 .await?
                 .map(|r| r.0);
 
+                // The plan's SKU is its own `plan_tiers.slug` (kanban t_07dbd043); the name is the
+                // seller label CoreSwift shows while the workspace admin maps that SKU.
+                let (sku, plan_name): (String, String) =
+                    sqlx::query_as("SELECT slug, name FROM plan_tiers WHERE id = $1")
+                        .bind(plan_id)
+                        .fetch_optional(db)
+                        .await?
+                        .unwrap_or_else(|| {
+                            ("directory_plan".to_string(), "Directory plan".to_string())
+                        });
+
                 let updated = sqlx::query(
                     "UPDATE business_subscriptions SET tier_id = $1, price_paid = $2, \
                      billing_cycle = $3, status = 'active', \
@@ -1383,6 +1395,26 @@ async fn handle_checkout_completed(
                 // writes the placements (home + same-region satellites up to the tier cap). Auto by
                 // default; the admin console then edits individual cities by exception.
                 let _ = crate::entitlements::sync_placements(db, business_id).await;
+
+                // CoreSwift (kanban t_07dbd043): push the purchase so it lands on the buyer's
+                // CoreSwift contact (sku + interval + amount). Best-effort — never blocks the
+                // checkout, and idempotent on the provider session id (a replay writes no second
+                // row).
+                let interval = if cycle == "yearly" {
+                    crate::coreswift::purchase_interval::YEARLY.to_string()
+                } else {
+                    crate::coreswift::purchase_interval::MONTHLY.to_string()
+                };
+                let amount_cents = price.map(|p| (p * 100.0).round() as i64);
+                crate::coreswift::spawn_directory_purchase(
+                    service_db.clone(),
+                    business_id,
+                    sku,
+                    plan_name,
+                    interval,
+                    amount_cents,
+                    provider_session_id.clone(),
+                );
 
                 tracing::info!(
                     business_id = %business_id,
