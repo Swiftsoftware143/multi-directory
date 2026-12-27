@@ -155,7 +155,11 @@ pub async fn create_provider(
     let row = sqlx::query_as::<_, EventProviderRow>(
         r#"INSERT INTO event_providers
            (directory_id, provider_type, api_key, config, is_active)
-           VALUES ($1, $2, $3, $4, $5)
+           VALUES ($1, $2,
+                   CASE WHEN $3::text IS NULL OR $3::text = '' THEN NULL
+                        ELSE 'enc:v1:' || encode(pgp_sym_encrypt($3, (SELECT encryption_key FROM app_encryption_config WHERE active = true LIMIT 1)), 'base64')
+                   END,
+                   $4, $5)
            RETURNING *"#,
     )
     .bind(directory_id)
@@ -222,7 +226,11 @@ pub async fn update_provider(
 
     let row = sqlx::query_as::<_, EventProviderRow>(
         r#"UPDATE event_providers
-           SET api_key = COALESCE($1, api_key),
+           SET api_key = CASE
+                   WHEN $1::text IS NULL OR $1::text = '' THEN api_key
+                   WHEN $1::text LIKE 'enc:v1:%' THEN $1::text
+                   ELSE 'enc:v1:' || encode(pgp_sym_encrypt($1, (SELECT encryption_key FROM app_encryption_config WHERE active = true LIMIT 1)), 'base64')
+               END,
                config = $2,
                is_active = $3,
                updated_at = NOW()
@@ -276,7 +284,14 @@ pub async fn test_provider(
 ) -> ApiResult<impl IntoResponse> {
     let claims = caller_claims(&headers, &s.config.jwt_secret)?;
 
-    let row = sqlx::query_as::<_, EventProviderRow>("SELECT * FROM event_providers WHERE id = $1")
+    let row = sqlx::query_as::<_, EventProviderRow>(
+        "SELECT id, directory_id, provider_type,
+                CASE WHEN api_key LIKE 'enc:v1:%'
+                     THEN decrypt_provider_key(decode(substring(api_key from 8), 'base64'))
+                     ELSE api_key END AS api_key,
+                config, is_active, last_sync_at, last_sync_status, last_error, events_synced, created_at, updated_at
+         FROM event_providers WHERE id = $1",
+    )
         .bind(provider_id)
         .fetch_optional(&s.db)
         .await?
@@ -324,7 +339,14 @@ pub async fn sync_provider(
 ) -> ApiResult<impl IntoResponse> {
     let claims = caller_claims(&headers, &s.config.jwt_secret)?;
 
-    let row = sqlx::query_as::<_, EventProviderRow>("SELECT * FROM event_providers WHERE id = $1")
+    let row = sqlx::query_as::<_, EventProviderRow>(
+        "SELECT id, directory_id, provider_type,
+                CASE WHEN api_key LIKE 'enc:v1:%'
+                     THEN decrypt_provider_key(decode(substring(api_key from 8), 'base64'))
+                     ELSE api_key END AS api_key,
+                config, is_active, last_sync_at, last_sync_status, last_error, events_synced, created_at, updated_at
+         FROM event_providers WHERE id = $1",
+    )
         .bind(provider_id)
         .fetch_optional(&s.db)
         .await?
