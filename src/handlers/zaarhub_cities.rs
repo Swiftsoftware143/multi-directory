@@ -516,6 +516,7 @@ pub async fn search_listings(
     macro_rules! search_filter {
         () => {
             "b.is_active = true \
+             AND COALESCE(b.is_franchise, false) = false \
              AND (d.status = 'active' OR d.status IS NULL) \
              AND ($1 = '' OR b.name ILIKE '%' || $1 || '%' \
                   OR COALESCE(b.description, '') ILIKE '%' || $1 || '%' \

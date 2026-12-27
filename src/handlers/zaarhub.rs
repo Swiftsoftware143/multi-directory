@@ -1260,6 +1260,7 @@ pub async fn get_city_page(
            FROM businesses b
            LEFT JOIN directory_categories dc ON dc.id = b.category_id
            WHERE b.directory_id = $1 AND b.is_active = true
+             AND COALESCE(b.is_franchise, false) = false
              AND ($2::text[] IS NULL OR TRIM(REGEXP_REPLACE(LOWER(SPLIT_PART(TRIM(b.city), ',', 1)), '[^[:alnum:]]+', ' ', 'g')) = ANY($2))
            ORDER BY b.rating DESC NULLS LAST, b.review_count DESC NULLS LAST
            -- The city page renders ONE town at a time from this list, so the cap must exceed the
@@ -1705,6 +1706,7 @@ pub async fn get_city_page(
            FROM businesses b
            LEFT JOIN directory_categories dc ON dc.id = b.category_id
            WHERE b.directory_id = $1 AND b.is_active = true
+             AND COALESCE(b.is_franchise, false) = false
              AND ($2::text[] IS NULL OR TRIM(REGEXP_REPLACE(LOWER(SPLIT_PART(TRIM(b.city), ',', 1)), '[^[:alnum:]]+', ' ', 'g')) = ANY($2))
              AND b.rating IS NOT NULL AND b.review_count > 0
            ORDER BY b.rating DESC, b.review_count DESC
