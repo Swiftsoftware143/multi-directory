@@ -11,6 +11,9 @@
 //!      (`restaurant`, `store`, `supermarket`, etc. combined with known brands,
 //!      or `lodging` / `airport` / `bank` which are rarely local-only).
 
+use std::collections::HashSet;
+use std::sync::{OnceLock, RwLock};
+
 /// Known national franchise / big-chain brand names (case-insensitive substring match).
 /// Additive list — extend as needed, never remove reliability for existing names.
 pub const KNOWN_CHAINS: &[&str] = &[
@@ -177,13 +180,67 @@ pub const CHAIN_TYPES: &[&str] = &[
     "liquor_store",
 ];
 
+/// In-memory cache of the operator-editable blocklist terms (seeded with KNOWN_CHAINS at boot).
+/// Read by [`is_likely_franchise`]; refreshed whenever the panel adds/removes a term.
+static DB_TERMS: OnceLock<RwLock<HashSet<String>>> = OnceLock::new();
+
+/// Replace the cached blocklist terms (trimmed, lowercased) with the given set.
+pub fn set_db_terms(terms: impl IntoIterator<Item = String>) {
+    let lock = DB_TERMS.get_or_init(|| RwLock::new(HashSet::new()));
+    let cleaned: HashSet<String> = terms
+        .into_iter()
+        .map(|t| t.trim().to_lowercase())
+        .filter(|t| !t.is_empty())
+        .collect();
+    *lock.write().expect("blocklist cache poisoned") = cleaned;
+}
+
+/// Seed the table with the compile-time KNOWN_CHAINS (idempotent), then reload the whole table
+/// into the in-memory cache. Called once at boot and again after every panel edit.
+pub async fn load_blocklist(pool: &sqlx::PgPool) -> Result<usize, sqlx::Error> {
+    let seed: Vec<String> = KNOWN_CHAINS.iter().map(|s| s.to_string()).collect();
+    sqlx::query(
+        "INSERT INTO franchise_blocklist (term) \
+         SELECT * FROM unnest($1::text[]) ON CONFLICT (term) DO NOTHING",
+    )
+    .bind(&seed)
+    .execute(pool)
+    .await?;
+    reload_blocklist_cache(pool).await
+}
+
+/// Re-query the blocklist table and refresh the in-memory cache. Returns the term count.
+pub async fn reload_blocklist_cache(pool: &sqlx::PgPool) -> Result<usize, sqlx::Error> {
+    let terms: Vec<String> =
+        sqlx::query_scalar("SELECT term FROM franchise_blocklist ORDER BY term")
+            .fetch_all(pool)
+            .await?;
+    let n = terms.len();
+    set_db_terms(terms);
+    Ok(n)
+}
+
 /// Returns true if the business is likely a franchise / big chain.
 /// `types` is the Google Places `types` array; `name` the business name.
 pub fn is_likely_franchise(name: &str, types: &[String]) -> bool {
     let n = name.to_lowercase();
-    for chain in KNOWN_CHAINS {
-        if chain_name_matches(&n, chain) {
-            return true;
+    match DB_TERMS.get() {
+        Some(lock) => {
+            let terms = lock.read().expect("blocklist cache poisoned");
+            for t in terms.iter() {
+                if chain_name_matches(&n, t.as_str()) {
+                    return true;
+                }
+            }
+        }
+        // Cache not yet loaded (boot failure): fall back to the compile-time list so the
+        // guardrail still blocks the known chains.
+        None => {
+            for chain in KNOWN_CHAINS {
+                if chain_name_matches(&n, chain) {
+                    return true;
+                }
+            }
         }
     }
     let mut type_hits = 0;

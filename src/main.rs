@@ -168,6 +168,17 @@ async fn main() {
     tracing::info!("Running database migrations...");
     db::run_migrations(&migration_pool).await;
 
+    // Seed + cache the operator-editable franchise blocklist (David 2026-12-27): the guardrail
+    // reads this list at runtime, so a chain name can be added/removed from the panel without a
+    // code release. Seeded from the compile-time KNOWN_CHAINS (idempotent).
+    match crate::utils::franchise::load_blocklist(&service_pool).await {
+        Ok(n) => tracing::info!(terms = n, "franchise blocklist: seeded + cached"),
+        Err(e) => tracing::warn!(
+            error = %e,
+            "franchise blocklist: load failed (compile-time fallback active)"
+        ),
+    }
+
     // Boot gate: every tenant table must be ENABLE + FORCE RLS with the tenant_isolation policy
     // (kanban t_dd1da2d2). A table that lost its policy, or one created without it, refuses boot
     // rather than serving a tenant table with no database backstop.

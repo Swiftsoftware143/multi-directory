@@ -247,6 +247,18 @@ pub async fn generate_article(
     .fetch_one(&s.db)
     .await?;
 
+    // CoreSwift (kanban t_11e521b5): a PAID blog article (has a business) stamps the family tag.
+    if let Some(business_id) = req.business_id {
+        crate::coreswift::spawn_monetization_push(
+            s.service_db.clone(),
+            business_id,
+            "ZaarHub - Blog Article".to_string(),
+            false,
+            vec![],
+            format!("md-blog-{}", article.id),
+        );
+    }
+
     Ok((StatusCode::CREATED, Json(json!(article))))
 }
 

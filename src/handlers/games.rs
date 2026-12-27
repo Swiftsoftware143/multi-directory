@@ -1582,3 +1582,66 @@ pub async fn set_game_config(
         "enabled_games": ordered,
     })))
 }
+
+/// POST /directories/:slug/games/sponsors — sell/activate a game sponsor for a business.
+///
+/// The `game_sponsors` table is slug-keyed (`directory_slug` + `business_slug`) and had no write
+/// path at all (only `sponsor()` read it), so a game sponsor could never be sold through the panel
+/// and never reached CoreSwift. This is the point of sale/activation (kanban t_11e521b5): insert
+/// the sponsor window and push the approved family tag `ZaarHub - Game Sponsor` plus the city
+/// `<XX> - Sponsor` tag and a purchase record.
+#[derive(Debug, Deserialize)]
+pub struct CreateGameSponsorBody {
+    pub business_slug: String,
+    pub line: Option<String>,
+    pub starts_on: String,
+    pub ends_on: String,
+}
+
+pub async fn create_game_sponsor(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(slug): Path<String>,
+    Json(body): Json<CreateGameSponsorBody>,
+) -> ApiResult<Json<Value>> {
+    let claims = claims_from_headers(&headers, &s.config.jwt_secret)?;
+    let directory_id = assert_directory_admin_by_slug(&s.db, &claims, &slug).await?;
+
+    // Resolve the business UUID (the push needs it; game_sponsors stores the slug).
+    let business_id: Uuid =
+        sqlx::query_scalar("SELECT id FROM businesses WHERE slug = $1 AND directory_id = $2")
+            .bind(&body.business_slug)
+            .bind(directory_id)
+            .fetch_optional(&s.db)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Business not found in this directory".into()))?;
+
+    let starts_on = NaiveDate::parse_from_str(&body.starts_on, "%Y-%m-%d")
+        .map_err(|_| AppError::Validation("Invalid starts_on (use YYYY-MM-DD)".into()))?;
+    let ends_on = NaiveDate::parse_from_str(&body.ends_on, "%Y-%m-%d")
+        .map_err(|_| AppError::Validation("Invalid ends_on (use YYYY-MM-DD)".into()))?;
+
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO game_sponsors (directory_slug, business_slug, line, starts_on, ends_on)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id",
+    )
+    .bind(&slug)
+    .bind(&body.business_slug)
+    .bind(body.line.as_deref())
+    .bind(starts_on)
+    .bind(ends_on)
+    .fetch_one(&s.db)
+    .await?;
+
+    // CoreSwift (kanban t_11e521b5): a game sponsor is a sponsorship — family tag + city sponsor.
+    crate::coreswift::spawn_monetization_push(
+        s.service_db.clone(),
+        business_id,
+        "ZaarHub - Game Sponsor".to_string(),
+        true,
+        vec![],
+        format!("md-game-{}", id),
+    );
+
+    Ok(Json(json!({ "id": id, "status": "sponsored" })))
+}

@@ -822,44 +822,20 @@ pub async fn push_sponsor_business(db: &PgPool, business_id: Uuid) -> Result<(),
         return Err(format!("CoreSwift sponsors list add returned {ls}: {body}"));
     }
 
-    // 3. City sponsor tag on the SAME tenant the list lives on (the `{prefix}-sponsors`
-    //    convention), so the sponsor nurture can be segmented by city.
-    let slug: Option<String> = sqlx::query_scalar::<_, String>(
-        "SELECT slug FROM directories WHERE id = $1 AND slug IS NOT NULL",
+    // 3. Canonical tags + purchase record (kanban t_11e521b5). The old `{prefix}-sponsors` tag
+    //    collided (palm-bay and pompano-beach both slug-derived to "pb"); the canonical sponsor
+    //    tag is `<XX> - Sponsor` (from directories.city_code), stamped alongside the approved
+    //    family tag `ZaarHub - Sponsored Listing`, then a purchase record. Best-effort — a tag or
+    //    purchase failure never blocks the Sponsors-list membership this call exists to write.
+    push_business_monetization(
+        db,
+        business_id,
+        "ZaarHub - Sponsored Listing",
+        true,
+        &[],
+        &format!("md-sponsored-{business_id}"),
     )
-    .bind(dir_id)
-    .fetch_optional(db)
-    .await
-    .unwrap_or(None);
-
-    if let Some(slug) = slug {
-        let prefix: String = slug
-            .split('-')
-            .filter_map(|w| w.chars().next())
-            .collect::<String>()
-            .to_lowercase();
-        if !prefix.is_empty() {
-            let tag_name = format!("{prefix}-sponsors");
-            let tag_id = match find_tag_by_name(tenant_id, &tag_name).await {
-                Ok(Some(id)) => Some(id),
-                Ok(None) => {
-                    // Plant it if the city was created before tag provisioning ran.
-                    create_tag_internal(tenant_id, &tag_name, "#10b981")
-                        .await
-                        .ok()
-                }
-                Err(e) => {
-                    tracing::warn!("[coreswift] Failed to look up tag '{tag_name}': {e}");
-                    None
-                }
-            };
-            if let (Some(tag_id), Ok(contact_uuid)) = (tag_id, Uuid::parse_str(&contact_id_str)) {
-                if let Err(e) = assign_contact_tag(tenant_id, contact_uuid, tag_id).await {
-                    tracing::warn!("[coreswift] Failed to assign '{tag_name}': {e}");
-                }
-            }
-        }
-    }
+    .await;
 
     tracing::info!(
         "[coreswift] Pushed sponsor business {business_id} to sponsors list {sponsors_list_id} ({email})"
@@ -1008,6 +984,246 @@ pub async fn assign_contact_tag(
     }
 
     Ok(())
+}
+
+// ── Sponsored-monetization → CoreSwift tagging (kanban t_11e521b5) ───────────
+//
+// The approved SKU→tag map (bus seq 10217) is pushed through TWO CoreSwift doors:
+//   * `POST /api/v1/webhooks/cross-app/tag-sync` — UPSERTs the buyer contact by email and
+//     applies `tags` / removes `removed_tags`. This is the door that can MOVE a tag on upgrade.
+//   * `POST /api/v1/webhooks/purchase`        — records the purchase (the CoreSwift side maps
+//     product → ledger row; kanban t_c3f1344f / t_64f09d1f).
+// Both are best-effort and idempotent: CoreSwift down never blocks the directory sale.
+
+/// Two-letter city code for a directory (`directories.city_code`). The canonical sponsor tag is
+/// `<XX> - Sponsor`. `None` = the city has no code yet — the sponsor tag is then skipped rather
+/// than guessed from the slug (which collides: palm-bay and pompano-beach both slug-derive to
+/// "pb", but their codes are PB and PP).
+async fn city_code(db: &PgPool, directory_id: Uuid) -> Option<String> {
+    sqlx::query_scalar::<_, Option<String>>("SELECT city_code FROM directories WHERE id = $1")
+        .bind(directory_id)
+        .fetch_optional(db)
+        .await
+        .ok()
+        .flatten()
+        .flatten()
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty())
+}
+
+/// Upsert a CoreSwift contact by email and apply `add_tags` while removing `remove_tags`, through
+/// the cross-app tag-sync door. Idempotent: the door no-ops tags already applied / already removed.
+pub async fn sync_contact_tags(
+    tenant_id: Uuid,
+    source_app: &str,
+    email: &str,
+    name: &str,
+    company: Option<&str>,
+    add_tags: &[String],
+    remove_tags: &[String],
+    triggered_by: &str,
+) -> Result<(), String> {
+    let key = internal_key();
+    if key.is_empty() {
+        return Err("CORESWIFT_INTERNAL_KEY not set".to_string());
+    }
+    let base = coreswift_url();
+    let resp = HTTP
+        .post(format!("{base}/api/v1/webhooks/cross-app/tag-sync"))
+        .header("x-internal-key", &key)
+        .json(&json!({
+            "source_app": source_app,
+            "tenant_id": tenant_id.to_string(),
+            "lead": {
+                "id": email,
+                "name": name,
+                "email": email,
+                "company": company.unwrap_or(""),
+            },
+            "tags": add_tags,
+            "added_tags": add_tags,
+            "removed_tags": remove_tags,
+            "triggered_by": triggered_by,
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("CoreSwift tag-sync failed: {e}"))?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("CoreSwift tag-sync returned {status}: {body}"));
+    }
+    Ok(())
+}
+
+/// Record a directory purchase through the CoreSwift purchase webhook door. `purchase_id` is the
+/// idempotency key — a replay writes nothing. Best-effort by contract.
+pub async fn push_directory_purchase(
+    tenant_id: Uuid,
+    source_app: &str,
+    product: &str,
+    purchase_id: &str,
+    email: &str,
+    name: &str,
+    company: Option<&str>,
+) -> Result<(), String> {
+    let key = internal_key();
+    if key.is_empty() {
+        return Err("CORESWIFT_INTERNAL_KEY not set".to_string());
+    }
+    let base = coreswift_url();
+    let resp = HTTP
+        .post(format!("{base}/api/v1/webhooks/purchase"))
+        .header("x-internal-key", &key)
+        .json(&json!({
+            "source_app": source_app,
+            "tenant_id": tenant_id.to_string(),
+            "product": product,
+            "purchase_id": purchase_id,
+            "buyer": {
+                "email": email,
+                "name": name,
+                "company": company.unwrap_or(""),
+            },
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("CoreSwift purchase push failed: {e}"))?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        return Err(format!("CoreSwift purchase returned {status}: {body}"));
+    }
+    Ok(())
+}
+
+/// The whole sponsored-monetization push for a business: stamp the approved family tag (plus
+/// `<XX> - Sponsor` when `sponsor`), move tags on upgrade via `remove_tags`, and record the
+/// purchase. Logs only — never blocks the sale.
+pub async fn push_business_monetization(
+    db: &PgPool,
+    business_id: Uuid,
+    family_tag: &str,
+    sponsor: bool,
+    remove_tags: &[String],
+    purchase_id: &str,
+) {
+    let outcome = push_business_monetization_inner(
+        db,
+        business_id,
+        family_tag,
+        sponsor,
+        remove_tags,
+        purchase_id,
+    )
+    .await;
+    match outcome {
+        Ok(()) => {
+            tracing::info!(
+                "[coreswift] monetization push ok for business {business_id} ({family_tag})"
+            )
+        }
+        Err(e) => {
+            tracing::warn!("[coreswift] monetization push failed for business {business_id} ({family_tag}): {e}")
+        }
+    }
+}
+
+async fn push_business_monetization_inner(
+    db: &PgPool,
+    business_id: Uuid,
+    family_tag: &str,
+    sponsor: bool,
+    remove_tags: &[String],
+    purchase_id: &str,
+) -> Result<(), String> {
+    // Resolve the business's directory + CoreSwift tenant + identity.
+    let row: Option<(Option<Uuid>, String, Option<String>)> =
+        sqlx::query_as("SELECT directory_id, name, email FROM businesses WHERE id = $1")
+            .bind(business_id)
+            .fetch_optional(db)
+            .await
+            .map_err(|e| format!("DB error: {e}"))?;
+
+    let (dir_id, name, email) = row.ok_or_else(|| format!("Business {business_id} not found"))?;
+    let dir_id = dir_id.ok_or_else(|| format!("Business {business_id} has no directory"))?;
+    let email = email.unwrap_or_default().trim().to_string();
+    if email.is_empty() {
+        return Err(format!("Business {business_id} has no email on file"));
+    }
+
+    let (tenant_id, _, _, _) = resolve_config(db, dir_id).await?;
+
+    let mut add_tags: Vec<String> = Vec::new();
+    if !family_tag.is_empty() {
+        add_tags.push(family_tag.to_string());
+    }
+    if sponsor {
+        if let Some(code) = city_code(db, dir_id).await {
+            add_tags.push(format!("{code} - Sponsor"));
+        } else {
+            tracing::warn!(
+                "[coreswift] business {business_id}: no city_code for directory {dir_id} — sponsor tag skipped"
+            );
+        }
+    }
+
+    let triggered_by = if remove_tags.is_empty() {
+        "purchase"
+    } else {
+        "plan_upgrade"
+    };
+
+    sync_contact_tags(
+        tenant_id,
+        "multidirectory",
+        &email,
+        &name,
+        None,
+        &add_tags,
+        remove_tags,
+        triggered_by,
+    )
+    .await?;
+
+    if !family_tag.is_empty() {
+        push_directory_purchase(
+            tenant_id,
+            "multidirectory",
+            family_tag,
+            purchase_id,
+            &email,
+            &name,
+            None,
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// Spawn the fire-and-forget monetization push on the service pool (no request scope behind it).
+pub fn spawn_monetization_push(
+    db: sqlx::PgPool,
+    business_id: Uuid,
+    family_tag: String,
+    sponsor: bool,
+    remove_tags: Vec<String>,
+    purchase_id: String,
+) {
+    tokio::spawn(async move {
+        push_business_monetization(
+            &db,
+            business_id,
+            &family_tag,
+            sponsor,
+            &remove_tags,
+            &purchase_id,
+        )
+        .await;
+    });
 }
 
 // ── Full directory provisioning (all-in-one) ────────────────────────────────

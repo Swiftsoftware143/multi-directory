@@ -522,6 +522,15 @@ pub fn create_router(s: AppState) -> Router {
             get(network_admin::network_entities)
                 .route_layer(middleware::from_fn_with_state(s.clone(), operator_guard)),
         )
+        // Editable franchise / big-chain blocklist (David 2026-12-27): list/add/remove the
+        // chain names the guardrail excludes, without a code release. Operator-guarded.
+        .route(
+            "/admin/franchise-blocklist",
+            get(franchise_blocklist::list_blocklist)
+                .post(franchise_blocklist::add_blocklist)
+                .delete(franchise_blocklist::remove_blocklist)
+                .route_layer(middleware::from_fn_with_state(s.clone(), operator_guard)),
+        )
         // ── Businesses: listings AND claimed businesses in ONE tab (kanban B73) ──
         // One operator-guarded list carrying the city, claim state, the linked
         // account/owner, rating and CoreSwift sync state per business, filterable by
@@ -2233,6 +2242,10 @@ pub fn create_router(s: AppState) -> Router {
         .route(
             "/directories/:slug/games/config",
             get(games::get_game_config).put(games::set_game_config),
+        )
+        .route(
+            "/directories/:slug/games/sponsors",
+            post(games::create_game_sponsor),
         )
         // ── Referral programme (card B48) — operator-guarded admin half ─────────────────────
         // The visitor half (own code + stats) is directly above; these are the operator
