@@ -171,6 +171,29 @@ async fn plan_sku(db: &sqlx::PgPool, tier_id: Option<Uuid>) -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
+/// The ad-zone purchase SKU at placement granularity: `ad_zone:<directory-slug>:<zone-key>`.
+/// This exact lowercased key is what CoreSwift maps to one of its 66 per-placement products, so an
+/// ad-zone sale lands on the matching product instead of product_id NULL. Falls back to the bare
+/// `ad_zone` code when the zone has no directory (or the row is missing), keeping the push
+/// best-effort rather than dropping it.
+async fn ad_zone_sku(db: &sqlx::PgPool, directory_id: Option<Uuid>, zone_key: &str) -> String {
+    let slug = match directory_id {
+        Some(id) => sqlx::query_scalar::<_, String>("SELECT slug FROM directories WHERE id = $1")
+            .bind(id)
+            .fetch_optional(db)
+            .await
+            .ok()
+            .flatten()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
+        None => None,
+    };
+    match slug {
+        Some(slug) => format!("{}:{}:{}", crate::coreswift::sku::AD_ZONE, slug, zone_key),
+        None => crate::coreswift::sku::AD_ZONE.to_string(),
+    }
+}
+
 /// True when the plan tier is a PAID tier (price_monthly > 0). A paid plan records a purchase
 /// even when it has no `coreswift_tag` (kanban t_07dbd043).
 async fn plan_is_paid(db: &sqlx::PgPool, tier_id: Option<Uuid>) -> bool {
@@ -759,7 +782,7 @@ pub async fn create_ad_zone(
             false,
             vec![],
             format!("md-adzone-{}", zone.id),
-            crate::coreswift::sku::AD_ZONE.to_string(),
+            ad_zone_sku(&s.db, zone.directory_id, &zone.zone_key).await,
             crate::coreswift::purchase_interval::MONTHLY.to_string(),
             zone.price_monthly
                 .as_ref()
@@ -831,7 +854,7 @@ pub async fn update_ad_zone(
                 false,
                 vec![],
                 format!("md-adzone-{}", zone.id),
-                crate::coreswift::sku::AD_ZONE.to_string(),
+                ad_zone_sku(&s.db, zone.directory_id, &zone.zone_key).await,
                 crate::coreswift::purchase_interval::MONTHLY.to_string(),
                 zone.price_monthly
                     .as_ref()

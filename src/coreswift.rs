@@ -1008,6 +1008,9 @@ pub async fn assign_contact_tag(
 /// — so no constant can enumerate them here.
 pub mod sku {
     pub const SPONSORED_LISTING: &str = "sponsored_listing";
+    /// Ad-zone placement prefix. The wire SKU is the composite `ad_zone:<directory-slug>:<zone-key>`
+    /// (built by `handlers::monetization::ad_zone_sku`), so CoreSwift maps each of its 66
+    /// per-placement products individually; this constant is only the bare prefix / fallback.
     pub const AD_ZONE: &str = "ad_zone";
     pub const GAME_SPONSOR: &str = "game_sponsor";
     pub const BLOG_ARTICLE: &str = "blog_article";
