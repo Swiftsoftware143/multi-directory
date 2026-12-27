@@ -142,9 +142,28 @@ pub struct VisitorAccountResponse {
     pub name: Option<String>,
     pub phone: Option<String>,
     pub directory_id: Option<Uuid>,
+    pub directory_slug: Option<String>,
     pub is_active: bool,
     pub created_at: chrono::DateTime<Utc>,
     pub is_business_owner: bool,
+}
+
+/// Resolve a visitor's directory slug from their directory_id. None when the account has no
+/// directory yet, or the directory row is gone — the app falls back to directory_id plus the
+/// directories list, so a null slug here is never fatal (it removes one extra GET /directories).
+async fn directory_slug_for(
+    db: &sqlx::PgPool,
+    directory_id: Option<Uuid>,
+) -> Result<Option<String>, sqlx::Error> {
+    match directory_id {
+        Some(did) => {
+            sqlx::query_scalar::<_, String>("SELECT slug FROM directories WHERE id = $1")
+                .bind(did)
+                .fetch_optional(db)
+                .await
+        }
+        None => Ok(None),
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -595,6 +614,8 @@ pub async fn visitor_register(
         tracing::warn!("[signup] set-password email not delivered to {email}: {e}");
     }
 
+    let directory_slug = directory_slug_for(&s.db, visitor.directory_id).await?;
+
     Ok((
         StatusCode::CREATED,
         Json(json!({
@@ -605,6 +626,7 @@ pub async fn visitor_register(
                 name: visitor.name,
                 phone: visitor.phone,
                 directory_id: visitor.directory_id,
+                directory_slug,
                 is_active: visitor.is_active,
                 created_at: visitor.created_at,
                 is_business_owner: false,
@@ -675,6 +697,8 @@ pub async fn visitor_login(
         .await
         .is_some();
 
+    let directory_slug = directory_slug_for(&s.db, visitor.directory_id).await?;
+
     Ok(Json(json!({
         "access_token": token,
         "token_type": "Bearer",
@@ -685,6 +709,7 @@ pub async fn visitor_login(
             name: visitor.name,
             phone: visitor.phone,
             directory_id: visitor.directory_id,
+            directory_slug,
             is_active: visitor.is_active,
             created_at: visitor.created_at,
             is_business_owner,
@@ -783,6 +808,8 @@ pub async fn visitor_profile(
         .await
         .is_some();
 
+    let directory_slug = directory_slug_for(&s.db, visitor.directory_id).await?;
+
     Ok(Json(json!({
         "visitor": {
             "id": visitor.id,
@@ -790,6 +817,7 @@ pub async fn visitor_profile(
             "name": visitor.name,
             "phone": visitor.phone,
             "directory_id": visitor.directory_id,
+            "directory_slug": directory_slug,
             "is_active": visitor.is_active,
             "created_at": visitor.created_at,
             "is_business_owner": is_business_owner,
