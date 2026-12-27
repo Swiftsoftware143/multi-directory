@@ -88,6 +88,21 @@ Required for data import and AI features:
 
 Single tool at Settings → API Keys. Select source, type (Businesses or Suppliers), location, keyword. Results deduplicate and merge automatically.
 
+## Franchise Blocklist
+
+**Location:** Admin Sidebar → Connections & Developers → 🚫 Franchise Blocklist
+
+Chain and franchise names excluded from public listings across the whole platform — the "no big chains" guardrail. Add a name and it is blocked immediately (no code release); it applies to every city. A single word matches a whole word only (so `mobil` never blocks "Mobile Grooming"); a phrase like `burger king` matches as a substring.
+
+- Type a chain name and press **＋ Add to blocklist** — it takes effect at once.
+- A flagged chain is hidden from the city page, search and the app. Existing listings were already cleaned; adding a name here stops future ones from appearing.
+- Press **🗑 Remove** to un-block a name.
+
+API endpoints:
+- `GET /api/v1/admin/franchise-blocklist` — list all terms
+- `POST /api/v1/admin/franchise-blocklist` — add a term (`{"term": "starbucks"}`)
+- `DELETE /api/v1/admin/franchise-blocklist?term=starbucks` — remove a term
+
 ## City Requests
 
 **Location:** Admin Sidebar → City Requests (🏗️ icon)
