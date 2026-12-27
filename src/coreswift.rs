@@ -1264,6 +1264,43 @@ async fn resolve_business_identity(
     })
 }
 
+/// Push the lapsed-sponsor marker to CoreSwift when a sponsorship expires: add
+/// `<XX> - Inactive` and remove `<XX> - Sponsor`, so the win-back campaign (triggered on the
+/// `- Inactive` tag) enrols the lapsed sponsor. The family tags (`ZaarHub - Sponsored Listing`,
+/// etc.) record what was bought and are left alone — only the sponsor-state tag flips.
+/// Best-effort: returns `Err` so the caller logs and moves on. Skips quietly (returns `Ok`)
+/// when the directory has no `city_code` — the marker cannot be formed without it — and lets
+/// `resolve_business_identity` surface a missing email as `Err` (also logged, never fatal).
+pub async fn push_lapsed_sponsor(
+    db: &PgPool,
+    business_id: Uuid,
+    directory_id: Uuid,
+) -> Result<(), String> {
+    let id = resolve_business_identity(db, business_id).await?;
+
+    let Some(code) = city_code(db, directory_id).await else {
+        tracing::warn!(
+            "[coreswift] business {business_id}: no city_code for directory {directory_id} — lapse tag skipped"
+        );
+        return Ok(());
+    };
+
+    let add_tags = vec![format!("{code} - Inactive")];
+    let remove_tags = vec![format!("{code} - Sponsor")];
+
+    sync_contact_tags(
+        id.tenant_id,
+        "multidirectory",
+        &id.email,
+        &id.name,
+        None,
+        &add_tags,
+        &remove_tags,
+        "lapsed",
+    )
+    .await
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn push_business_monetization_inner(
     db: &PgPool,

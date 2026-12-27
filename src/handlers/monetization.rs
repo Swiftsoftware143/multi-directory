@@ -1289,13 +1289,27 @@ pub fn start_sponsored_listing_expiry_sweep(db: PgPool) {
 /// Deactivate expired sponsorships and re-derive the featured flag. Returns
 /// (sponsorships deactivated, business_listings rows whose is_featured changed).
 pub async fn sweep_expired_sponsored_listings(db: &PgPool) -> Result<(u64, u64), sqlx::Error> {
-    let deactivated = sqlx::query(
+    let expired: Vec<(Uuid, Uuid, Uuid)> = sqlx::query_as(
         "UPDATE sponsored_listings SET is_active = false, updated_at = NOW() \
-          WHERE is_active = true AND end_date < CURRENT_DATE",
+          WHERE is_active = true AND end_date < CURRENT_DATE \
+          RETURNING id, business_id, directory_id",
     )
-    .execute(db)
-    .await?
-    .rows_affected();
+    .fetch_all(db)
+    .await?;
+    let deactivated = expired.len() as u64;
+
+    // For every sponsorship this sweep actually deactivated, push the lapsed-sponsor tag flip to
+    // CoreSwift (add "<XX> - Inactive", remove "<XX> - Sponsor") so the win-back campaign enrols
+    // the lapsed sponsor. Best-effort: a failed push warns but never fails the sweep, and the
+    // is_active / is_featured updates below are unaffected.
+    for (sponsorship_id, business_id, directory_id) in &expired {
+        if let Err(e) = crate::coreswift::push_lapsed_sponsor(db, *business_id, *directory_id).await
+        {
+            tracing::warn!(
+                "[sponsored-listings] lapse tag push failed for sponsorship {sponsorship_id} (business {business_id}): {e}"
+            );
+        }
+    }
 
     let flipped = sqlx::query(
         "UPDATE business_listings bl \
