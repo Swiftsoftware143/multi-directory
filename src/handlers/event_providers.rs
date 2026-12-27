@@ -527,8 +527,8 @@ async fn upsert_raw_events(
             r#"INSERT INTO community_events
                (directory_id, source_provider_id, source_event_id,
                 title, description, event_date, end_date,
-                location, address, image_url, category, status, url)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+                location, address, image_url, category, status, url, zaarhub_featured)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, true)
                ON CONFLICT DO NOTHING"#,
         )
         .bind(directory_id)
