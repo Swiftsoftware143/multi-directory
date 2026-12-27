@@ -613,7 +613,7 @@ fn page(
 {jsonld}
 {newsroom_css}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-{new_oaks}
+{agent_hub}
 </head>
 <body>
 {shell}
@@ -636,7 +636,7 @@ fn page(
         og_image = OG_IMAGE,
         jsonld = jsonld,
         newsroom_css = NEWSROOM_CSS,
-        new_oaks = crate::handlers::zaarhub_ssr::NEWOAKS_EMBED,
+        agent_hub = crate::handlers::zaarhub_ssr::AGENT_HUB_EMBED,
         shell = shell,
         body = body,
         footer = footer,

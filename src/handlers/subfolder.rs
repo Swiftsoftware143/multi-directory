@@ -1341,7 +1341,7 @@ fn shell_start(
 {head}<style>{theme_root}
 {css}</style>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-{new_oaks}
+{agent_hub}
 </head>
 <body>
 {topbar}
@@ -1355,7 +1355,7 @@ fn shell_start(
         nav = nav,
         topbar = public_topbar(site_name, dir_label),
         newsletter = newsletter_block(dir_label),
-        new_oaks = crate::handlers::zaarhub_ssr::NEWOAKS_EMBED,
+        agent_hub = crate::handlers::zaarhub_ssr::AGENT_HUB_EMBED,
     )
 }
 

@@ -123,10 +123,9 @@ pub(crate) fn shell_chrome(slug: Option<&str>, label: &str) -> String {
     )
 }
 
-/// The official NewOaks "Zara" chat widget (bottom-right). Same embed as
-/// swiftimpactsolutions.com, ZaarHub bot id; `chatModeOnly` keeps it to the chat surface.
-pub(crate) const NEWOAKS_EMBED: &str = r#"<script>window.chatpilotConfig = { chatbotId: "4a7eec943e374dc685b8674b39030b2d", domain: "https://www.newoaks.ai", chatModeOnly: true }</script>
-<script src="https://www.newoaks.ai/embed.min.js" charset="utf-8" defer></script>"#;
+/// The Swift Agent Hub "Zara" chat widget (bottom-right). One-line embed, same
+/// key as the other fleet sites; `async` so it never blocks first paint.
+pub(crate) const AGENT_HUB_EMBED: &str = r#"<script src="https://agents.mcontrol.fyi/w/embed.js" data-key="1lbeBWHG9_8pkzj3-UgHr4-x" async></script>"#;
 
 /// ADASwift accessibility widget (bottom-left). The loader no-ops until the "ZaarHub" client
 /// is activated (currently 404 "No client found for domain"), so it is safe to ship now.
@@ -402,7 +401,7 @@ footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}footer
 @media(max-width:600px){{.picks-grid{{grid-template-columns:1fr}}.city-grid{{grid-template-columns:1fr}}}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-{new_oaks}
+{agent_hub}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -431,7 +430,7 @@ footer{{text-align:center;padding:48px 20px;color:#6b7280;font-size:13px}}footer
         crumbs = crumb_bar(&[("ZaarHub", "/"), ("Cities", "")]),
         footer = footer,
         cookie_banner = COOKIE_BANNER,
-        new_oaks = NEWOAKS_EMBED,
+        agent_hub = AGENT_HUB_EMBED,
         ada = ADA_LOADER,
         shell = shell_chrome(None, ""),
     ))
@@ -773,7 +772,7 @@ footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{c
 @media(max-width:600px){{.detail-header{{flex-direction:column;align-items:center;text-align:center}}.offer-grid{{grid-template-columns:1fr}}}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-{new_oaks}
+{agent_hub}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -813,7 +812,7 @@ footer{{text-align:center;padding:32px;color:#6b7280;font-size:13px}}footer a{{c
         offers_html = offers_html,
         footer = footer,
         cookie_banner = COOKIE_BANNER,
-        new_oaks = NEWOAKS_EMBED,
+        agent_hub = AGENT_HUB_EMBED,
         ada = ADA_LOADER,
         shell = shell_chrome(Some(&slug), &city_name),
     ))
@@ -953,7 +952,7 @@ footer a{{color:#157D97;text-decoration:none}}
 .footer-links a{{font-weight:500}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-{new_oaks}
+{agent_hub}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -973,7 +972,7 @@ footer a{{color:#157D97;text-decoration:none}}
             explore = explore_section(&legal_links),
             footer = footer,
             cookie_banner = COOKIE_BANNER,
-            new_oaks = NEWOAKS_EMBED,
+            agent_hub = AGENT_HUB_EMBED,
             ada = ADA_LOADER,
             shell = shell_chrome(None, ""),
         )),
@@ -1013,7 +1012,7 @@ footer a{{color:#157D97;text-decoration:none}}
 .footer-links a{{font-weight:500}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-{new_oaks}
+{agent_hub}
 </head>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <body>
@@ -1030,7 +1029,7 @@ footer a{{color:#157D97;text-decoration:none}}
             shell = shell_chrome(None, ""),
             footer = footer,
             cookie_banner = COOKIE_BANNER,
-            new_oaks = NEWOAKS_EMBED,
+            agent_hub = AGENT_HUB_EMBED,
             ada = ADA_LOADER,
         )),
     )

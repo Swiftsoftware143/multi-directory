@@ -724,10 +724,9 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
   .zh-near-badge{width:100%!important;justify-content:center}
 }
 </style>
-<script>window.chatpilotConfig = { chatbotId: "4a7eec943e374dc685b8674b39030b2d", domain: "https://www.newoaks.ai", chatModeOnly: true }</script>
-<script src="https://www.newoaks.ai/embed.min.js" charset="utf-8" defer></script>
+<script src="https://agents.mcontrol.fyi/w/embed.js" data-key="1lbeBWHG9_8pkzj3-UgHr4-x" async></script>
 <style>
-/* Mobile: raise the NewOaks chat bubble + ADA button above the fixed bottom tab bar
+/* Mobile: raise the Agent Hub chat bubble + ADA button above the fixed bottom tab bar
    (.zh-bottom-nav, 67px tall) so neither ever covers a nav tab. Both widgets are
    inline-styled, so the override needs !important on the exact selectors. */
 @media (max-width:768px){
@@ -4429,7 +4428,7 @@ function mountCoreSwiftSupport(){
   if(!isLoggedIn()){ return; }
   // Idempotent: the widget script itself also guards on #crm-support-root.
   if(document.getElementById('crm-support-root') || document.getElementById('zh-cs-support-script')){ return; }
-  // Stack it ABOVE the NewOaks chat bubble (bottom-right) and clear of the ADA
+  // Stack it ABOVE the Agent Hub chat bubble (bottom-right) and clear of the ADA
   // button (bottom-left). The widget's own styles load later, so !important wins.
   var style=document.createElement('style');
   style.id='zh-cs-support-style';
