@@ -1,7 +1,8 @@
 //! Eventbrite provider implementation.
 //!
-//! Uses the Eventbrite v3 REST API (`www.eventbriteapi.com/v3`) with
-//! Bearer-token authentication.
+//! Eventbrite retired the public `GET /v3/events/search/` endpoint in December 2019.
+//! This provider uses the newer `POST /v3/destination/search/` endpoint instead, which
+//! returns events scoped to "Who's On First" place IDs.
 
 use async_trait::async_trait;
 use serde::Deserialize;
@@ -13,93 +14,104 @@ const EVENTBRITE_API_BASE: &str = "https://www.eventbriteapi.com/v3";
 /// The Eventbrite provider — stateless, constructed once.
 pub struct EventbriteProvider;
 
+// ── destination/search response shapes ───────────────────────────────────────
+
 #[derive(Debug, Deserialize)]
-struct EventbriteEventsResponse {
-    events: Vec<EventbriteEvent>,
-    pagination: EventbritePagination,
+struct DestinationResponse {
+    events: DestinationEvents,
 }
 
 #[derive(Debug, Deserialize)]
-struct EventbritePagination {
-    page_count: i32,
+struct DestinationEvents {
+    pagination: DestinationPagination,
+    results: Vec<DestinationEvent>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DestinationPagination {
     #[allow(dead_code)]
-    page_number: i32,
+    object_count: i32,
+    continuation: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
-struct EventbriteEvent {
+struct DestinationEvent {
     id: String,
-    name: EventbriteName,
-    description: Option<EventbriteDescription>,
-    start: EventbriteTime,
-    end: EventbriteTime,
-    url: Option<String>,
-    logo: Option<EventbriteLogo>,
-    venue: Option<EventbriteVenue>,
-    is_free: Option<bool>,
-    ticket_availability: Option<EventbriteTicketAvailability>,
-    category: Option<EventbriteCategory>,
-    organizer: Option<EventbriteOrganizer>,
+    name: String,
     summary: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct EventbriteName {
-    text: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct EventbriteDescription {
-    text: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct EventbriteTime {
-    local: String,
-    #[allow(dead_code)]
-    timezone: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct EventbriteLogo {
+    full_description: Option<String>,
+    start_date: Option<String>,
+    start_time: Option<String>,
+    end_date: Option<String>,
+    end_time: Option<String>,
+    timezone: Option<String>,
     url: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct EventbriteVenue {
-    name: Option<String>,
-    address: Option<EventbriteAddress>,
-}
-
-#[derive(Debug, Deserialize)]
-struct EventbriteAddress {
-    localized_address_display: Option<String>,
-    city: Option<String>,
-    region: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct EventbriteTicketAvailability {
-    minimum_ticket_price: Option<EventbritePrice>,
-    maximum_ticket_price: Option<EventbritePrice>,
-}
-
-#[derive(Debug, Deserialize)]
-struct EventbritePrice {
-    major_value: Option<String>,
     #[allow(dead_code)]
-    currency: Option<String>,
+    image_id: Option<String>,
+    locations: Vec<DestinationLocation>,
+    tags: Vec<DestinationTag>,
+    #[allow(dead_code)]
+    is_cancelled: Option<bool>,
+    #[allow(dead_code)]
+    is_online_event: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
-struct EventbriteCategory {
-    name: Option<String>,
+struct DestinationLocation {
+    #[serde(rename = "type")]
+    loc_type: String,
+    name: String,
 }
 
 #[derive(Debug, Deserialize)]
-struct EventbriteOrganizer {
-    name: Option<String>,
+struct DestinationTag {
+    display_name: String,
+    prefix: String,
 }
+
+// ── Who's On First place mapping ─────────────────────────────────────────────
+// destination/search scopes by WOF place IDs. A locality ID is the city; the state
+// ID is a broad fallback when a city has no known locality ID.
+
+fn city_wof_id(city: &str) -> Option<&'static str> {
+    match city.to_lowercase().as_str() {
+        "orlando" => Some("85933091"),
+        _ => None,
+    }
+}
+
+fn state_wof_id(state: Option<&str>) -> Option<&'static str> {
+    match state.map(|s| s.to_uppercase()).as_deref() {
+        Some("FL") => Some("85688651"),
+        _ => None,
+    }
+}
+
+/// Map an IANA timezone name to a fixed UTC offset. DST is ignored (off by one hour
+/// in summer) — acceptable for a directory events feed.
+fn tz_offset(tz: Option<&str>) -> &'static str {
+    match tz {
+        Some("America/New_York") => "-05:00",
+        Some("America/Chicago") => "-06:00",
+        Some("America/Denver") => "-07:00",
+        Some("America/Los_Angeles") => "-08:00",
+        Some("America/Phoenix") => "-07:00",
+        _ => "Z",
+    }
+}
+
+/// Combine a YYYY-MM-DD date and HH:MM time into an RFC3339 timestamp.
+fn combine_datetime(date: Option<&str>, time: Option<&str>, tz: Option<&str>) -> Option<String> {
+    let date = date?;
+    let time = match time {
+        Some(t) if t.matches(':').count() >= 2 => t.to_string(),
+        Some(t) => format!("{t}:00"),
+        None => "00:00:00".to_string(),
+    };
+    Some(format!("{date}T{time}{}", tz_offset(tz)))
+}
+
+// ── Implementation ────────────────────────────────────────────────────────────
 
 #[async_trait]
 impl EventProvider for EventbriteProvider {
@@ -107,145 +119,140 @@ impl EventProvider for EventbriteProvider {
         let client = reqwest::Client::new();
         let resp = client
             .get(format!("{}/users/me/", EVENTBRITE_API_BASE))
-            .header("Authorization", format!("Bearer {}", api_key))
+            .header("Authorization", format!("Bearer {api_key}"))
             .send()
             .await
-            .map_err(|e| format!("HTTP request failed: {}", e))?;
+            .map_err(|e| format!("HTTP request failed: {e}"))?;
 
         if resp.status().is_success() {
             Ok(true)
         } else {
             let status = resp.status();
             let body = resp.text().await.unwrap_or_default();
-            Err(format!("Eventbrite API returned {}: {}", status, body))
+            Err(format!("Eventbrite API returned {status}: {body}"))
         }
     }
 
     async fn fetch_events(&self, config: &ProviderConfig) -> Result<Vec<RawEvent>, String> {
+        let place = city_wof_id(&config.city)
+            .or_else(|| state_wof_id(config.state.as_deref()))
+            .ok_or_else(|| {
+                format!(
+                    "No Who's On First place ID for {} {}",
+                    config.city,
+                    config.state.as_deref().unwrap_or("")
+                )
+            })?;
+
         let client = reqwest::Client::new();
         let mut all_raw: Vec<RawEvent> = Vec::new();
+        let mut continuation: Option<String> = None;
 
-        let location = if let Some(ref state) = config.state {
-            format!("{}+{}", config.city, state)
-        } else {
-            config.city.clone()
-        };
+        // A city can have thousands of future events; a few pages is plenty for a directory.
+        for _page in 0..3 {
+            let body = serde_json::json!({
+                "event_search": {
+                    "dates": "current_future",
+                    "dedup": true,
+                    "places": [place],
+                    "page_size": 50,
+                    "continuation": continuation,
+                }
+            });
 
-        let radius = config.radius_miles.unwrap_or(25);
-        let page_size: i32 = 50;
-
-        // First request to get pagination info
-        let base_url = format!(
-            "{}/events/search/?location.address={}&location.within={}mi&expand=venue&page_size={}",
-            EVENTBRITE_API_BASE, location, radius, page_size
-        );
-
-        let first_resp = client
-            .get(&base_url)
-            .header("Authorization", format!("Bearer {}", config.api_key))
-            .send()
-            .await
-            .map_err(|e| format!("HTTP request failed: {}", e))?;
-
-        let status = first_resp.status();
-        if !status.is_success() {
-            let body = first_resp.text().await.unwrap_or_default();
-            return Err(format!("Eventbrite API returned {}: {}", status, body));
-        }
-
-        let first_body: EventbriteEventsResponse = first_resp
-            .json()
-            .await
-            .map_err(|e| format!("Failed to parse Eventbrite response: {}", e))?;
-
-        let page_count = first_body.pagination.page_count;
-        all_raw.extend(map_events(first_body.events));
-
-        // Fetch remaining pages (pages 2..page_count)
-        for page in 2..=page_count {
-            let page_url = format!("{}&page={}", base_url, page);
             let resp = client
-                .get(&page_url)
+                .post(format!("{}/destination/search/", EVENTBRITE_API_BASE))
                 .header("Authorization", format!("Bearer {}", config.api_key))
+                .json(&body)
                 .send()
                 .await
-                .map_err(|e| format!("HTTP request for page {} failed: {}", page, e))?;
+                .map_err(|e| format!("HTTP request failed: {e}"))?;
 
-            if !resp.status().is_success() {
-                tracing::warn!(
-                    "Eventbrite page {} returned non-success: {}",
-                    page,
-                    resp.status()
-                );
-                continue;
+            let status = resp.status();
+            if !status.is_success() {
+                let b = resp.text().await.unwrap_or_default();
+                return Err(format!("Eventbrite API returned {status}: {b}"));
             }
 
-            let body: EventbriteEventsResponse = resp
+            let parsed: DestinationResponse = resp
                 .json()
                 .await
-                .map_err(|e| format!("Failed to parse Eventbrite page {}: {}", page, e))?;
+                .map_err(|e| format!("Failed to parse Eventbrite response: {e}"))?;
 
-            all_raw.extend(map_events(body.events));
+            let results = parsed.events.results;
+            all_raw.extend(map_events(results));
+
+            continuation = parsed.events.pagination.continuation;
+            if continuation.is_none() {
+                break;
+            }
         }
 
         Ok(all_raw)
     }
 }
 
-/// Map a batch of Eventbrite events into our normalized RawEvent format.
-fn map_events(eb_events: Vec<EventbriteEvent>) -> Vec<RawEvent> {
-    eb_events.into_iter().map(map_one).collect()
+/// Map a batch of Eventbrite destination events into our normalized RawEvent format.
+fn map_events(events: Vec<DestinationEvent>) -> Vec<RawEvent> {
+    events.into_iter().map(map_one).collect()
 }
 
-fn map_one(e: EventbriteEvent) -> RawEvent {
-    let price_text = e.ticket_availability.as_ref().and_then(|t| {
-        let lo = t
-            .minimum_ticket_price
-            .as_ref()
-            .and_then(|p| p.major_value.as_deref());
-        let hi = t
-            .maximum_ticket_price
-            .as_ref()
-            .and_then(|p| p.major_value.as_deref());
-        match (lo, hi) {
-            (Some(l), Some(h)) if l == h => Some(format!("${}", l)),
-            (Some(l), Some(h)) => Some(format!("${} - ${}", l, h)),
-            (Some(l), None) => Some(format!("From ${}", l)),
-            (None, Some(h)) => Some(format!("Up to ${}", h)),
-            (None, None) => None,
-        }
-    });
+fn map_one(e: DestinationEvent) -> RawEvent {
+    let city = e
+        .locations
+        .iter()
+        .find(|l| l.loc_type == "locality")
+        .map(|l| l.name.clone())
+        .or_else(|| {
+            e.locations
+                .iter()
+                .find(|l| l.loc_type == "county")
+                .map(|l| l.name.clone())
+        });
+
+    let state = e
+        .locations
+        .iter()
+        .find(|l| l.loc_type == "region")
+        .map(|l| l.name.clone());
+
+    let category = e
+        .tags
+        .iter()
+        .find(|t| t.prefix == "EventbriteCategory")
+        .map(|t| t.display_name.clone())
+        .or_else(|| e.tags.first().map(|t| t.display_name.clone()));
 
     let description = e
-        .description
-        .and_then(|d| d.text)
-        .filter(|t| !t.is_empty())
-        .or(e.summary);
-
-    let venue = e.venue.as_ref();
+        .summary
+        .filter(|s| !s.is_empty())
+        .or(e.full_description.filter(|s| !s.is_empty()));
 
     RawEvent {
         source_id: e.id,
-        title: e.name.text,
+        title: e.name,
         description,
-        start_time: e.start.local,
-        end_time: Some(e.end.local),
-        venue_name: venue.and_then(|v| v.name.clone()),
-        venue_address: venue
-            .and_then(|v| v.address.as_ref())
-            .and_then(|a| a.localized_address_display.clone()),
-        venue_city: venue
-            .and_then(|v| v.address.as_ref())
-            .and_then(|a| a.city.clone()),
-        venue_state: venue
-            .and_then(|v| v.address.as_ref())
-            .and_then(|a| a.region.clone()),
+        start_time: combine_datetime(
+            e.start_date.as_deref(),
+            e.start_time.as_deref(),
+            e.timezone.as_deref(),
+        )
+        .unwrap_or_else(|| "2099-01-01T00:00:00Z".to_string()),
+        end_time: combine_datetime(
+            e.end_date.as_deref(),
+            e.end_time.as_deref(),
+            e.timezone.as_deref(),
+        ),
+        venue_name: None,
+        venue_address: None,
+        venue_city: city,
+        venue_state: state,
         url: e.url,
-        image_url: e.logo.and_then(|l| l.url),
-        is_free: e.is_free.unwrap_or(false),
-        price_text,
-        category: e.category.and_then(|c| c.name),
-        organizer_name: e.organizer.and_then(|o| o.name),
+        image_url: None,
+        is_free: false,
+        price_text: None,
+        category,
+        organizer_name: None,
     }
 }
 
@@ -253,161 +260,75 @@ fn map_one(e: EventbriteEvent) -> RawEvent {
 mod tests {
     use super::*;
 
-    /// Verify map_one correctly maps a full Eventbrite event with all fields.
+    fn loc(loc_type: &str, name: &str) -> DestinationLocation {
+        DestinationLocation {
+            loc_type: loc_type.to_string(),
+            name: name.to_string(),
+        }
+    }
+
+    fn tag(prefix: &str, name: &str) -> DestinationTag {
+        DestinationTag {
+            display_name: name.to_string(),
+            prefix: prefix.to_string(),
+        }
+    }
+
+    /// combine_datetime builds a valid RFC3339 timestamp with a fixed offset.
     #[test]
-    fn test_map_full_event() {
-        let eb = EventbriteEvent {
-            id: "evt-123".into(),
-            name: EventbriteName {
-                text: "Summer Jazz Night".into(),
-            },
-            description: Some(EventbriteDescription {
-                text: Some("A wonderful evening of jazz.".into()),
-            }),
-            start: EventbriteTime {
-                local: "2026-08-15T19:00:00".into(),
-                timezone: "America/New_York".into(),
-            },
-            end: EventbriteTime {
-                local: "2026-08-15T22:00:00".into(),
-                timezone: "America/New_York".into(),
-            },
-            url: Some("https://eventbrite.com/e/evt-123".into()),
-            logo: Some(EventbriteLogo {
-                url: Some("https://img.com/logo.png".into()),
-            }),
-            venue: Some(EventbriteVenue {
-                name: Some("The Blue Note".into()),
-                address: Some(EventbriteAddress {
-                    localized_address_display: Some("123 Main St".into()),
-                    city: Some("Melbourne".into()),
-                    region: Some("FL".into()),
-                }),
-            }),
-            is_free: Some(false),
-            ticket_availability: Some(EventbriteTicketAvailability {
-                minimum_ticket_price: Some(EventbritePrice {
-                    major_value: Some("25".into()),
-                    currency: Some("USD".into()),
-                }),
-                maximum_ticket_price: Some(EventbritePrice {
-                    major_value: Some("50".into()),
-                    currency: Some("USD".into()),
-                }),
-            }),
-            category: Some(EventbriteCategory {
-                name: Some("Music".into()),
-            }),
-            organizer: Some(EventbriteOrganizer {
-                name: Some("Jazz Productions Inc".into()),
-            }),
-            summary: None,
-        };
-
-        let raw = map_one(eb);
-
-        assert_eq!(raw.source_id, "evt-123");
-        assert_eq!(raw.title, "Summer Jazz Night");
+    fn test_combine_datetime() {
         assert_eq!(
-            raw.description.as_deref(),
-            Some("A wonderful evening of jazz.")
+            combine_datetime(Some("2027-03-04"), Some("10:00"), Some("America/New_York")),
+            Some("2027-03-04T10:00:00-05:00".to_string())
         );
-        assert_eq!(raw.start_time, "2026-08-15T19:00:00");
-        assert_eq!(raw.end_time.as_deref(), Some("2026-08-15T22:00:00"));
-        assert_eq!(raw.venue_name.as_deref(), Some("The Blue Note"));
-        assert_eq!(raw.venue_address.as_deref(), Some("123 Main St"));
-        assert_eq!(raw.venue_city.as_deref(), Some("Melbourne"));
-        assert_eq!(raw.venue_state.as_deref(), Some("FL"));
-        assert_eq!(raw.url.as_deref(), Some("https://eventbrite.com/e/evt-123"));
-        assert_eq!(raw.image_url.as_deref(), Some("https://img.com/logo.png"));
-        assert!(!raw.is_free);
-        assert_eq!(raw.price_text.as_deref(), Some("$25 - $50"));
-        assert_eq!(raw.category.as_deref(), Some("Music"));
-        assert_eq!(raw.organizer_name.as_deref(), Some("Jazz Productions Inc"));
+        assert_eq!(
+            combine_datetime(
+                Some("2027-03-04"),
+                Some("10:30:00"),
+                Some("America/New_York")
+            ),
+            Some("2027-03-04T10:30:00-05:00".to_string())
+        );
+        assert_eq!(combine_datetime(None, Some("10:00"), None), None);
     }
 
-    /// Free event with no venue → all optional fields should be None.
+    /// map_one extracts title, city, state, category and description.
     #[test]
-    fn test_map_free_event_no_venue() {
-        let eb = EventbriteEvent {
-            id: "evt-free".into(),
-            name: EventbriteName {
-                text: "Park Yoga".into(),
-            },
-            description: None,
-            start: EventbriteTime {
-                local: "2026-09-01T08:00:00".into(),
-                timezone: "America/Chicago".into(),
-            },
-            end: EventbriteTime {
-                local: "2026-09-01T09:00:00".into(),
-                timezone: "America/Chicago".into(),
-            },
-            url: None,
-            logo: None,
-            venue: None,
-            is_free: Some(true),
-            ticket_availability: None,
-            category: None,
-            organizer: None,
-            summary: Some("Morning yoga in the park".into()),
+    fn test_map_one() {
+        let e = DestinationEvent {
+            id: "1990505810462".into(),
+            name: "Alabaster Women's Conference 2027".into(),
+            summary: Some("Join us in Orlando, FL".into()),
+            full_description: None,
+            start_date: Some("2027-03-04".into()),
+            start_time: Some("10:00".into()),
+            end_date: Some("2027-03-05".into()),
+            end_time: Some("22:00".into()),
+            timezone: Some("America/New_York".into()),
+            url: Some("https://www.eventbrite.com/e/evt".into()),
+            image_id: None,
+            locations: vec![
+                loc("continent", "North America"),
+                loc("country", "United States"),
+                loc("region", "Florida"),
+                loc("county", "Orange"),
+                loc("locality", "Orlando"),
+            ],
+            tags: vec![tag("EventbriteCategory", "Religion & Spirituality")],
+            is_cancelled: None,
+            is_online_event: None,
         };
 
-        let raw = map_one(eb);
+        let raw = map_one(e);
 
-        assert_eq!(raw.source_id, "evt-free");
-        assert_eq!(raw.title, "Park Yoga");
-        // Summary is used as fallback when description is missing
-        assert_eq!(raw.description.as_deref(), Some("Morning yoga in the park"));
-        assert!(raw.is_free);
-        assert!(raw.price_text.is_none());
-        assert!(raw.venue_name.is_none());
-        assert!(raw.venue_address.is_none());
-        assert!(raw.venue_city.is_none());
-        assert!(raw.venue_state.is_none());
-        assert!(raw.category.is_none());
-        assert!(raw.organizer_name.is_none());
-        assert!(raw.url.is_none());
-        assert!(raw.image_url.is_none());
-    }
-
-    /// Single-price ticket (min == max) should show just one price.
-    #[test]
-    fn test_map_single_price_ticket() {
-        let eb = EventbriteEvent {
-            id: "evt-single".into(),
-            name: EventbriteName {
-                text: "Workshop".into(),
-            },
-            description: None,
-            start: EventbriteTime {
-                local: "2026-10-01T10:00:00".into(),
-                timezone: "UTC".into(),
-            },
-            end: EventbriteTime {
-                local: "2026-10-01T15:00:00".into(),
-                timezone: "UTC".into(),
-            },
-            url: None,
-            logo: None,
-            venue: None,
-            is_free: Some(false),
-            ticket_availability: Some(EventbriteTicketAvailability {
-                minimum_ticket_price: Some(EventbritePrice {
-                    major_value: Some("99".into()),
-                    currency: Some("USD".into()),
-                }),
-                maximum_ticket_price: Some(EventbritePrice {
-                    major_value: Some("99".into()),
-                    currency: Some("USD".into()),
-                }),
-            }),
-            category: None,
-            organizer: None,
-            summary: None,
-        };
-
-        let raw = map_one(eb);
-        assert_eq!(raw.price_text.as_deref(), Some("$99"));
+        assert_eq!(raw.source_id, "1990505810462");
+        assert_eq!(raw.title, "Alabaster Women's Conference 2027");
+        assert_eq!(raw.description.as_deref(), Some("Join us in Orlando, FL"));
+        assert_eq!(raw.start_time, "2027-03-04T10:00:00-05:00");
+        assert_eq!(raw.end_time.as_deref(), Some("2027-03-05T22:00:00-05:00"));
+        assert_eq!(raw.venue_city.as_deref(), Some("Orlando"));
+        assert_eq!(raw.venue_state.as_deref(), Some("Florida"));
+        assert_eq!(raw.category.as_deref(), Some("Religion & Spirituality"));
+        assert_eq!(raw.url.as_deref(), Some("https://www.eventbrite.com/e/evt"));
     }
 }
