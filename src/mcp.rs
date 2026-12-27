@@ -1,5 +1,6 @@
-//! Multi-Directory's MCP door: fourteen tools (twelve read + two writes — legal-library and
-//! community moderation), one admin/operator credential + per-directory credentials
+//! Multi-Directory's MCP door: seventeen tools (thirteen read + four writes — legal-library,
+//! community moderation and the franchise blocklist), one admin/operator credential +
+//! per-directory credentials
 //! (kanban t_6a165e41).
 //!
 //! Credential: `api_keys` (`md_…` keys). Two shapes, one resolver:
@@ -13,7 +14,9 @@
 //! `api_keys.directory_id` column (migration 209), which is the single id every tool filters on.
 //!
 //! Read tools only, except `md_set_legal_document` (the fleet-standard legal library write, which
-//! an operator or a directory key may call against its own directory). A foreign business id
+//! an operator or a directory key may call against its own directory) and the operator-only
+//! franchise-blocklist writes (`md_add_franchise_blocklist`, `md_remove_franchise_blocklist`). A
+//! foreign business id
 //! answers `not_found` (never `forbidden`) via `Scope::require`; the operator's "see all" is an
 //! explicit `is_admin` branch, never an empty scope widened to mean "everything". A directory
 //! key's query is filtered by its directory_id INSIDE the statement
@@ -998,6 +1001,101 @@ fn registry(pool: PgPool) -> Registry {
         );
     }
 
+    // 15 ── md_list_franchise_blocklist ────────────────────────────────────────
+    {
+        let pool = pool.clone();
+        reg = reg.with_fn(
+            ToolSpec::read(
+                "md_list_franchise_blocklist",
+                "List the franchise / big-chain blocklist — names excluded from public listings \
+                 across the whole platform. Operator-only (the blocklist is platform-wide).",
+            )
+            .min_role(Role::Admin),
+            move |ctx, args| {
+                let pool = pool.clone();
+                Box::pin(async move {
+                    ctx.require_admin()?;
+                    let limit = ctx.limit(args.get("limit"), 200, 500);
+                    let terms: Vec<String> = sqlx::query_scalar(
+                        "SELECT term FROM franchise_blocklist ORDER BY term LIMIT $1",
+                    )
+                    .bind(limit)
+                    .fetch_all(&pool)
+                    .await
+                    .map_err(db_err)?;
+                    Ok(json!({ "count": terms.len(), "terms": terms }))
+                })
+            },
+        );
+    }
+
+    // 16 ── md_add_franchise_blocklist ─────────────────────────────────────────
+    {
+        let pool = pool.clone();
+        reg = reg.with_fn(
+            ToolSpec::write(
+                "md_add_franchise_blocklist",
+                "Add a chain name to the franchise blocklist (excluded from public listings \
+                 platform-wide, immediately). `term` is the name, trimmed + lowercased. \
+                 Operator-only.",
+            )
+            .min_role(Role::Admin)
+            .idempotent(),
+            move |ctx, args| {
+                let pool = pool.clone();
+                Box::pin(async move {
+                    ctx.require_admin()?;
+                    let term = ctx.str_arg(&args, "term")?.trim().to_lowercase();
+                    if term.is_empty() {
+                        return Err(ToolError::Invalid("`term` must not be empty".into()));
+                    }
+                    sqlx::query(
+                        "INSERT INTO franchise_blocklist (term) VALUES ($1) \
+                         ON CONFLICT (term) DO NOTHING",
+                    )
+                    .bind(&term)
+                    .execute(&pool)
+                    .await
+                    .map_err(db_err)?;
+                    let total = crate::utils::franchise::reload_blocklist_cache(&pool)
+                        .await
+                        .map_err(db_err)?;
+                    Ok(json!({ "term": term, "added": true, "total": total }))
+                })
+            },
+        );
+    }
+
+    // 17 ── md_remove_franchise_blocklist ──────────────────────────────────────
+    {
+        let pool = pool.clone();
+        reg = reg.with_fn(
+            ToolSpec::write(
+                "md_remove_franchise_blocklist",
+                "Remove a chain name from the franchise blocklist (un-block it platform-wide, \
+                 immediately). `term` is the name. Operator-only.",
+            )
+            .min_role(Role::Admin)
+            .idempotent(),
+            move |ctx, args| {
+                let pool = pool.clone();
+                Box::pin(async move {
+                    ctx.require_admin()?;
+                    let term = ctx.str_arg(&args, "term")?.trim().to_lowercase();
+                    sqlx::query("DELETE FROM franchise_blocklist WHERE term = $1")
+                        .bind(&term)
+                        .execute(&pool)
+                        .await
+                        .map_err(db_err)?;
+                    let total = crate::utils::franchise::reload_blocklist_cache(&pool)
+                        .await
+                        .map_err(db_err)?;
+                    Ok(json!({ "term": term, "removed": true, "total": total }))
+                })
+            },
+        );
+    }
+
     reg
 }
 
@@ -1019,7 +1117,9 @@ pub fn build_door(pool: PgPool) -> Result<Door, mcp_door::transport::DoorError> 
          per-directory credential sees only its own directory's listings, sponsors, ads, \
          submissions, reviews, categories, legal library and community posts. Read tools plus two \
          writes (`md_set_legal_document`, `md_moderate_community_post`) scoped to the caller's own \
-         directory.",
+         directory, and the operator-only franchise-blocklist tools \
+         (`md_list_franchise_blocklist`, `md_add_franchise_blocklist`, \
+         `md_remove_franchise_blocklist`).",
     )
     .build()
 }
