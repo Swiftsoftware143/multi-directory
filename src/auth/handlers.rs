@@ -318,11 +318,12 @@ pub async fn business_register(
         ));
     }
 
-    let existing = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users WHERE lower(email) = $1")
-        .bind(&email)
-        .fetch_one(&s.db)
-        .await
-        .unwrap_or(0);
+    let existing =
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users WHERE lower(email) = $1")
+            .bind(&email)
+            .fetch_one(&s.db)
+            .await
+            .unwrap_or(0);
     if existing > 0 {
         return Err(AppError::Duplicate(
             "A user with this email already exists".to_string(),
@@ -434,7 +435,10 @@ pub async fn business_register(
         "Check your email for a sign-in link to finish setting up your account.".to_string()
     };
 
-    Ok((StatusCode::CREATED, Json(BusinessRegisterResponse { message, pending })))
+    Ok((
+        StatusCode::CREATED,
+        Json(BusinessRegisterResponse { message, pending }),
+    ))
 }
 
 /// POST /api/v1/auth/login
