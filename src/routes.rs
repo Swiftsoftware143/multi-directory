@@ -3475,6 +3475,7 @@ pub fn create_router(s: AppState) -> Router {
                                             axum::http::header::CONTENT_TYPE,
                                             "text/html; charset=utf-8",
                                         )
+                                        .header(axum::http::header::CACHE_CONTROL, "no-cache")
                                         .body(axum::body::Body::from(content))
                                         .unwrap(),
                                 );
