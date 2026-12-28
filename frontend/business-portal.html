@@ -1061,6 +1061,8 @@ async function doLogin() {
     var r = await po('/auth/login', { email, password });
     localStorage.setItem('bizToken', r.access_token);
     localStorage.setItem('bizUser', JSON.stringify(r.user));
+    // Questionnaire appears now that the business is signed in (survey-widget gates on bizToken).
+    if (window.mdSurveyShow) window.mdSurveyShow();
     // Check if user is a business owner — if not, try to find claimed businesses
     loadDashboard();
   } catch(e) {
@@ -1081,6 +1083,8 @@ async function doRegister() {
     localStorage.setItem('bizToken', r.access_token);
     localStorage.setItem('bizUser', JSON.stringify(r.user));
     showSuccess('Account created successfully! Loading dashboard...');
+    // Questionnaire appears now that the business is signed in (survey-widget gates on bizToken).
+    if (window.mdSurveyShow) setTimeout(window.mdSurveyShow, 600);
     setTimeout(loadDashboard, 500);
   } catch(e) {
     showError(e.message);

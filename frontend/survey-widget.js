@@ -73,6 +73,10 @@
     try { return localStorage.getItem('visitorToken') || ''; } catch (e) { return ''; }
   }
 
+  function businessToken() {
+    try { return localStorage.getItem('bizToken') || ''; } catch (e) { return ''; }
+  }
+
   function fetchSurvey() {
     var networkUrl = '/api/v1/public/onboarding?audience=' + encodeURIComponent(audience);
     var primary = useNetworkEndpoint
@@ -117,8 +121,11 @@
   function runSurvey() {
     // Customer questionnaires map into CoreSwift against the respondent's name/email, which
     // only exist once signed in — so show them after sign-up (David), never on an anonymous
-    // first visit. Business and supplier keep the first-visit trigger.
+    // first visit. The business questionnaire maps the same way, so it too waits for a signed-in
+    // business (bizToken); the portal calls window.mdSurveyShow() right after login/register, so
+    // the modal never sits over the login/register form. Supplier keeps the first-visit trigger.
     if (audience === 'customer' && !visitorToken()) return;
+    if (audience === 'business' && !businessToken()) return;
     try {
       if (localStorage.getItem(activeCompleteKey) || localStorage.getItem(activeSkipKey)) return;
     } catch (e) { /* storage blocked: still show the survey */ }
