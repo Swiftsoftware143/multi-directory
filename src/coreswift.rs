@@ -238,31 +238,34 @@ pub async fn provision_tenant(
 
     let tid = Uuid::parse_str(tenant_id).map_err(|e| format!("Bad tenant UUID: {e}"))?;
 
-    // Create the 3 base lists
+    // Create the 4 base lists
     let claimed_list = create_list(token, name, "Claimed Businesses").await?;
     let newsletter_list = create_list(token, name, "Newsletter Subscribers").await?;
     let sponsors_list = create_list(token, name, "Sponsors").await?;
+    let community_list = create_list(token, name, "Community Members").await?;
 
     if is_network {
         sqlx::query(
-            "UPDATE networks SET coreswift_tenant_id = $1, coreswift_list_id_claimed = $2, coreswift_list_id_newsletter = $3, coreswift_list_id_sponsors = $4 WHERE id = $5"
+            "UPDATE networks SET coreswift_tenant_id = $1, coreswift_list_id_claimed = $2, coreswift_list_id_newsletter = $3, coreswift_list_id_sponsors = $4, coreswift_list_id_community = $5 WHERE id = $6"
         )
         .bind(tid)
         .bind(claimed_list)
         .bind(newsletter_list)
         .bind(sponsors_list)
+        .bind(community_list)
         .bind(entity_id)
         .execute(db)
         .await
         .map_err(|e| format!("DB update failed: {e}"))?;
     } else {
         sqlx::query(
-            "UPDATE directories SET coreswift_tenant_id = $1, coreswift_list_id_claimed = $2, coreswift_list_id_newsletter = $3, coreswift_list_id_sponsors = $4 WHERE id = $5"
+            "UPDATE directories SET coreswift_tenant_id = $1, coreswift_list_id_claimed = $2, coreswift_list_id_newsletter = $3, coreswift_list_id_sponsors = $4, coreswift_list_id_community = $5 WHERE id = $6"
         )
         .bind(tid)
         .bind(claimed_list)
         .bind(newsletter_list)
         .bind(sponsors_list)
+        .bind(community_list)
         .bind(entity_id)
         .execute(db)
         .await
@@ -931,6 +934,60 @@ pub async fn push_newsletter_signup(
 
     tracing::info!("[coreswift] Pushed newsletter signup ({email})");
     Ok(contact_id)
+}
+
+/// Resolve the directory's "Community Members" list id (directory → network fallback).
+pub async fn resolve_community_list(db: &PgPool, directory_id: Uuid) -> Result<Uuid, String> {
+    let row = sqlx::query_as::<_, (Option<Uuid>, Option<Uuid>, Option<Uuid>)>(
+        r#"SELECT d.coreswift_list_id_community, d.network_id, n.coreswift_list_id_community
+           FROM directories d LEFT JOIN networks n ON n.id = d.network_id WHERE d.id = $1"#,
+    )
+    .bind(directory_id)
+    .fetch_optional(db)
+    .await
+    .map_err(|e| format!("DB error: {e}"))?
+    .ok_or_else(|| format!("Directory {directory_id} not found"))?;
+
+    let (dir_comm, _network_id, net_comm) = row;
+    dir_comm
+        .or(net_comm)
+        .ok_or_else(|| format!("No CoreSwift community list for directory {directory_id}"))
+}
+
+/// Add an existing CoreSwift contact to the directory's "Community Members" list. Community
+/// members sign up for the DIRECTORY, not the newsletter, so they land on this list (David,
+/// 2026-12-28) — the newsletter list stays newsletter-only.
+pub async fn add_contact_to_community_list(
+    db: &PgPool,
+    directory_id: Uuid,
+    contact_id: Uuid,
+) -> Result<(), String> {
+    let community_list_id = resolve_community_list(db, directory_id).await?;
+    let (tenant_id, _, _, _) = resolve_config(db, directory_id).await?;
+    let base = coreswift_url();
+    let key = internal_key();
+
+    let resp = HTTP
+        .post(format!(
+            "{base}/api/internal/lists/{community_list_id}/members"
+        ))
+        .header("x-internal-key", &key)
+        .json(&json!({
+            "tenant_id": tenant_id.to_string(),
+            "contact_id": contact_id.to_string(),
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("CoreSwift community list add failed: {e}"))?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        tracing::warn!("[coreswift] community list add returned {status}: {body}");
+    }
+
+    tracing::info!("[coreswift] Added contact {contact_id} to community list {community_list_id}");
+    Ok(())
 }
 
 /// Assign a city newsletter tag to a CoreSwift contact.

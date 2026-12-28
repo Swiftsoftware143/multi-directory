@@ -1221,6 +1221,18 @@ pub async fn public_submit_survey(
         .execute(&s.db)
         .await
         .ok();
+
+        // Community members land on the "Community Members" list, not the newsletter list
+        // (David, 2026-12-28). Fire-and-forget — a missing community list must never fail the survey.
+        let cdb = s.service_db.clone();
+        let cdir = directory_id;
+        tokio::spawn(async move {
+            if let Err(e) =
+                crate::coreswift::add_contact_to_community_list(&cdb, cdir, contact_id).await
+            {
+                tracing::warn!("[coreswift] community list add failed for {contact_id}: {e}");
+            }
+        });
     }
 
     // ── Newsletter opt-in straight from the questionnaire (native, in-house) ──
