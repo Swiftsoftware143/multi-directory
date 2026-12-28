@@ -103,6 +103,48 @@ pub fn lookup_key(raw: &str) -> String {
     raw.trim().to_lowercase()
 }
 
+/// Shared consumer-mailbox domains a BUSINESS sign-up must refuse. A business owner proves they
+/// belong to the company by signing up from the company's own domain (`david@acme.com`), never a
+/// shared mailbox (`david@gmail.com`). Case-insensitive (the address is normalised first), and the
+/// trailing root dot is dropped so `owner@acme.com.` compares equal.
+const FREE_EMAIL_DOMAINS: &[&str] = &[
+    "gmail.com",
+    "googlemail.com",
+    "yahoo.com",
+    "ymail.com",
+    "rocketmail.com",
+    "hotmail.com",
+    "outlook.com",
+    "live.com",
+    "msn.com",
+    "aol.com",
+    "icloud.com",
+    "me.com",
+    "mac.com",
+    "protonmail.com",
+    "proton.me",
+    "mail.com",
+    "gmx.com",
+    "gmx.net",
+    "yandex.com",
+    "zoho.com",
+    "fastmail.com",
+    "tutanota.com",
+    "tuta.io",
+    "hey.com",
+];
+
+/// `true` when an address sits on a shared consumer-mailbox domain and therefore cannot be a
+/// business email. A value with no `@` (or an empty domain) is `false` — the caller runs
+/// [`normalize`] first, which has already refused those shapes.
+pub fn is_free_email_domain(email: &str) -> bool {
+    let domain = email
+        .rsplit_once('@')
+        .map(|(_, d)| d.trim().trim_end_matches('.').to_ascii_lowercase())
+        .unwrap_or_default();
+    !domain.is_empty() && FREE_EMAIL_DOMAINS.contains(&domain.as_str())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -37,6 +37,26 @@ pub struct RegisterRequest {
     pub tenant_slug: Option<String>,
 }
 
+/// The business claim-onboarding request: no password is collected up front — the owner gets a
+/// one-time "set your password" link by email. `business_name` + `website` are the ownership key:
+/// the website is matched against a listing, and the email must be on the company's own domain.
+#[derive(Debug, Deserialize)]
+pub struct BusinessRegisterRequest {
+    pub name: String,
+    pub business_name: String,
+    pub email: String,
+    pub website: String,
+    #[serde(default)]
+    pub directory_slug: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct BusinessRegisterResponse {
+    pub message: String,
+    /// `true` when no listing matched the website and the sign-up waits for a human to approve it.
+    pub pending: bool,
+}
+
 #[derive(Debug, Serialize)]
 pub struct LoginResponse {
     pub access_token: String,

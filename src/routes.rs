@@ -31,6 +31,12 @@ pub fn create_router(s: AppState) -> Router {
             )),
         )
         .route(
+            "/auth/business-register",
+            post(auth_handler::business_register).route_layer(middleware::from_fn(
+                crate::security::rate_limit::login_rate_limit,
+            )),
+        )
+        .route(
             "/auth/forgot-password",
             post(auth_handler::forgot_password).route_layer(middleware::from_fn(
                 crate::security::rate_limit::login_rate_limit,

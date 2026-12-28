@@ -271,6 +271,172 @@ pub async fn register(
     ))
 }
 
+/// The bare lowercase host of a URL the caller typed for their business website — `https://www.Acme.COM/`
+/// becomes `acme.com`. Used to match a sign-up against a listing's `website` column and to compare
+/// the claimant's email domain for auto-acceptance.
+fn website_host(url: &str) -> String {
+    let s = url.trim().to_ascii_lowercase();
+    let s = s
+        .strip_prefix("https://")
+        .or_else(|| s.strip_prefix("http://"))
+        .unwrap_or(&s);
+    let s = s.strip_prefix("www.").unwrap_or(s);
+    let host = s.split('/').next().unwrap_or(s);
+    host.trim_end_matches('.').to_string()
+}
+
+/// POST /api/v1/auth/business-register — the business claim-onboarding door.
+///
+/// No password is collected up front: the owner proves they belong to the company with a
+/// business-only email and the website, and receives a one-time "set your password" link by email.
+/// The website is the ownership key — a listing whose website matches is claimed immediately
+/// (auto-accepted when the email domain also matches the website), and everything else waits for a
+/// human to approve it in the admin panel.
+pub async fn business_register(
+    State(s): State<AppState>,
+    Json(req): Json<BusinessRegisterRequest>,
+) -> ApiResult<impl IntoResponse> {
+    if req.name.trim().is_empty()
+        || req.business_name.trim().is_empty()
+        || req.email.trim().is_empty()
+        || req.website.trim().is_empty()
+    {
+        return Err(AppError::Validation(
+            "Name, business name, email, and website are required".to_string(),
+        ));
+    }
+
+    // The login identity — the same trim+lowercase+refuse as /auth/register (t_01f183b1).
+    let email = crate::security::email_addr::normalize(&req.email).map_err(AppError::Validation)?;
+
+    // Business email only: refuse shared consumer mailboxes (David, 2026-12-28).
+    if crate::security::email_addr::is_free_email_domain(&email) {
+        return Err(AppError::Validation(
+            "Please use a business email on your company's own domain (e.g. david@acme.com), \
+             not a free mailbox like Gmail or Yahoo"
+                .to_string(),
+        ));
+    }
+
+    let existing = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users WHERE lower(email) = $1")
+        .bind(&email)
+        .fetch_one(&s.db)
+        .await
+        .unwrap_or(0);
+    if existing > 0 {
+        return Err(AppError::Duplicate(
+            "A user with this email already exists".to_string(),
+        ));
+    }
+
+    let website_host = website_host(&req.website);
+
+    // Resolve the directory (optional slug) → directory_id + the account tenant the user belongs to.
+    let directory = match req
+        .directory_slug
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(slug) => {
+            sqlx::query_as::<_, (Uuid, Option<Uuid>)>(
+                "SELECT id, account_tenant_id FROM directories WHERE slug = $1",
+            )
+            .bind(slug)
+            .fetch_optional(&s.db)
+            .await?
+        }
+        None => None,
+    };
+    let directory_id = directory.map(|(id, _)| id);
+    let tenant_id = directory
+        .and_then(|(_, t)| t)
+        .unwrap_or_else(|| Uuid::parse_str("00000000-0000-0000-0000-000000000001").unwrap());
+
+    // Find the listing whose website host matches the one the owner gave us.
+    let listing = if website_host.is_empty() {
+        None
+    } else {
+        sqlx::query_as::<_, (Uuid, String)>(
+            r#"SELECT id, name FROM businesses
+                WHERE lower(regexp_replace(regexp_replace(coalesce(website,''), '^https?://', ''), '^(www\.)?', '')) = $1
+                  AND ($2::uuid IS NULL OR directory_id = $2)
+                LIMIT 1"#,
+        )
+        .bind(&website_host)
+        .bind(directory_id)
+        .fetch_optional(&s.db)
+        .await?
+    };
+
+    // Create the account with NO credential yet — the set-password link is the only door that
+    // replaces PENDING_PASSWORD_HASH (an account whose owner never opened the mail cannot sign in).
+    let user_id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO users (id, tenant_id, email, password_hash, name, role, is_active, business_name, website) \
+         VALUES ($1, $2, $3, $4, $5, 'business', true, $6, $7)",
+    )
+    .bind(user_id)
+    .bind(tenant_id)
+    .bind(&email)
+    .bind(PENDING_PASSWORD_HASH)
+    .bind(req.name.trim())
+    .bind(req.business_name.trim())
+    .bind(req.website.trim())
+    .execute(&s.db)
+    .await?;
+
+    // Claim the matching listing: auto-accept when the email domain matches the website host,
+    // otherwise the claim stays inactive until a human approves it (routes.rs B76 note).
+    let email_domain = crate::probe_harness::email_domain(&email);
+    let auto_accepted = match listing {
+        Some((biz_id, _biz_name)) => {
+            let auto = !email_domain.is_empty() && email_domain == website_host;
+            sqlx::query(
+                "INSERT INTO claimed_businesses (business_id, owner_email, owner_name, user_id, is_active) \
+                 VALUES ($1, $2, $3, $4, $5)",
+            )
+            .bind(biz_id)
+            .bind(&email)
+            .bind(req.name.trim())
+            .bind(user_id)
+            .bind(auto)
+            .execute(&s.db)
+            .await?;
+            auto
+        }
+        None => false,
+    };
+
+    // The "sign-in link" David described: mint a one-time set-password token and email it.
+    let token = mint_set_password_token(&s.db, &email, None, Some(user_id)).await?;
+    if let Err(e) = crate::email::send_set_password_email(
+        &s.db,
+        directory_id,
+        &email,
+        Some(req.name.trim()),
+        &token,
+    )
+    .await
+    {
+        tracing::error!(
+            "business-register: failed to send set-password email to {}: {}",
+            email,
+            e
+        );
+    }
+
+    let pending = !auto_accepted;
+    let message = if pending {
+        "Thanks! We'll review your claim and email you a sign-in link once it's approved."
+            .to_string()
+    } else {
+        "Check your email for a sign-in link to finish setting up your account.".to_string()
+    };
+
+    Ok((StatusCode::CREATED, Json(BusinessRegisterResponse { message, pending })))
+}
+
 /// POST /api/v1/auth/login
 pub async fn login(
     State(s): State<AppState>,
