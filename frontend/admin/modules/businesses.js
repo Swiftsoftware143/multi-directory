@@ -170,6 +170,11 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
         rows.forEach(function (r) {
           var badge = r.claimed ? '<span class="badge">claimed</span>'
                     : (r.verified ? '<span class="badge">verified</span>' : 'listed');
+          // Supplier sign-ups carry a business_type (farm / distributor / wholesaler / …) while a
+          // regular business owner is 'local'. Show it so the approval queue is self-explanatory.
+          var typeBadge = (r.type && r.type !== 'local')
+            ? '<span class="badge" style="background:#6b21a8">' + esc(r.type) + ' supplier</span>'
+            : '';
           var lifecycle = String(r.lifecycle || 'active').toLowerCase();
           var isHidden = lifecycle === 'draft' || lifecycle === 'prospect' || r.is_active === false;
           var lcBadge = lifecycle === 'draft'
@@ -272,7 +277,7 @@ document.getElementById('save-b2b-features').addEventListener('click', function 
             '<td>' + esc(r.city || '') + (r.state ? ', ' + esc(r.state) : '') +
               (r.neighbourhood ? ' · 🏘 ' + esc(r.neighbourhood) : '') + '</td>' +
             '<td>' + esc(r.directory_name || '') + '</td>' +
-            '<td>' + badge + ' ' + lcBadge + ' ' + claimBadge + ' ' + trustBadges + '</td>' +
+            '<td>' + badge + ' ' + lcBadge + ' ' + typeBadge + ' ' + claimBadge + ' ' + trustBadges + '</td>' +
             '<td>' + esc(owner) + '</td>' +
             '<td>' + rating + '</td>' +
             '<td>' + sync + '</td>' +
