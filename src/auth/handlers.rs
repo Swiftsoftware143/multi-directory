@@ -410,21 +410,25 @@ pub async fn business_register(
     };
 
     // The "sign-in link" David described: mint a one-time set-password token and email it.
-    let token = mint_set_password_token(&s.db, &email, None, Some(user_id)).await?;
-    if let Err(e) = crate::email::send_set_password_email(
-        &s.db,
-        directory_id,
-        &email,
-        Some(req.name.trim()),
-        &token,
-    )
-    .await
-    {
-        tracing::error!(
-            "business-register: failed to send set-password email to {}: {}",
-            email,
-            e
-        );
+    // An auto-accepted claim gets the link immediately; a pending claim gets it from
+    // approve_claim once a human approves it (the owner waits for the approval email instead).
+    if auto_accepted {
+        let token = mint_set_password_token(&s.db, &email, None, Some(user_id)).await?;
+        if let Err(e) = crate::email::send_set_password_email(
+            &s.db,
+            directory_id,
+            &email,
+            Some(req.name.trim()),
+            &token,
+        )
+        .await
+        {
+            tracing::error!(
+                "business-register: failed to send set-password email to {}: {}",
+                email,
+                e
+            );
+        }
     }
 
     let pending = !auto_accepted;

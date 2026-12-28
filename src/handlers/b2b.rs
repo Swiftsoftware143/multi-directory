@@ -155,6 +155,8 @@ pub struct B2bRegisterRequest {
     pub name: Option<String>,
     pub phone: Option<String>,
     pub business_type: String,
+    #[serde(default)]
+    pub website: Option<String>,
 }
 
 /// POST /api/v1/b2b/register — distributor/B2B supplier registration (network-wide)
@@ -190,6 +192,23 @@ pub async fn b2b_register(
     // value feeds the duplicate check, the businesses row, the visitor_accounts row (the login
     // identity) and the auto-claim row — they must never disagree (t_01f183b1).
     let email = crate::security::email_addr::normalize(&req.email).map_err(AppError::Validation)?;
+
+    // Business email only: refuse shared consumer mailboxes (same rule as the business portal).
+    if crate::security::email_addr::is_free_email_domain(&email) {
+        return Err(AppError::Validation(
+            "Please use a business email on your company's own domain (e.g. david@acme.com), \
+             not a free mailbox like Gmail or Yahoo"
+                .to_string(),
+        ));
+    }
+
+    // David (2026-12-28): suppliers are ALWAYS manually approved — no website auto-verification.
+    // The website is collected for the pending-review queue, but it never grants instant access.
+    let website = req
+        .website
+        .as_deref()
+        .map(str::trim)
+        .filter(|w| !w.is_empty());
 
     let existing = sqlx::query_scalar::<_, i64>(
         "SELECT COUNT(*) FROM visitor_accounts WHERE lower(email) = $1",
@@ -254,13 +273,14 @@ pub async fn b2b_register(
     );
 
     sqlx::query(
-        "INSERT INTO businesses (id, name, email, phone, slug, business_type, description, is_active, created_at, updated_at, probe_harness) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, true, NOW(), NOW(), $8)",
+        "INSERT INTO businesses (id, name, email, phone, website, slug, business_type, description, is_active, created_at, updated_at, probe_harness) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, NOW(), NOW(), $9)",
     )
     .bind(business_id)
     .bind(biz_name)
     .bind(&email)
     .bind(&req.phone)
+    .bind(website)
     .bind(&biz_slug)
     .bind(&bt_lower)
     .bind(&biz_desc)
@@ -296,10 +316,11 @@ pub async fn b2b_register(
     .fetch_one(&mut *tx)
     .await?;
 
-    // Auto-claim: link the visitor account to the newly created business
+    // Claim: link the visitor account to the newly created business. Always pending (manual
+    // approval) — suppliers are never auto-verified (David, 2026-12-28).
     sqlx::query(
         "INSERT INTO claimed_businesses (business_id, owner_email, owner_name, owner_phone, verified_at, is_active, visitor_account_id, probe_harness) \
-         VALUES ($1, $2, $3, $4, NOW(), true, $5, $6) \
+         VALUES ($1, $2, $3, $4, NULL, false, $5, $6) \
          ON CONFLICT (business_id) DO NOTHING"
     )
     .bind(business_id)
@@ -388,27 +409,16 @@ pub async fn b2b_register(
         });
     }
 
-    // Mint the single-use "set your password" token and mail it. No auto-login: the supplier is
-    // directed to their inbox, and the account stays unusable until the link is followed.
-    let setup_token =
-        crate::auth::mint_set_password_token(&s.db, &email, Some(visitor.id), None).await?;
-
-    if let Err(e) = crate::email::send_set_password_email(
-        &s.db,
-        None, // supplier registers network-wide (no city)
-        &email,
-        visitor.name.as_deref(),
-        &setup_token,
-    )
-    .await
-    {
-        tracing::warn!("[b2b] set-password email not delivered to {email}: {e}");
-    }
+    // Suppliers are always manually approved: no set-password link is mailed here. The approval
+    // path mints + emails the link once a human approves the sign-up (David, 2026-12-28).
+    let message =
+        "Thanks! We'll review your supplier sign-up and email you a sign-in link once it's approved.";
 
     Ok((
         StatusCode::CREATED,
         Json(json!({
-            "message": "Account created — check your email to set your password",
+            "message": message,
+            "pending": true,
             "visitor": {
                 "id": visitor.id,
                 "email": visitor.email,
