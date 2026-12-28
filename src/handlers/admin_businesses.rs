@@ -40,6 +40,9 @@ pub struct BusinessesQuery {
     /// Lifecycle filter (card B81): `active` (published), `draft`, `prospect`,
     /// `hidden` (draft+prospect) or `all` (default) — which records to show.
     pub status: Option<String>,
+    /// Audience filter: `owner` (regular business owners) / `supplier` (B2B suppliers) /
+    /// none (all). Splits the combined list cleanly for the approval queue.
+    pub kind: Option<String>,
     pub page: Option<i64>,
     pub per_page: Option<i64>,
 }
@@ -111,6 +114,9 @@ FROM (
            OR ($5 = 'draft' AND b.status = 'draft')
            OR ($5 = 'prospect' AND b.status = 'prospect')
            OR ($5 = 'hidden' AND b.status IN ('draft', 'prospect')))
+      AND ($8::text IS NULL
+           OR ($8 = 'supplier' AND b.business_type IS NOT NULL AND b.business_type <> 'local')
+           OR ($8 = 'owner' AND (b.business_type IS NULL OR b.business_type = 'local')))
     ORDER BY b.claimed DESC, d.name, b.name
     LIMIT $6 OFFSET $7
 ) t
@@ -133,6 +139,9 @@ WHERE ($1::uuid IS NULL OR d.network_id = $1)
   AND ($3::text IS NULL OR b.name ILIKE '%' || $3 || '%'
                         OR COALESCE(c.owner_email, '') ILIKE '%' || $3 || '%'
                         OR COALESCE(c.owner_name, '') ILIKE '%' || $3 || '%')
+  AND ($4::text IS NULL
+       OR ($4 = 'supplier' AND b.business_type IS NOT NULL AND b.business_type <> 'local')
+       OR ($4 = 'owner' AND (b.business_type IS NULL OR b.business_type = 'local')))
 "#;
 
 /// True when any directory in scope has a CoreSwift tenant, directly or via its
@@ -181,6 +190,20 @@ pub async fn list_businesses(
         }
     }
 
+    // Audience filter: 'owner' / 'supplier' / none (all) — splits the combined list cleanly.
+    let kind = q
+        .kind
+        .as_deref()
+        .map(|c| c.trim().to_ascii_lowercase())
+        .filter(|c| !c.is_empty() && c != "all");
+    if let Some(ref c) = kind {
+        if !matches!(c.as_str(), "owner" | "supplier") {
+            return Err(AppError::Validation(format!(
+                "kind must be 'all', 'owner' or 'supplier' (got '{c}')"
+            )));
+        }
+    }
+
     let (page, per_page) = validate_pagination(q.page, q.per_page);
     let offset = (page - 1) * per_page;
 
@@ -190,6 +213,7 @@ pub async fn list_businesses(
         .bind(search)
         .bind(claim.as_deref())
         .bind(lifecycle.as_deref())
+        .bind(kind.as_deref())
         .bind(per_page)
         .bind(offset)
         .fetch_one(&s.db)
@@ -201,6 +225,7 @@ pub async fn list_businesses(
         .bind(q.network_id)
         .bind(q.directory_id)
         .bind(search)
+        .bind(kind.as_deref())
         .fetch_one(&s.db)
         .await?;
 
