@@ -911,10 +911,13 @@ mod tests {
         // plus the PR newsroom (GET /newsroom[.html|/] and /newsroom/:slug[/] — the ZaarHub
         // newsroom index twins + release permalinks; public SEO pages, phase-1 UNAPPROVED draft
         // preview only, the approval gate lives in the database).
+        // plus the business claim-onboarding door (POST /auth/business-register — the anonymous
+        // business sign-up: no password, mints a no-credential account + emails the one-time
+        // set-password link; the website match auto-claims or leaves it pending manual approval).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            194,
-            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image, +2 register page)"
+            195,
+            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image, +2 register page, +1 business register)"
         );
     }
 }
