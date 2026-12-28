@@ -360,7 +360,7 @@ pub async fn business_register(
     } else {
         sqlx::query_as::<_, (Uuid, String)>(
             r#"SELECT id, name FROM businesses
-                WHERE lower(regexp_replace(regexp_replace(coalesce(website,''), '^https?://', ''), '^(www\.)?', '')) = $1
+                WHERE lower(regexp_replace(coalesce(website,''), '^(https?://)?(www\.)?([^/:]+).*$', '\3')) = $1
                   AND ($2::uuid IS NULL OR directory_id = $2)
                 LIMIT 1"#,
         )
@@ -406,7 +406,41 @@ pub async fn business_register(
             .await?;
             auto
         }
-        None => false,
+        None => {
+            // No listing matched the website — the business is new. Create a pending listing + a
+            // pending claim so the admin queue can review and approve it.
+            let biz_id = Uuid::new_v4();
+            let biz_slug = format!(
+                "{}-{}",
+                req.business_name
+                    .trim()
+                    .to_lowercase()
+                    .replace(|c: char| !c.is_alphanumeric(), "-")
+                    .trim_matches('-'),
+                &biz_id.to_string()[..8]
+            );
+            sqlx::query(
+                "INSERT INTO businesses (id, name, slug, website, is_active) \
+                 VALUES ($1, $2, $3, $4, false)",
+            )
+            .bind(biz_id)
+            .bind(req.business_name.trim())
+            .bind(&biz_slug)
+            .bind(req.website.trim())
+            .execute(&s.db)
+            .await?;
+            sqlx::query(
+                "INSERT INTO claimed_businesses (business_id, owner_email, owner_name, user_id, is_active) \
+                 VALUES ($1, $2, $3, $4, false)",
+            )
+            .bind(biz_id)
+            .bind(&email)
+            .bind(req.name.trim())
+            .bind(user_id)
+            .execute(&s.db)
+            .await?;
+            false
+        }
     };
 
     // The "sign-in link" David described: mint a one-time set-password token and email it.
