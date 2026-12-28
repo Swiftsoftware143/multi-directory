@@ -229,7 +229,7 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
         <p style="font-size:.75rem;color:var(--text-secondary);margin-top:2px">Leave blank if you don't have a public website</p>
       </div>
       <div class="form-group">
-        <label>Phone</label>
+        <label>Phone (required)</label>
         <input type="tel" id="regPhone" placeholder="+1 (555) 123-4567">
       </div>
       <div class="form-group">
@@ -956,8 +956,8 @@ async function doRegister() {
   var phone = $('regPhone').value.trim() || undefined;
   var businessType = $('regBusinessType').value;
 
-  if (!email || !businessType) {
-    showAuthError('Email and business type are required');
+  if (!email || !businessType || !phone) {
+    showAuthError('Email, phone, and business type are required');
     return;
   }
   hideAuthMessages();

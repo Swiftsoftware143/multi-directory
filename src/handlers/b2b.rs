@@ -168,9 +168,12 @@ pub async fn b2b_register(
     headers: HeaderMap,
     Json(req): Json<B2bRegisterRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    if req.email.is_empty() || req.business_type.is_empty() {
+    if req.email.is_empty()
+        || req.business_type.is_empty()
+        || req.phone.as_deref().map(str::trim).unwrap_or("").is_empty()
+    {
         return Err(AppError::Validation(
-            "Email and business type are required".to_string(),
+            "Email, phone, and business type are required".to_string(),
         ));
     }
 
