@@ -133,6 +133,7 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     ("POST", "/auth/forgot-password", "auth"),
     ("POST", "/auth/login", "auth"),
     ("POST", "/auth/register", "auth"),
+    ("POST", "/auth/business-register", "auth"),
     ("POST", "/auth/reset-password", "auth"),
     ("POST", "/auth/set-password", "auth"),
     // Fleet single sign-on (kanban t_c0c153f8): the handler itself requires the nginx-verified
