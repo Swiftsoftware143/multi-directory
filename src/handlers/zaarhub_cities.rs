@@ -495,6 +495,26 @@ pub async fn search_listings(
     let (lat, lng, radius) = (params.lat, params.lng, params.radius);
     let has_deal = params.has_deal;
 
+    // Proximity reference: the caller's GPS when it sent one, else the viewed directory's centre
+    // (average of its businesses' lat/lng). A distance sort on this floats the home city first and
+    // the same-region satellite towns below it — closest to furthest as the user moves around.
+    let mut ref_lat = params.lat;
+    let mut ref_lng = params.lng;
+    if (ref_lat.is_none() || ref_lng.is_none()) && !city.is_empty() {
+        if let Ok(Some((clat, clng))) = sqlx::query_as::<_, (Option<f64>, Option<f64>)>(
+            "SELECT avg(COALESCE(b.latitude, b.lat)), avg(COALESCE(b.longitude, b.lng)) \
+             FROM businesses b JOIN directories d ON d.id = b.directory_id \
+             WHERE d.slug = $1",
+        )
+        .bind(&city)
+        .fetch_optional(&state.db)
+        .await
+        {
+            ref_lat = clat;
+            ref_lng = clng;
+        }
+    }
+
     // A blank box is not a filter: with nothing to search on, answer empty rather than list everything.
     // A CITY alone IS a filter (browse that city / its centre-radius catchment), so it keeps the query live.
     if search_term.is_empty() && category.is_empty() && city.is_empty() {
@@ -524,7 +544,7 @@ pub async fn search_listings(
                   OR COALESCE(array_to_string(b.tags, ' '), '') ILIKE '%' || $1 || '%') \
              AND ($2 = '' OR lower(COALESCE(dc.name, '')) = lower($2) \
                   OR lower(COALESCE(dc.slug, '')) = lower($2)) \
-             AND ($3 = '' OR d.slug = $3) \
+             AND ($3 = '' OR d.slug = $3 OR d.region = (SELECT region FROM directories WHERE slug = $3)) \
              AND ($4::double precision IS NULL OR $5::double precision IS NULL OR $6::integer IS NULL \
                   OR (COALESCE(b.latitude, b.lat) IS NOT NULL AND COALESCE(b.longitude, b.lng) IS NOT NULL \
                       AND 6371000 * 2 * asin(sqrt( \
@@ -578,7 +598,13 @@ pub async fn search_listings(
          WHERE ",
         search_filter!(),
         " \
-         ORDER BY b.rating DESC NULLS LAST, b.review_count DESC NULLS LAST, b.name ASC \
+         ORDER BY (b.directory_id = (SELECT id FROM directories WHERE slug = $3)) DESC, \
+                  (6371000 * 2 * asin(sqrt( \
+                    power(sin(radians((COALESCE(b.latitude, b.lat) - $10::double precision) / 2)), 2) \
+                    + cos(radians($10::double precision)) * cos(radians(COALESCE(b.latitude, b.lat))) \
+                      * power(sin(radians((COALESCE(b.longitude, b.lng) - $11::double precision) / 2)), 2) \
+                  ))) ASC NULLS LAST, \
+                  b.rating DESC NULLS LAST, b.name ASC \
          LIMIT $8 OFFSET $9"
     ))
     .bind(&search_term)
@@ -590,6 +616,8 @@ pub async fn search_listings(
     .bind(has_deal)
     .bind(per_page as i64)
     .bind(offset(page, per_page) as i64)
+    .bind(ref_lat)
+    .bind(ref_lng)
     .fetch_all(&state.db)
     .await?;
 
