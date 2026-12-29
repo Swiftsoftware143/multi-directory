@@ -58,6 +58,7 @@ pub struct HomepageConfigRow {
     pub hero_headline: Option<String>,
     pub hero_subheadline: Option<String>,
     pub hero_image_url: Option<String>,
+    pub alt_text: Option<String>,
     pub hero_cta_text: Option<String>,
     pub hero_cta_url: Option<String>,
     pub featured_city_slugs: Vec<String>,
@@ -89,6 +90,7 @@ pub struct SaveSettings {
     pub hero_headline: Option<String>,
     pub hero_subheadline: Option<String>,
     pub hero_image_url: Option<String>,
+    pub alt_text: Option<String>,
     pub hero_cta_text: Option<String>,
     pub hero_cta_url: Option<String>,
     pub featured_city_slugs: Option<Vec<String>>,
@@ -102,7 +104,7 @@ macro_rules! config_cols {
     () => {
         "id, network_id, directory_id, enabled, home_surface, home_city_slug, \
          announcement_text, announcement_cta_text, announcement_cta_url, hero_headline, \
-         hero_subheadline, hero_image_url, hero_cta_text, hero_cta_url, featured_city_slugs, sections"
+         hero_subheadline, hero_image_url, alt_text, hero_cta_text, hero_cta_url, featured_city_slugs, sections"
     };
 }
 
@@ -308,6 +310,7 @@ pub async fn get_public(
                     "headline": r.hero_headline,
                     "subheadline": r.hero_subheadline,
                     "image_url": r.hero_image_url,
+                    "alt_text": r.alt_text,
                     "cta_text": r.hero_cta_text,
                     "cta_url": r.hero_cta_url,
                 }),
@@ -317,7 +320,7 @@ pub async fn get_public(
         }
         None => (
             json!({ "text": null, "cta_text": null, "cta_url": null }),
-            json!({ "headline": null, "subheadline": null, "image_url": null, "cta_text": null, "cta_url": null }),
+            json!({ "headline": null, "subheadline": null, "image_url": null, "alt_text": null, "cta_text": null, "cta_url": null }),
             "network".to_string(),
             None,
         ),
@@ -427,9 +430,9 @@ pub async fn put_settings(
                 "UPDATE homepage_config SET \
                    enabled = $2, home_surface = $3, home_city_slug = $4, \
                    announcement_text = $5, announcement_cta_text = $6, announcement_cta_url = $7, \
-                   hero_headline = $8, hero_subheadline = $9, hero_image_url = $10, \
-                   hero_cta_text = $11, hero_cta_url = $12, featured_city_slugs = $13, \
-                   sections = $14, updated_at = now() \
+                   hero_headline = $8, hero_subheadline = $9, hero_image_url = $10, alt_text = $11, \
+                   hero_cta_text = $12, hero_cta_url = $13, featured_city_slugs = $14, \
+                   sections = $15, updated_at = now() \
                  WHERE id = $1 RETURNING ",
                 config_cols!()
             );
@@ -452,6 +455,7 @@ pub async fn put_settings(
                 .bind(body.hero_headline.clone().or(cur.hero_headline))
                 .bind(body.hero_subheadline.clone().or(cur.hero_subheadline))
                 .bind(body.hero_image_url.clone().or(cur.hero_image_url))
+                .bind(body.alt_text.clone().or(cur.alt_text))
                 .bind(body.hero_cta_text.clone().or(cur.hero_cta_text))
                 .bind(body.hero_cta_url.clone().or(cur.hero_cta_url))
                 .bind(
@@ -468,9 +472,9 @@ pub async fn put_settings(
                 "INSERT INTO homepage_config \
                    (network_id, directory_id, enabled, home_surface, home_city_slug, \
                     announcement_text, announcement_cta_text, announcement_cta_url, \
-                    hero_headline, hero_subheadline, hero_image_url, hero_cta_text, hero_cta_url, \
+                    hero_headline, hero_subheadline, hero_image_url, alt_text, hero_cta_text, hero_cta_url, \
                     featured_city_slugs, sections) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) \
                  RETURNING ",
                 config_cols!()
             );
@@ -486,6 +490,7 @@ pub async fn put_settings(
                 .bind(body.hero_headline.clone())
                 .bind(body.hero_subheadline.clone())
                 .bind(body.hero_image_url.clone())
+                .bind(body.alt_text.clone())
                 .bind(body.hero_cta_text.clone())
                 .bind(body.hero_cta_url.clone())
                 .bind(body.featured_city_slugs.clone().unwrap_or_default())
