@@ -828,6 +828,7 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     .unwrap_or_default();
 
     let spotlight_business_ids: Vec<Uuid> = spotlights.iter().map(|t| t.10).collect();
+    let spotlight_pictures = resolve_card_pictures(&s.db, &spotlight_business_ids).await;
     let (loyalty_set, tier_map) = loyalty_tier_maps(&s.db, &spotlight_business_ids)
         .await
         .unwrap_or_else(|_| (std::collections::HashSet::new(), HashMap::new()));
@@ -864,6 +865,7 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
                     "review_count": rv_count,
                     "badge_text": badge,
                     "directory_slug": dir_slug,
+                    "image_url": spotlight_pictures.get(&business_id).cloned().flatten(),
                     "loyalty": loyalty,
                     "tier_name": tier_name,
                     "loyalty_multiplier": loyalty_multiplier,
@@ -904,6 +906,9 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
     .await
     .unwrap_or_default();
 
+    let top_rated_ids: Vec<Uuid> = top_rated.iter().map(|t| t.0).collect();
+    let top_rated_pictures = resolve_card_pictures(&s.db, &top_rated_ids).await;
+
     let top_rated_list: Vec<Value> = top_rated
         .into_iter()
         .map(
@@ -918,6 +923,7 @@ pub async fn get_homepage(State(s): State<AppState>) -> ApiResult<Json<Value>> {
                     "category": cat,
                     "category_slug": cat_slug,
                     "directory_slug": dir_slug,
+                    "image_url": top_rated_pictures.get(&id).cloned().flatten(),
                 })
             },
         )
@@ -1645,12 +1651,14 @@ pub async fn get_city_page(
             Option<String>,
             i32,
             Option<bool>,
+            Uuid,
         ),
     >(
         r#"SELECT sl.id, b.name, b.slug, b.description,
                   dc.name as category,
                   b.rating, b.review_count,
-                  sl.badge_text, sl.slot_position, sl.featured
+                  sl.badge_text, sl.slot_position, sl.featured,
+                  b.id AS business_id
            FROM sponsored_listings sl
            JOIN businesses b ON b.id = sl.business_id
            LEFT JOIN directory_categories dc ON dc.id = b.category_id
@@ -1665,10 +1673,13 @@ pub async fn get_city_page(
     .await
     .unwrap_or_default();
 
+    let city_spotlight_business_ids: Vec<Uuid> = spotlights.iter().map(|t| t.10).collect();
+    let city_spotlight_pictures = resolve_card_pictures(&s.db, &city_spotlight_business_ids).await;
+
     let spotlight_list: Vec<Value> = spotlights
         .into_iter()
         .map(
-            |(id, name, slug, desc, cat, rating, rv_count, badge, pos, featured)| {
+            |(id, name, slug, desc, cat, rating, rv_count, badge, pos, featured, business_id)| {
                 json!({
                     "id": id,
                     "name": name,
@@ -1680,6 +1691,7 @@ pub async fn get_city_page(
                     "badge_text": badge,
                     "slot_position": pos,
                     "featured": featured.unwrap_or(false),
+                    "image_url": city_spotlight_pictures.get(&business_id).cloned().flatten(),
                 })
             },
         )
@@ -1718,6 +1730,9 @@ pub async fn get_city_page(
     .await
     .unwrap_or_default();
 
+    let city_top_rated_ids: Vec<Uuid> = top_rated_rows.iter().map(|t| t.0).collect();
+    let city_top_rated_pictures = resolve_card_pictures(&s.db, &city_top_rated_ids).await;
+
     let top_rated_list: Vec<Value> = top_rated_rows
         .into_iter()
         .map(|(id, name, slug, city, rating, rv, cat, cat_slug)| {
@@ -1730,6 +1745,7 @@ pub async fn get_city_page(
                 "review_count": rv,
                 "category": cat,
                 "category_slug": cat_slug,
+                "image_url": city_top_rated_pictures.get(&id).cloned().flatten(),
             })
         })
         .collect();
@@ -1976,6 +1992,56 @@ pub(crate) fn card_image(
         return Some(crate::handlers::place_photos::proxy_path(bid, idx));
     }
     None
+}
+
+/// Resolve the card picture for a batch of businesses in ONE pass. The homepage spotlights +
+/// top-rated rows used to return no image field at all, so the mobile app (which reads `image_url`)
+/// rendered letter tiles for every business. Same rule as the city-page cards (`card_image`).
+async fn resolve_card_pictures(db: &sqlx::PgPool, ids: &[Uuid]) -> HashMap<Uuid, Option<String>> {
+    let mut card_sources: HashMap<Uuid, (Value, Option<String>, Option<String>)> = HashMap::new();
+    if !ids.is_empty() {
+        let pic_rows = sqlx::query(
+            "SELECT id, images, logo_url, cover_url FROM businesses WHERE id = ANY($1)",
+        )
+        .bind(ids)
+        .fetch_all(db)
+        .await
+        .unwrap_or_default();
+        for r in &pic_rows {
+            let Ok(bid) = r.try_get::<Uuid, _>("id") else {
+                continue;
+            };
+            card_sources.insert(
+                bid,
+                (
+                    r.try_get::<Option<Value>, _>("images")
+                        .ok()
+                        .flatten()
+                        .unwrap_or(Value::Null),
+                    r.try_get::<Option<String>, _>("logo_url").ok().flatten(),
+                    r.try_get::<Option<String>, _>("cover_url").ok().flatten(),
+                ),
+            );
+        }
+    }
+    let mut proxy_budget = CARD_PHOTO_PROXY_BUDGET;
+    let mut pictures: HashMap<Uuid, Option<String>> = HashMap::new();
+    for id in ids {
+        let (images, logo, cover) =
+            card_sources
+                .get(id)
+                .cloned()
+                .unwrap_or((Value::Null, None, None));
+        let pic = card_image(
+            *id,
+            &images,
+            logo.as_deref(),
+            cover.as_deref(),
+            &mut proxy_budget,
+        );
+        pictures.insert(*id, pic);
+    }
+    pictures
 }
 
 /// The position of the stored reference `card_image` would send to the Google photo proxy.
