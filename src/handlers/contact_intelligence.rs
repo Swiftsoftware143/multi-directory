@@ -487,6 +487,22 @@ async fn enrich_via_google_places(
         .await;
     }
 
+    // Fill the business's own photo array when it has none (David, 2026-12-29): the card resolver
+    // reads `businesses.images`, and this monthly pass is the only route that harvests photos for
+    // unclaimed listings — a listing imported without photos stays a letter tile until this write.
+    // Only when it has no photos, so an owner upload or an earlier import is never overwritten.
+    if !photos.is_empty() {
+        let arr = serde_json::to_value(&photos).unwrap_or(serde_json::Value::Null);
+        let _ = sqlx::query(
+            "UPDATE businesses SET images = $1::jsonb, updated_at = NOW() \
+             WHERE id = $2 AND jsonb_array_length(COALESCE(images, '[]'::jsonb)) = 0",
+        )
+        .bind(&arr)
+        .bind(biz.id)
+        .execute(&state.db)
+        .await;
+    }
+
     if fields.is_empty() {
         Ok(None)
     } else {
