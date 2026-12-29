@@ -520,7 +520,8 @@ pub async fn search_listings(
              AND (d.status = 'active' OR d.status IS NULL) \
              AND ($1 = '' OR b.name ILIKE '%' || $1 || '%' \
                   OR COALESCE(b.description, '') ILIKE '%' || $1 || '%' \
-                  OR COALESCE(dc.name, '') ILIKE '%' || $1 || '%') \
+                  OR COALESCE(dc.name, '') ILIKE '%' || $1 || '%' \
+                  OR COALESCE(array_to_string(b.tags, ' '), '') ILIKE '%' || $1 || '%') \
              AND ($2 = '' OR lower(COALESCE(dc.name, '')) = lower($2) \
                   OR lower(COALESCE(dc.slug, '')) = lower($2)) \
              AND ($3 = '' OR d.slug = $3) \

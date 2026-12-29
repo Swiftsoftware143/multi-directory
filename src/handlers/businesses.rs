@@ -136,7 +136,7 @@ pub async fn list_businesses(
         if !q.is_empty() {
             count_qb
                 .push(
-                    " AND to_tsvector('english', b.name || ' ' || COALESCE(b.description, '')) \
+                    " AND to_tsvector('english', b.name || ' ' || COALESCE(b.description, '') || ' ' || COALESCE(array_to_string(b.tags, ' '), '')) \
                      @@ plainto_tsquery('english', ",
                 )
                 .push_bind(q.as_str())
@@ -200,7 +200,7 @@ pub async fn list_businesses(
         if !q.is_empty() {
             data_qb
                 .push(
-                    " AND to_tsvector('english', b.name || ' ' || COALESCE(b.description, '')) \
+                    " AND to_tsvector('english', b.name || ' ' || COALESCE(b.description, '') || ' ' || COALESCE(array_to_string(b.tags, ' '), '')) \
                      @@ plainto_tsquery('english', ",
                 )
                 .push_bind(q.as_str())
