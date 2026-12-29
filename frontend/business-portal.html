@@ -466,6 +466,18 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
         <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="requestCategory()">Send category request</button>
         <div id="crResult" style="margin-top:8px;font-size:.8rem"></div>
       </div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-top:16px">
+        <h3 style="font-size:1rem;margin-bottom:12px">Search keywords</h3>
+        <div style="font-size:.8rem;color:var(--text-secondary);margin-bottom:8px">
+          Add words people search to find you (comma-separated, e.g. <em>family-owned, gluten-free, dog-friendly</em>).
+          These help you show up in search but are never shown on your listing.
+        </div>
+        <div class="form-group">
+          <input type="text" id="ownerTagsInput" placeholder="family-owned, gluten-free, dog-friendly" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:.85rem">
+        </div>
+        <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="saveOwnerTags()">Save keywords</button>
+        <div id="ownerTagsResult" style="margin-top:8px;font-size:.8rem"></div>
+      </div>
     </div>
 
     <!-- 💎 Plan & Purchases (view id: billing) — GET/POST /subscriptions/upgrade|downgrade,
@@ -2907,6 +2919,18 @@ async function requestCategory() {
     });
     setNote('crResult', 'Request sent (status ' + (r.status || 'pending') + '). The directory admin decides.', false);
   } catch (e) { setNote('crResult', 'Could not send: ' + e.message, true); }
+}
+
+async function saveOwnerTags() {
+  var bid = bizOf('vfBiz');
+  if (!bid) { setNote('ownerTagsResult', 'No claimed business on this account.', true); return; }
+  var raw = ($('ownerTagsInput').value || '').trim();
+  var tags = raw ? raw.split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [];
+  setNote('ownerTagsResult', 'Saving…', false);
+  try {
+    await pu('/portal/business/' + bid + '/meta', { owner_tags: tags });
+    setNote('ownerTagsResult', 'Saved. These help you show up in search but are never shown on your listing.', false);
+  } catch (e) { setNote('ownerTagsResult', 'Could not save: ' + e.message, true); }
 }
 
 // ── Plan & purchases ──────────────────────────────────────────

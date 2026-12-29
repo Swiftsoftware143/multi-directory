@@ -136,7 +136,7 @@ pub async fn list_businesses(
         if !q.is_empty() {
             count_qb
                 .push(
-                    " AND to_tsvector('english', b.name || ' ' || COALESCE(b.description, '') || ' ' || COALESCE(array_to_string(b.tags, ' '), '')) \
+                    " AND to_tsvector('english', b.name || ' ' || COALESCE(b.description, '') || ' ' || COALESCE(array_to_string(b.tags, ' '), '') || ' ' || COALESCE(array_to_string(b.owner_tags, ' '), '')) \
                      @@ plainto_tsquery('english', ",
                 )
                 .push_bind(q.as_str())
@@ -200,7 +200,7 @@ pub async fn list_businesses(
         if !q.is_empty() {
             data_qb
                 .push(
-                    " AND to_tsvector('english', b.name || ' ' || COALESCE(b.description, '') || ' ' || COALESCE(array_to_string(b.tags, ' '), '')) \
+                    " AND to_tsvector('english', b.name || ' ' || COALESCE(b.description, '') || ' ' || COALESCE(array_to_string(b.tags, ' '), '') || ' ' || COALESCE(array_to_string(b.owner_tags, ' '), '')) \
                      @@ plainto_tsquery('english', ",
                 )
                 .push_bind(q.as_str())
@@ -597,6 +597,7 @@ pub async fn update_business(
                                        WHEN btrim($26) = '' THEN NULL
                                        ELSE btrim($26) END,
            booking_charge_timing = COALESCE($27, booking_charge_timing),
+           owner_tags = COALESCE($28, owner_tags),
            updated_at = NOW()
            WHERE id = $22 RETURNING *"#,
     )
@@ -627,6 +628,7 @@ pub async fn update_business(
     .bind(&req.incentive_campaign_slug)
     .bind(&req.booking_checkout_url)
     .bind(&req.booking_charge_timing)
+    .bind(&req.owner_tags)
     .fetch_one(&s.db)
     .await?;
 

@@ -1167,6 +1167,9 @@ pub struct UpdateBusinessMetaRequest {
     pub booking_checkout_url: Option<String>,
     /// 'after' (pay once confirmed) or 'at_booking' (pay up-front to book). Omitted = unchanged.
     pub booking_charge_timing: Option<String>,
+    /// Owner-added search tags (David: businesses add their own tags). Hidden from the public UI,
+    /// merged with the auto category tags for search only. `Some(vec![])` clears them.
+    pub owner_tags: Option<Vec<String>>,
 }
 
 pub async fn update_business_meta(
@@ -1257,10 +1260,26 @@ pub async fn update_business_meta(
         .await?;
     }
 
+    // Owner-added search tags (David: businesses add their own tags). Hidden from the public UI;
+    // merged with the auto category tags for search only. An explicit `[]` clears them.
+    if let Some(ref tags) = req.owner_tags {
+        let clean: Vec<String> = tags
+            .iter()
+            .map(|t| t.trim().to_ascii_lowercase())
+            .filter(|t| !t.is_empty())
+            .collect();
+        sqlx::query("UPDATE businesses SET owner_tags = $1, updated_at = NOW() WHERE id = $2")
+            .bind(&clean)
+            .bind(business_id)
+            .execute(&s.db)
+            .await?;
+    }
+
     Ok(Json(json!({
         "status": "updated",
         "cta_type": req.cta_type,
         "booking_checkout_url": req.booking_checkout_url,
         "booking_charge_timing": req.booking_charge_timing,
+        "owner_tags": req.owner_tags,
     })))
 }
