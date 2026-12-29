@@ -125,7 +125,7 @@ pub(crate) fn shell_chrome(slug: Option<&str>, label: &str) -> String {
 
 /// The Swift Agent Hub "Zara" chat widget (bottom-right). One-line embed, same
 /// key as the other fleet sites; `async` so it never blocks first paint.
-pub(crate) const AGENT_HUB_EMBED: &str = r#"<script src="https://agents.mcontrol.fyi/w/embed.js" data-key="1lbeBWHG9_8pkzj3-UgHr4-x" async></script>"#;
+pub(crate) const AGENT_HUB_EMBED: &str = r#"<script src="https://chat.zaarhub.com/w/embed.js" data-key="1lbeBWHG9_8pkzj3-UgHr4-x" async></script>"#;
 
 /// ADASwift accessibility widget (bottom-left). The loader no-ops until the "ZaarHub" client
 /// is activated (currently 404 "No client found for domain"), so it is safe to ship now.
