@@ -285,7 +285,7 @@ async fn media_bytes(client: &reqwest::Client, key: &str, name: &str) -> MediaOu
 /// All CURRENT photo names for a place, in Google's order, or an empty Vec when the place has no
 /// photos. One Place Details call with a single-field mask (`photos.name`) — the cheapest way to
 /// obtain names Google will still honour.
-async fn fresh_photo_names(
+pub(crate) async fn fresh_photo_names(
     client: &reqwest::Client,
     key: &str,
     place_id: &str,

@@ -294,7 +294,7 @@ async fn check_website_resolves(client: &Client, url: &str) -> Result<bool, Stri
 /// For now, uses a placeholder search via the existing enrichment infrastructure.
 async fn enrich_via_google_places(
     state: &AppState,
-    _client: &Client,
+    client: &Client,
     biz: &UnclaimedBusiness,
 ) -> Result<Option<Vec<String>>, String> {
     // Key comes from the DB at call time (per-directory → network → platform); the env var is
@@ -441,11 +441,15 @@ async fn enrich_via_google_places(
                 .collect()
         })
         .unwrap_or_default();
-    let photos: Vec<String> = place
-        .get("photos")
-        .and_then(|p| p.as_array())
-        .map(|a| a.iter().filter_map(|v| v.to_string().into()).collect())
-        .unwrap_or_default();
+    // Fresh photo RESOURCE NAMES via the v1 Place Details API (photos.name). The findplacefromtext
+    // response carries only `photo_reference` blobs (legacy Places API), which card_image cannot
+    // render — the v1 names are what the /place-photo proxy resolves.
+    let photo_names: Vec<String> = match place.get("place_id").and_then(|v| v.as_str()) {
+        Some(pid) => crate::handlers::place_photos::fresh_photo_names(client, &api_key, pid)
+            .await
+            .unwrap_or_default(),
+        None => Vec::new(),
+    };
     let opening_hours = place.get("opening_hours").cloned();
     // Coordinates must come from `geometry` — the previous code wrote the RATING into the
     // cache's latitude column and the review count into longitude, poisoning the cache.
@@ -480,7 +484,7 @@ async fn enrich_via_google_places(
         .bind(rating)
         .bind(user_ratings_total)
         .bind(&types)
-        .bind(&photos)
+        .bind(&photo_names)
         .bind(opening_hours.clone().unwrap_or(serde_json::Value::Null))
         .bind(place.clone())
         .execute(&state.db)
@@ -491,8 +495,8 @@ async fn enrich_via_google_places(
     // reads `businesses.images`, and this monthly pass is the only route that harvests photos for
     // unclaimed listings — a listing imported without photos stays a letter tile until this write.
     // Only when it has no photos, so an owner upload or an earlier import is never overwritten.
-    if !photos.is_empty() {
-        let arr = serde_json::to_value(&photos).unwrap_or(serde_json::Value::Null);
+    if !photo_names.is_empty() {
+        let arr = serde_json::to_value(&photo_names).unwrap_or(serde_json::Value::Null);
         let _ = sqlx::query(
             "UPDATE businesses SET images = $1::jsonb, updated_at = NOW() \
              WHERE id = $2 AND jsonb_array_length(COALESCE(images, '[]'::jsonb)) = 0",
