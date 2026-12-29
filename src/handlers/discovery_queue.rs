@@ -100,6 +100,7 @@ const TYPE_HINTS: &[(&str, &[&str])] = &[
     ("bank", &["bank", "financial", "finance"]),
     ("beauty_salon", &["beauty", "salon", "spa"]),
     ("hair_care", &["hair", "beauty", "salon", "barber"]),
+    ("nail_salon", &["nail", "salon", "beauty"]),
     ("spa", &["spa", "beauty", "wellness"]),
     ("gym", &["fitness", "gym", "health"]),
     ("plumber", &["plumb", "home service", "contractor", "trade"]),
