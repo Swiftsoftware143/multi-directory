@@ -295,43 +295,6 @@ pub async fn load_codes(
     ))
 }
 
-#[derive(Deserialize)]
-pub struct Prov {
-    active: bool,
-    #[serde(default)]
-    name: Option<String>,
-}
-
-/// PUT /admin/reward-bank/providers/:id — provider kill switch. Pausing hides every reward from
-/// this provider at once; vouchers already issued are untouched.
-pub async fn set_provider(
-    State(s): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<String>,
-    Json(b): Json<Prov>,
-) -> ApiResult<Json<Value>> {
-    let claims = claims_of(&s, &headers)?;
-    need_operator(&claims)?;
-
-    let mut tx = s.service_db.begin().await?;
-    sqlx::query(
-        "INSERT INTO loy_providers (id, name, active) VALUES ($1, COALESCE($2, $1), $3)
-         ON CONFLICT (id) DO UPDATE SET active = $3, name = COALESCE($2, loy_providers.name)",
-    )
-    .bind(&id)
-    .bind(&b.name)
-    .bind(b.active)
-    .execute(&mut *tx)
-    .await?;
-    sqlx::query("INSERT INTO loy_audit (actor, action, detail) VALUES ($1, 'bank.provider', $2)")
-        .bind(&claims.sub)
-        .bind(json!({"provider": id, "active": b.active}))
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok(Json(json!({"ok": true})))
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // REWARD BANK ITEM IMAGES — official product visuals (kanban t_e46b735d)
 // ─────────────────────────────────────────────────────────────────────────────

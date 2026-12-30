@@ -136,10 +136,6 @@ pub fn create_router(s: AppState) -> Router {
             post(loyalty_native::checkin),
         )
         .route(
-            "/directories/:slug/loyalty/members/:visitor_account_id",
-            get(loyalty_native::get_member),
-        )
-        .route(
             "/directories/:slug/loyalty/programs/:program_id/tiers",
             get(loyalty_native::list_tiers).post(loyalty_native::create_tier),
         )
@@ -150,10 +146,6 @@ pub fn create_router(s: AppState) -> Router {
         .route(
             "/directories/:slug/loyalty/programs/:program_id/rewards",
             get(loyalty_native::list_rewards).post(loyalty_native::create_reward),
-        )
-        .route(
-            "/directories/:slug/loyalty/programs/:program_id/rewards/:reward_id",
-            delete(loyalty_native::delete_reward),
         )
         .route(
             "/directories/:slug/loyalty/programs/:program_id/rewards/earn",
@@ -201,10 +193,6 @@ pub fn create_router(s: AppState) -> Router {
             get(loyalty_reward_bank::serve_item_image),
         )
         .route(
-            "/admin/reward-bank/providers/:id",
-            put(loyalty_reward_bank::set_provider),
-        )
-        .route(
             "/directories/:slug/loyalty/rewards",
             get(loyalty_reward_bank::list_rewards).post(loyalty_reward_bank::upsert_reward),
         )
@@ -249,14 +237,6 @@ pub fn create_router(s: AppState) -> Router {
             "/directories/:slug/loyalty/rewards/:id/redeem",
             post(loyalty_flow::redeem),
         )
-        .route(
-            "/directories/:slug/loyalty/businesses/:biz/earn-code",
-            post(loyalty_flow::earn_code),
-        )
-        .route(
-            "/directories/:slug/loyalty/claim",
-            post(loyalty_flow::claim),
-        )
         // ── Community layer (David 2026-12-23) ──
         .route(
             "/directories/:slug/community/posts",
@@ -278,10 +258,6 @@ pub fn create_router(s: AppState) -> Router {
         .route(
             "/networks/:slug/clear/treasury",
             get(clearinghouse::treasury_summary),
-        )
-        .route(
-            "/networks/:slug/clear/ledgers",
-            get(clearinghouse::business_ledgers),
         )
         .route(
             "/networks/:slug/clear/caps",
@@ -2590,10 +2566,6 @@ pub fn create_router(s: AppState) -> Router {
         .route(
             "/zaarhub/legal/resolved",
             get(legal_library::resolved_legal),
-        )
-        .route(
-            "/zaarhub/legal/business/:id",
-            get(legal_library::resolved_business_legal),
         )
         // ??? ZaarHub Analytics (public read-only)
         .route(

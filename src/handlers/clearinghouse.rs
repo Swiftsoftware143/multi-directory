@@ -733,55 +733,6 @@ pub async fn treasury_summary(
     })))
 }
 
-/// GET /api/v1/networks/:slug/clear/ledgers
-pub async fn business_ledgers(
-    State(state): State<AppState>,
-    Path(slug): Path<String>,
-    Extension(claims): Extension<Claims>,
-) -> Result<Json<Value>, AppError> {
-    assert_directory_admin_by_slug(&state.db, &claims, &slug).await?;
-    let directory_id: Uuid = sqlx::query_scalar("SELECT id FROM directories WHERE slug = $1")
-        .bind(&slug)
-        .fetch_optional(&state.db)
-        .await
-        .map_err(AppError::Database)?
-        .ok_or_else(|| AppError::NotFound("Directory not found".into()))?;
-    let network_id = directory_network(&state.db, directory_id).await?;
-    let Some(network_id) = network_id else {
-        return Ok(Json(json!({ "ledgers": [] })));
-    };
-
-    let rows: Vec<(Uuid, Option<String>, i64, i64, Decimal, Decimal, Decimal, String)> =
-        sqlx::query_as(
-            "SELECT business_id, business_name, points_issued_this_month, points_redeemed_this_month,
-                    total_billed_this_month, total_reimbursed_this_month, net_position, month_key
-             FROM business_point_ledger WHERE network_id = $1 AND month_key = TO_CHAR(NOW(),'YYYY-MM')
-             ORDER BY total_billed_this_month DESC",
-        )
-        .bind(network_id)
-        .fetch_all(&state.db)
-        .await
-        .map_err(AppError::Database)?;
-
-    let items: Vec<Value> = rows
-        .into_iter()
-        .map(|(bid, name, pi, pr, tb, tr, np, mk)| {
-            json!({
-                "business_id": bid,
-                "business_name": name,
-                "points_issued": pi,
-                "points_redeemed": pr,
-                "billed": format!("{:.2}", tb),
-                "reimbursed": format!("{:.2}", tr),
-                "net_position": format!("{:.2}", np),
-                "month": mk
-            })
-        })
-        .collect();
-
-    Ok(Json(json!({ "ledgers": items, "count": items.len() })))
-}
-
 /// GET /api/v1/networks/:slug/clear/caps
 pub async fn category_caps(
     State(state): State<AppState>,

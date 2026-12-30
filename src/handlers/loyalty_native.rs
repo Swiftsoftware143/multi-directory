@@ -1102,37 +1102,6 @@ pub async fn checkin(
     })))
 }
 
-/// GET /api/v1/directories/:slug/loyalty/members/:visitor_account_id — member summary
-pub async fn get_member(
-    State(state): State<AppState>,
-    Path((slug, visitor_account_id)): Path<(String, Uuid)>,
-) -> Result<Json<Value>, AppError> {
-    let directory_id = resolve_directory_id(&state.db, &slug).await?;
-
-    // Network-aware: ZaarHub membership is network-wide, so the visitor's membership of the
-    // directory's network counts just as much as a city-scoped one.
-    let member: Option<LoyaltyMember> = sqlx::query_as::<_, LoyaltyMember>(
-        r#"SELECT m.id, m.program_id, m.visitor_account_id, m.points_balance, m.lifetime_points, m.tier_id,
-                  m.current_streak, m.longest_streak, m.last_activity_date, m.birthday, m.referral_code,
-                  m.total_referrals, m.qr_code, m.member_since, m.last_checkin_at
-           FROM loyalty_members m
-           JOIN loyalty_programs p ON p.id = m.program_id
-           WHERE m.visitor_account_id = $1
-             AND (m.network_id = (SELECT network_id FROM directories WHERE id = $2)
-                  OR p.directory_id = $2)
-           ORDER BY m.member_since DESC LIMIT 1"#,
-    )
-    .bind(visitor_account_id)
-    .bind(directory_id)
-    .fetch_optional(&state.db)
-    .await?;
-
-    match member {
-        Some(m) => Ok(Json(json!({ "member": m }))),
-        None => Ok(Json(json!({ "member": null }))),
-    }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Counter scan — the server side of the browser scanner (zaarhub.com/scanner).
 // POST /api/v1/loyalty/scan
@@ -1831,19 +1800,6 @@ pub async fn create_reward(
     .fetch_one(&state.db)
     .await?;
     Ok(Json(json!({ "reward": reward })))
-}
-
-pub async fn delete_reward(
-    State(state): State<AppState>,
-    Path((slug, program_id, reward_id)): Path<(String, Uuid, Uuid)>,
-) -> Result<Json<Value>, AppError> {
-    owned_program_id(&state.db, &slug, &program_id).await?;
-    let res = sqlx::query("DELETE FROM loyalty_reward_tiers WHERE id = $1 AND program_id = $2")
-        .bind(reward_id)
-        .bind(program_id)
-        .execute(&state.db)
-        .await?;
-    Ok(Json(json!({ "deleted": res.rows_affected() > 0 })))
 }
 
 /// Member claims a reward (spends points). Creates an earned record; auto-approves if not requires_approval.
