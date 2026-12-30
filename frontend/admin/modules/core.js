@@ -357,6 +357,9 @@ function showDashboard() {
       icLoad();
       // B65: the onboarding questionnaire builder + responses view.
       obInit();
+      // ⭐ Best of — CoreSwift dispatch doors (Builds' lane): 15 niches, subcontractors,
+      // dispatch queue. Loaded last so the directory picker reflects the settled scope.
+      if (typeof loadDispatchBestOf === 'function') loadDispatchBestOf();
       // 🧩 SEO & content families (t_f3d857e1): services/locations, programmatic pages,
       // topics/authors, seo settings+schema+fallbacks, repurpose/internal links,
       // blog templates + generation, newsletters, landing pages.

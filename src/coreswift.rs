@@ -2270,6 +2270,121 @@ pub async fn hub_lists(conn: &CoreSwiftConn) -> Result<Value, String> {
     serde_json::from_str::<Value>(&text).map_err(|e| format!("CoreSwift lists: bad JSON: {e}"))
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Dispatch doors — the directory side of the CoreSwift dispatch contract.
+//
+// CoreSwift exposes a SEPARATE dispatch surface at `{base}/api/v1`:
+//   * GET  /api/v1/contractors — the subcontractor list (answers EMPTY while OFF)
+//   * POST /api/v1/jobs         — create a job from a booking (idempotent per booking id)
+//   * GET  /api/v1/jobs/:id     — one job's status
+// While the account's dispatch is switched OFF the job doors answer
+// 503 "Dispatch is not switched on for this account yet." and the contractor list
+// answers empty. These helpers keep that OFF state DISTINCT from a failure, so the
+// admin tab can say "not switched on yet" instead of a generic error.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Why a dispatch door call did not hand back data.
+#[derive(Debug, Clone)]
+pub enum DispatchOutcome {
+    /// CoreSwift answered and returned data (the parsed JSON).
+    Data(Value),
+    /// CoreSwift's dispatch doors are switched OFF for this account (503, the off
+    /// body, or an empty contractor list) — a state to surface, not an error.
+    Off,
+    /// The call could not be made or returned something unexpected.
+    Error(String),
+}
+
+/// The literal CoreSwift's OFF body carries. Matching on it (case-insensitive) keeps
+/// an OFF surface distinct even when it answers with a non-503 status.
+const DISPATCH_OFF_MARKER: &str = "not switched on";
+
+fn dispatch_url(conn: &CoreSwiftConn, path: &str) -> String {
+    format!("{}{}", conn.base_url.trim_end_matches('/'), path)
+}
+
+async fn dispatch_get(conn: &CoreSwiftConn, path: &str) -> DispatchOutcome {
+    let resp = match HTTP
+        .get(dispatch_url(conn, path))
+        .header("Authorization", format!("Bearer {}", conn.api_key))
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => return DispatchOutcome::Error(format!("CoreSwift dispatch unreachable: {e}")),
+    };
+    let status = resp.status();
+    let text = resp.text().await.unwrap_or_default();
+    if status.as_u16() == 503 || text.to_ascii_lowercase().contains(DISPATCH_OFF_MARKER) {
+        return DispatchOutcome::Off;
+    }
+    if !status.is_success() {
+        return DispatchOutcome::Error(format!(
+            "CoreSwift dispatch {path} returned {status}: {}",
+            truncate(&text, 200)
+        ));
+    }
+    serde_json::from_str::<Value>(&text)
+        .map(DispatchOutcome::Data)
+        .unwrap_or_else(|e| {
+            DispatchOutcome::Error(format!("CoreSwift dispatch {path}: bad JSON: {e}"))
+        })
+}
+
+/// `GET /api/v1/contractors` — the subcontractor list. Empty (or 503) = OFF.
+pub async fn list_contractors(conn: &CoreSwiftConn) -> DispatchOutcome {
+    match dispatch_get(conn, "/api/v1/contractors").await {
+        DispatchOutcome::Data(v) => {
+            let count = v.as_array().map(|a| a.len()).unwrap_or(0);
+            // While OFF the contractor list answers EMPTY, not an error — surface it
+            // as Off so the tab says "not switched on yet" rather than "0 contractors".
+            if count == 0 {
+                DispatchOutcome::Off
+            } else {
+                DispatchOutcome::Data(v)
+            }
+        }
+        other => other,
+    }
+}
+
+/// `POST /api/v1/jobs` — create a job from a booking (idempotent per booking id).
+pub async fn create_job(conn: &CoreSwiftConn, body: &Value) -> DispatchOutcome {
+    let resp = match HTTP
+        .post(dispatch_url(conn, "/api/v1/jobs"))
+        .header("Authorization", format!("Bearer {}", conn.api_key))
+        .json(body)
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => return DispatchOutcome::Error(format!("CoreSwift dispatch unreachable: {e}")),
+    };
+    let status = resp.status();
+    let text = resp.text().await.unwrap_or_default();
+    if status.as_u16() == 503 || text.to_ascii_lowercase().contains(DISPATCH_OFF_MARKER) {
+        return DispatchOutcome::Off;
+    }
+    if !status.is_success() {
+        return DispatchOutcome::Error(format!(
+            "CoreSwift dispatch POST /api/v1/jobs returned {status}: {}",
+            truncate(&text, 200)
+        ));
+    }
+    serde_json::from_str::<Value>(&text)
+        .map(DispatchOutcome::Data)
+        .unwrap_or_else(|e| {
+            DispatchOutcome::Error(format!(
+                "CoreSwift dispatch POST /api/v1/jobs: bad JSON: {e}"
+            ))
+        })
+}
+
+/// `GET /api/v1/jobs/:id` — one job's status.
+pub async fn get_job(conn: &CoreSwiftConn, job_id: &str) -> DispatchOutcome {
+    dispatch_get(conn, &format!("/api/v1/jobs/{job_id}")).await
+}
+
 /// Build the hub contact body from a captured lead.
 fn lead_body(conn: &CoreSwiftConn, lead: &LeadPayload) -> Value {
     let mut body = serde_json::Map::new();

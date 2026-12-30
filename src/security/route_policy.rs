@@ -483,6 +483,15 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     // --- /webhooks ---------------------------------------------------
     ("POST", "/webhooks/paypal", "payment-webhook"),
     ("POST", "/webhooks/stripe", "payment-webhook"),
+    // CoreSwift's outbound `job.status_changed` webhook — the directory SUBSCRIBES to
+    // CoreSwift's dispatch events, so this inbound receiver must answer an anonymous
+    // caller (CoreSwift posts, it carries no directory session). Machine-only: the
+    // "Best of" tab never calls it; it is the registered webhook URL.
+    (
+        "POST",
+        "/webhooks/coreswift/job-status-changed",
+        "coreswift-dispatch-webhook",
+    ),
     // --- /zaarhub ----------------------------------------------------
     ("GET", "/zaarhub", "outer-ssr"),
     ("GET", "/zaarhub/:slug", "outer-ssr"),
@@ -914,8 +923,8 @@ mod tests {
         // set-password link; the website match auto-claims or leaves it pending manual approval).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            194,
-            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image, +2 register page, +1 business register; -1 removed the dead /zaarhub/legal/business/:id)"
+            195,
+            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image, +2 register page, +1 business register; -1 removed the dead /zaarhub/legal/business/:id; +1 CoreSwift dispatch job.status_changed webhook)"
         );
     }
 }

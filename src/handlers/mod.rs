@@ -74,6 +74,7 @@ pub mod coop;
 pub mod coreswift_integration_handler;
 pub mod demand_analytics;
 pub mod demand_curve;
+pub mod dispatch;
 pub mod franchise_blocklist;
 pub mod industries;
 pub mod lead_sharing;

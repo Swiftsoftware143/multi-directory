@@ -2065,6 +2065,32 @@ pub fn create_router(s: AppState) -> Router {
             "/integrations/coreswift/sync/push-all",
             post(entity_sync::sync_push_all),
         )
+        // ── CoreSwift dispatch doors — the directory side (Builds' lane) ──
+        // The "Best of" admin tab drives every route in this block (the census gate:
+        // each route has a console caller). The webhook below is the machine-only
+        // exception — CoreSwift POSTs it, no console screen calls it.
+        .route(
+            "/integrations/coreswift/dispatch/niches",
+            get(dispatch::niches),
+        )
+        .route(
+            "/integrations/coreswift/dispatch/contractors",
+            get(dispatch::contractors),
+        )
+        .route(
+            "/integrations/coreswift/dispatch/jobs",
+            get(dispatch::list_jobs).post(dispatch::create_job),
+        )
+        .route(
+            "/integrations/coreswift/dispatch/jobs/:job_id",
+            get(dispatch::get_job),
+        )
+        // Inbound webhook CoreSwift registers for its outbound `job.status_changed`
+        // event. Public (machine-only) — see route_policy.rs PUBLIC_ROUTES.
+        .route(
+            "/webhooks/coreswift/job-status-changed",
+            post(dispatch::webhook_job_status),
+        )
         // Round 5 T0 — named keys: delete ONE key by id, and promote one key to default.
         .route(
             "/provider-keys/id/:id",
