@@ -198,6 +198,9 @@ pub struct BusinessCard {
     pub longitude: Option<f64>,
     pub is_claimed: bool,
     pub has_deal: bool,
+    /// True for a 'Best of' national umbrella brand (e.g. neighborValet) — earns the programme's
+    /// best_of_multiplier × the directory earn rate. Drives the "Best of" badge on the city card.
+    pub best_of: bool,
     /// Neighbourhood granularity (card B90, Nextdoor-style): the suburb/community within the
     /// city. Public; the city page groups and filters by it when present.
     pub neighbourhood: Option<String>,
@@ -1343,6 +1346,19 @@ pub async fn get_city_page(
     .into_iter()
     .collect();
 
+    // 'Best of' umbrella brands (e.g. neighborValet, neighborWash) earn the programme's
+    // best_of_multiplier × the base rate — drives the 🏆 Best of badge on each card.
+    let best_of_biz_ids: std::collections::HashSet<Uuid> = sqlx::query_scalar(
+        r#"SELECT id FROM businesses
+           WHERE directory_id = $1 AND is_active = true AND best_of = true"#,
+    )
+    .bind(dir_id)
+    .fetch_all(&s.db)
+    .await
+    .unwrap_or_default()
+    .into_iter()
+    .collect();
+
     let featured: Vec<BusinessCard> = businesses
         .into_iter()
         .map(
@@ -1382,6 +1398,7 @@ pub async fn get_city_page(
                     longitude: lng,
                     is_claimed: false,
                     has_deal: deal_biz_ids.contains(&id),
+                    best_of: best_of_biz_ids.contains(&id),
                     neighbourhood,
                 }
             },

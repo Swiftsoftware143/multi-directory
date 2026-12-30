@@ -53,6 +53,9 @@ pub struct LoyaltyProgram {
     pub points_per_redemption: i32,
     /// Currency units credited per $1 of earnable spend. 0 = earning disabled. Default 1.
     pub earn_rate: f64,
+    /// Multiplier applied to earn_rate for 'Best of' businesses. Default 2 = double; 1 = no boost.
+    /// Data/config (a loyalty_programs column), never a hardcoded number.
+    pub best_of_multiplier: f64,
     /// Max % of a bill a member may settle with the currency (0-100). Default 10.
     pub redemption_cap_pct: i32,
     /// Balance required before a member may redeem. 100 units = $1, so 100 = $1. Default 100.
@@ -91,6 +94,8 @@ pub struct ProgramInput {
     pub points_per_redemption: Option<i32>,
     /// Currency units credited per $1 of earnable spend. 0 = disabled. Default 1.
     pub earn_rate: Option<f64>,
+    /// Multiplier applied to earn_rate for 'Best of' businesses. Default 2 = double; 1 = no boost.
+    pub best_of_multiplier: Option<f64>,
     /// Max % of a bill payable in the currency (clamped 0-100). Default 10.
     pub redemption_cap_pct: Option<i32>,
     /// Balance required before a member may redeem. 100 units = $1. Default 100.
@@ -142,7 +147,7 @@ pub async fn get_program(pool: &PgPool, program_id: &Uuid) -> Result<LoyaltyProg
         r#"SELECT id, directory_id, network_id, name, recognition_method, points_per_checkin,
                   max_checkins_per_day, point_decay_days, points_expire_days,
                   currency_name, currency_icon, currency_color, points_per_visit, points_per_redemption,
-                  earn_rate, redemption_cap_pct, min_redeem_balance, exclude_free_items,
+                  earn_rate, best_of_multiplier, redemption_cap_pct, min_redeem_balance, exclude_free_items,
                   min_lifetime_floor,
                   tiers_enabled, milestones_enabled, streak_enabled, streak_bonus,
                   streak_days, referral_bonus, birthday_bonus, social_share_points,
@@ -177,7 +182,7 @@ pub async fn programme_for_directory(
         r#"SELECT id, directory_id, network_id, name, recognition_method, points_per_checkin,
                   max_checkins_per_day, point_decay_days, points_expire_days,
                   currency_name, currency_icon, currency_color, points_per_visit, points_per_redemption,
-                  earn_rate, redemption_cap_pct, min_redeem_balance, exclude_free_items,
+                  earn_rate, best_of_multiplier, redemption_cap_pct, min_redeem_balance, exclude_free_items,
                   min_lifetime_floor,
                   tiers_enabled, milestones_enabled, streak_enabled, streak_bonus,
                   streak_days, referral_bonus, birthday_bonus, social_share_points,
@@ -559,7 +564,7 @@ pub async fn credit_visitor_units(
                 r#"SELECT id, directory_id, network_id, name, recognition_method, points_per_checkin,
                           max_checkins_per_day, point_decay_days, points_expire_days,
                           currency_name, currency_icon, currency_color, points_per_visit,
-                          points_per_redemption, earn_rate, redemption_cap_pct, min_redeem_balance,
+                          points_per_redemption, earn_rate, best_of_multiplier, redemption_cap_pct, min_redeem_balance,
                           exclude_free_items, min_lifetime_floor, tiers_enabled, milestones_enabled, streak_enabled,
                           streak_bonus, streak_days, referral_bonus, birthday_bonus,
                           social_share_points, is_active, created_at, updated_at
@@ -782,7 +787,7 @@ pub async fn list_programs(
         r#"SELECT id, directory_id, network_id, name, recognition_method, points_per_checkin,
                   max_checkins_per_day, point_decay_days, points_expire_days,
                   currency_name, currency_icon, currency_color, points_per_visit, points_per_redemption,
-                  earn_rate, redemption_cap_pct, min_redeem_balance, exclude_free_items,
+                  earn_rate, best_of_multiplier, redemption_cap_pct, min_redeem_balance, exclude_free_items,
                   min_lifetime_floor,
                   tiers_enabled, milestones_enabled, streak_enabled, streak_bonus,
                   streak_days, referral_bonus, birthday_bonus, social_share_points,
@@ -826,8 +831,8 @@ pub async fn create_program(
     let id = Uuid::new_v4();
 
     sqlx::query(
-        "INSERT INTO loyalty_programs (id, directory_id, name, recognition_method, points_per_checkin, max_checkins_per_day, point_decay_days, points_expire_days, currency_name, currency_icon, currency_color, points_per_visit, tiers_enabled, milestones_enabled, streak_enabled, streak_bonus, streak_days, referral_bonus, birthday_bonus, social_share_points, is_active, points_per_redemption, network_id, earn_rate, redemption_cap_pct, min_redeem_balance, exclude_free_items, min_lifetime_floor)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)",
+        "INSERT INTO loyalty_programs (id, directory_id, name, recognition_method, points_per_checkin, max_checkins_per_day, point_decay_days, points_expire_days, currency_name, currency_icon, currency_color, points_per_visit, tiers_enabled, milestones_enabled, streak_enabled, streak_bonus, streak_days, referral_bonus, birthday_bonus, social_share_points, is_active, points_per_redemption, network_id, earn_rate, redemption_cap_pct, min_redeem_balance, exclude_free_items, min_lifetime_floor, best_of_multiplier)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)",
     )
     .bind(id)
     .bind(if network_id.is_some() { None } else { Some(directory_id) })
@@ -861,6 +866,7 @@ pub async fn create_program(
     )
     .bind(body.exclude_free_items.unwrap_or(true))
     .bind(body.min_lifetime_floor.unwrap_or(0).max(0))
+    .bind(body.best_of_multiplier.map(|v| v.max(1.0)).unwrap_or(2.0))
     .execute(&state.db)
     .await?;
 
@@ -942,6 +948,7 @@ pub async fn update_program(
             min_redeem_balance = COALESCE($22, min_redeem_balance),
             exclude_free_items = COALESCE($23, exclude_free_items),
             min_lifetime_floor = COALESCE($24, min_lifetime_floor),
+            best_of_multiplier = COALESCE($25, best_of_multiplier),
             updated_at = now()
          WHERE id = $1",
     )
@@ -969,6 +976,7 @@ pub async fn update_program(
     .bind(body.min_redeem_balance.map(|v| v.max(0)))
     .bind(body.exclude_free_items)
     .bind(body.min_lifetime_floor.map(|v| v.max(0)))
+    .bind(body.best_of_multiplier.map(|v| v.max(1.0)))
     .execute(&state.db)
     .await?;
 
@@ -1242,8 +1250,8 @@ pub async fn counter_scan(
         _ => crate::handlers::b2b::resolve_buyer_business(&state.db, caller_user(&claims)?).await?,
     };
 
-    let (db_business_name, directory_id): (String, Uuid) = sqlx::query_as(
-        "SELECT COALESCE(name, 'Business'), directory_id FROM businesses WHERE id = $1",
+    let (db_business_name, directory_id, db_best_of): (String, Uuid, bool) = sqlx::query_as(
+        "SELECT COALESCE(name, 'Business'), directory_id, COALESCE(best_of, false) FROM businesses WHERE id = $1",
     )
     .bind(business_id)
     .fetch_optional(&state.db)
@@ -1318,12 +1326,25 @@ pub async fn counter_scan(
                 .map(|(_, _, m)| m)
                 .filter(|m| *m > 0.0)
                 .unwrap_or(1.0);
+            // 'Best of' umbrella brands earn the programme's configured multiplier on top of the
+            // base rate (default 2 = double). A normal business has best_of = false and earns the
+            // ordinary earn_rate — the multiplier is never applied and the 10 = $1 path is intact.
+            let best_of_multiplier = if db_best_of {
+                program.best_of_multiplier.max(1.0)
+            } else {
+                1.0
+            };
             let units = if program.earn_rate > 0.0 {
-                (amount * program.earn_rate * level_multiplier).floor() as i32
+                (amount * program.earn_rate * level_multiplier * best_of_multiplier).floor() as i32
             } else {
                 0
             };
-            let description = if level_multiplier != 1.0 {
+            let description = if db_best_of && best_of_multiplier != 1.0 {
+                format!(
+                    "Earned {units} {} at {business_name} (Best of ×{best_of_multiplier})",
+                    program.currency_name
+                )
+            } else if level_multiplier != 1.0 {
                 format!(
                     "Earned {units} {} at {business_name} (level reward rate ×{level_multiplier})",
                     program.currency_name

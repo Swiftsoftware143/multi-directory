@@ -643,12 +643,14 @@ pub async fn use_redemption(
                        THEN regexp_replace(d.deal_price, '[^0-9.]', '', 'g')::float8
                        ELSE 0 END AS deal_price,
                   COALESCE(d.discount_percent, 0) AS discount_percent,
-                  p.id AS program_id, p.earn_rate, p.redemption_cap_pct, p.min_redeem_balance,
+                  p.id AS program_id, p.earn_rate, p.best_of_multiplier, p.redemption_cap_pct, p.min_redeem_balance,
                   p.exclude_free_items, p.points_per_redemption, p.currency_name,
+                  COALESCE(b.best_of, false) AS best_of,
                   m.id AS member_id, COALESCE(m.points_balance, 0) AS points_balance
            FROM deal_redemptions dr
            JOIN deals d ON d.id = dr.deal_id
            LEFT JOIN directories dir ON dir.id = d.directory_id
+           LEFT JOIN businesses b ON b.id = d.business_id
            LEFT JOIN LATERAL (
                SELECT lp.* FROM loyalty_programs lp
                WHERE lp.is_active
@@ -715,6 +717,14 @@ pub async fn use_redemption(
         .try_get::<Option<i32>, _>("points_per_redemption")
         .unwrap_or(None)
         .unwrap_or(0);
+    let best_of: bool = ctx
+        .try_get::<Option<bool>, _>("best_of")
+        .unwrap_or(None)
+        .unwrap_or(false);
+    let best_of_multiplier: f64 = ctx
+        .try_get::<Option<f64>, _>("best_of_multiplier")
+        .unwrap_or(None)
+        .unwrap_or(1.0);
     let deal_price: f64 = ctx.try_get("deal_price").unwrap_or(0.0);
     let discount_percent: i32 = ctx.try_get("discount_percent").unwrap_or(0);
     let balance_before: i32 = ctx.try_get("points_balance").unwrap_or(0);
@@ -749,8 +759,16 @@ pub async fn use_redemption(
     let is_free_item = deal_price <= 0.0 || discount_percent >= 100;
     let excluded_free_item = exclude_free_items && (is_free_item || earnable_spend <= 0.0);
     let earned: i32 = if program_id.is_some() && !excluded_free_item {
-        let rate_credit = if earn_rate > 0.0 {
-            (earnable_spend * earn_rate).floor() as i32
+        // 'Best of' umbrella brands earn the programme's configured multiplier on top of the base
+        // rate (default 2 = double). best_of is false for a normal business, so the multiplier is
+        // never applied and the ordinary earn_rate (10 = $1) path is unchanged.
+        let effective_rate = if best_of {
+            earn_rate * best_of_multiplier.max(1.0)
+        } else {
+            earn_rate
+        };
+        let rate_credit = if effective_rate > 0.0 {
+            (earnable_spend * effective_rate).floor() as i32
         } else {
             0
         };

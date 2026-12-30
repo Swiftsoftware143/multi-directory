@@ -639,6 +639,7 @@ a.zh-city-card{display:block;text-decoration:none;color:inherit}
 .zh-badge-toprated{background:#fef3c7;color:#92400e}
 .zh-badge-family{background:#ede9fe;color:#5b21b6}
 .zh-badge-perk{background:#fef3c7;color:#92400e}
+.zh-badge-bestof{background:#fbbf24;color:#78350f}
 
 /* ── ENHANCED: Rating Stars ── */
 .zh-rating{color:var(--warm);font-size:.82rem;display:inline-flex;align-items:center;gap:2px}
@@ -2539,6 +2540,7 @@ function renderCityPage(d){
     if(b.rating&&b.rating>=4.5)badges+='<span class="zh-badge zh-badge-toprated">⭐ Top Rated</span>'
     if(b.is_family_owned)badges+='<span class="zh-badge zh-badge-family">👨‍👩‍👧‍👦 Family Owned</span>'
     if(b.has_deal)badges+='<span class="zh-badge zh-badge-perk">🎁 Exclusive Deal</span>'
+    if(b.best_of){var lcur=(state.loyalty&&state.loyalty.currency_name)?state.loyalty.currency_name:'';badges+='<span class="zh-badge zh-badge-bestof">🏆 Best of'+(lcur?' — earn 2× '+esc(lcur)+' here':'')+'</span>'}
     var stars='';var reviewCount=0
     if(b.rating){var r=Math.round(b.rating);stars='★'.repeat(Math.min(r,5))+'☆'.repeat(5-Math.min(r,5));reviewCount=b.review_count||0}
     var isSaved=findCollectionForBiz(b.name)!==null
