@@ -513,7 +513,6 @@ pub const PUBLIC_ROUTES: &[PublicRoute] = &[
     // anonymous visitor (and a crawler) can read a directory's published privacy/terms/listing
     // rules without a credential; the handler serves published text only.
     ("GET", "/zaarhub/legal/resolved", "zaarhub-public"),
-    ("GET", "/zaarhub/legal/business/:id", "zaarhub-public"),
     // --- /zaarhub-robots.txt -----------------------------------------
     ("GET", "/zaarhub-robots.txt", "outer-ssr"),
     // --- /zaarhub-sitemap.xml ----------------------------------------
@@ -668,7 +667,6 @@ mod tests {
             "/newsroom/zaarhub-city-directories-florida/",
             "/directories/palm-bay/businesses/12345678-1234-1234-1234-123456789012/reviews",
             "/zaarhub/legal/resolved",
-            "/zaarhub/legal/business/12345678-1234-1234-1234-123456789012",
             "/directories/palm-bay/loyalty/businesses/public",
         ] {
             assert!(pub_route("GET", p), "{} must be public", p);
@@ -893,9 +891,9 @@ mod tests {
         // emails; it must answer an anonymous caller who has only the emailed token).
         // plus the fleet SSO exchange (POST /auth/sso — the handler requires the nginx-verified
         // X-SSO-Email header and answers 401 without it; kanban t_c0c153f8).
-        // plus the legal-library resolved reads (GET /zaarhub/legal/resolved and
-        // GET /zaarhub/legal/business/:id — the point-of-use pop-up reads a directory's published
-        // privacy/terms/listing rules anonymously; fleet standard 2026-12-15).
+        // plus the legal-library resolved read (GET /zaarhub/legal/resolved — the point-of-use
+        // pop-up reads a directory's published privacy/terms/listing rules anonymously; the
+        // business-level /zaarhub/legal/business/:id override was removed 2026-12-30 — dead).
         // plus the public loyalty reward shelf (GET /directories/:slug/loyalty/rewards/public —
         // the reward ladder a logged-out shopper sees; no member wallet is exposed).
         // plus the public community feed (GET /directories/:slug/community/feed — published
@@ -916,8 +914,8 @@ mod tests {
         // set-password link; the website match auto-claims or leaves it pending manual approval).
         assert_eq!(
             PUBLIC_ROUTES.len(),
-            195,
-            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image, +2 register page, +1 business register)"
+            194,
+            "allowlist size moved off the measured 177 (+1 public community feed, +6 games routes, +1 public loyalty business list, +1 reward-bank item image, +1 category image, +2 register page, +1 business register; -1 removed the dead /zaarhub/legal/business/:id)"
         );
     }
 }
