@@ -2301,6 +2301,9 @@ pub enum DispatchOutcome {
     /// CoreSwift's dispatch doors are switched OFF for this account (503, the off
     /// body, or an empty contractor list) — a state to surface, not an error.
     Off,
+    /// CoreSwift answered 404 — the id asked about does not exist in this workspace
+    /// (an id in another workspace is hidden the same way, so it cannot be probed).
+    NotFound,
     /// The call could not be made or returned something unexpected.
     Error(String),
 }
@@ -2328,6 +2331,9 @@ async fn dispatch_get(conn: &CoreSwiftConn, path: &str) -> DispatchOutcome {
     if status.as_u16() == 503 || text.to_ascii_lowercase().contains(DISPATCH_OFF_MARKER) {
         return DispatchOutcome::Off;
     }
+    if status.as_u16() == 404 {
+        return DispatchOutcome::NotFound;
+    }
     if !status.is_success() {
         return DispatchOutcome::Error(format!(
             "CoreSwift dispatch {path} returned {status}: {}",
@@ -2345,13 +2351,20 @@ async fn dispatch_get(conn: &CoreSwiftConn, path: &str) -> DispatchOutcome {
 pub async fn list_contractors(conn: &CoreSwiftConn) -> DispatchOutcome {
     match dispatch_get(conn, "/api/v1/contractors").await {
         DispatchOutcome::Data(v) => {
-            let count = v.as_array().map(|a| a.len()).unwrap_or(0);
+            // CoreSwift answers `{ contractors: [...], count, dispatch_enabled }` — a
+            // wrapped object, never a bare array. Empty (or dispatch_enabled:false) = OFF.
+            let contractors = v
+                .get("contractors")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let off = v.get("dispatch_enabled").and_then(Value::as_bool) == Some(false);
             // While OFF the contractor list answers EMPTY, not an error — surface it
             // as Off so the tab says "not switched on yet" rather than "0 contractors".
-            if count == 0 {
+            if contractors.is_empty() || off {
                 DispatchOutcome::Off
             } else {
-                DispatchOutcome::Data(v)
+                DispatchOutcome::Data(Value::Array(contractors))
             }
         }
         other => other,
@@ -2393,6 +2406,26 @@ pub async fn create_job(conn: &CoreSwiftConn, body: &Value) -> DispatchOutcome {
 /// `GET /api/v1/jobs/:id` — one job's status.
 pub async fn get_job(conn: &CoreSwiftConn, job_id: &str) -> DispatchOutcome {
     dispatch_get(conn, &format!("/api/v1/jobs/{job_id}")).await
+}
+
+/// `GET /api/v1/contractors/:id` — one subcontractor with their work numbers (jobs
+/// given / finished, and the mean rating — null until somebody rates them, never 0).
+pub async fn get_contractor(conn: &CoreSwiftConn, contractor_id: &str) -> DispatchOutcome {
+    dispatch_get(conn, &format!("/api/v1/contractors/{contractor_id}")).await
+}
+
+/// `GET /api/v1/contractors/:id/jobs?limit=` — that subcontractor's jobs, newest
+/// first, in the same shape as the job screen (same derived flags).
+pub async fn get_contractor_jobs(
+    conn: &CoreSwiftConn,
+    contractor_id: &str,
+    limit: Option<u32>,
+) -> DispatchOutcome {
+    let path = match limit {
+        Some(n) => format!("/api/v1/contractors/{contractor_id}/jobs?limit={n}"),
+        None => format!("/api/v1/contractors/{contractor_id}/jobs"),
+    };
+    dispatch_get(conn, &path).await
 }
 
 /// Build the hub contact body from a captured lead.

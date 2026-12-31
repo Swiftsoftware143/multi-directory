@@ -2078,6 +2078,14 @@ pub fn create_router(s: AppState) -> Router {
             get(dispatch::contractors),
         )
         .route(
+            "/integrations/coreswift/dispatch/contractors/:contractor_id",
+            get(dispatch::get_contractor),
+        )
+        .route(
+            "/integrations/coreswift/dispatch/contractors/:contractor_id/jobs",
+            get(dispatch::get_contractor_jobs),
+        )
+        .route(
             "/integrations/coreswift/dispatch/jobs",
             get(dispatch::list_jobs).post(dispatch::create_job),
         )

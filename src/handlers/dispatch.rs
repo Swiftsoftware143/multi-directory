@@ -12,6 +12,10 @@
 //!     with their category-created state and the "Best of" umbrella badge.
 //!   * GET  /integrations/coreswift/dispatch/contractors   — the subcontractor list
 //!     (live call; OFF answers empty/503 → "not switched on yet").
+//!   * GET  /integrations/coreswift/dispatch/contractors/:id — one subcontractor
+//!     with their work numbers (jobs given / finished / mean rating, null until rated).
+//!   * GET  /integrations/coreswift/dispatch/contractors/:id/jobs — that
+//!     subcontractor's jobs, newest first, same shape as the job screen.
 //!   * GET  /integrations/coreswift/dispatch/jobs          — the LOCAL dispatch queue
 //!     (jobs this directory created + status events received; CoreSwift has no list).
 //!   * POST /integrations/coreswift/dispatch/jobs          — create a job from a
@@ -35,8 +39,9 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 use crate::coreswift::{
-    create_job as cs_create_job, get_job as cs_get_job, list_contractors as cs_list_contractors,
-    resolve_lead_conn, DispatchOutcome,
+    create_job as cs_create_job, get_contractor as cs_get_contractor,
+    get_contractor_jobs as cs_get_contractor_jobs, get_job as cs_get_job,
+    list_contractors as cs_list_contractors, resolve_lead_conn, DispatchOutcome,
 };
 use crate::error::{ApiResult, AppError};
 use crate::handlers::tenant_scope::{assert_directory_admin, caller_tenant, claims_from_headers};
@@ -112,6 +117,13 @@ const NEIGHBOR_NICHES: &[(&str, &str, &str, Option<&str>)] = &[
 #[derive(Debug, Deserialize)]
 pub struct ScopeQuery {
     pub directory_id: Uuid,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ContractorJobsQuery {
+    pub directory_id: Uuid,
+    /// Page size for a subcontractor's work history (1-100, defaulted by CoreSwift).
+    pub limit: Option<u32>,
 }
 
 /// GET /api/v1/integrations/coreswift/dispatch/niches
@@ -215,10 +227,100 @@ pub async fn contractors(
             "Dispatch is not switched on for this account yet.",
             json!({ "contractors": [] }),
         ),
+        DispatchOutcome::NotFound => dispatch_state_json(
+            Some(true),
+            "not_found",
+            "The contractor list was not found on CoreSwift.",
+            json!({ "contractors": [] }),
+        ),
         DispatchOutcome::Error(e) => {
             dispatch_state_json(Some(true), "error", &e, json!({ "contractors": [] }))
         }
     }))
+}
+
+/// GET /api/v1/integrations/coreswift/dispatch/contractors/:id?directory_id=
+/// One subcontractor with their work numbers (jobs given / finished, and the mean
+/// rating — null until someone rates them, never 0).
+pub async fn get_contractor(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(contractor_id): Path<String>,
+    Query(q): Query<ScopeQuery>,
+) -> ApiResult<Json<Value>> {
+    let Some(conn) = resolve_dispatch(&state, &headers, q.directory_id).await? else {
+        return Ok(Json(dispatch_state_json(
+            None,
+            "not_connected",
+            "No CoreSwift connection for this directory — dispatch is not set up yet.",
+            json!({ "contractor": null }),
+        )));
+    };
+
+    Ok(Json(match cs_get_contractor(&conn, &contractor_id).await {
+        DispatchOutcome::Data(v) => {
+            // CoreSwift answers `{ contractor: {...} }` — surface the object under the
+            // same key so the tab reads `r.contractor` directly.
+            let contractor = v.get("contractor").cloned().unwrap_or(v);
+            dispatch_state_json(Some(true), "on", "", json!({ "contractor": contractor }))
+        }
+        DispatchOutcome::Off => dispatch_state_json(
+            Some(true),
+            "off",
+            "Dispatch is not switched on for this account yet.",
+            json!({ "contractor": null }),
+        ),
+        DispatchOutcome::NotFound => dispatch_state_json(
+            Some(true),
+            "not_found",
+            "No subcontractor with that id on CoreSwift.",
+            json!({ "contractor": null }),
+        ),
+        DispatchOutcome::Error(e) => {
+            dispatch_state_json(Some(true), "error", &e, json!({ "contractor": null }))
+        }
+    }))
+}
+
+/// GET /api/v1/integrations/coreswift/dispatch/contractors/:id/jobs?directory_id=&limit=
+/// That subcontractor's jobs, newest first, in the same shape as the job screen.
+pub async fn get_contractor_jobs(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(contractor_id): Path<String>,
+    Query(q): Query<ContractorJobsQuery>,
+) -> ApiResult<Json<Value>> {
+    let Some(conn) = resolve_dispatch(&state, &headers, q.directory_id).await? else {
+        return Ok(Json(dispatch_state_json(
+            None,
+            "not_connected",
+            "No CoreSwift connection for this directory — dispatch is not set up yet.",
+            json!({ "jobs": [] }),
+        )));
+    };
+
+    Ok(Json(
+        match cs_get_contractor_jobs(&conn, &contractor_id, q.limit).await {
+            // CoreSwift answers `{ jobs: [...], count, stats }` — spread it so the tab
+            // reads `r.jobs` (array), `r.count` and `r.stats` at the top level.
+            DispatchOutcome::Data(v) => dispatch_state_json(Some(true), "on", "", v),
+            DispatchOutcome::Off => dispatch_state_json(
+                Some(true),
+                "off",
+                "Dispatch is not switched on for this account yet.",
+                json!({ "jobs": [] }),
+            ),
+            DispatchOutcome::NotFound => dispatch_state_json(
+                Some(true),
+                "not_found",
+                "No subcontractor with that id on CoreSwift.",
+                json!({ "jobs": [] }),
+            ),
+            DispatchOutcome::Error(e) => {
+                dispatch_state_json(Some(true), "error", &e, json!({ "jobs": [] }))
+            }
+        },
+    ))
 }
 
 /// GET /api/v1/integrations/coreswift/dispatch/jobs?directory_id= — the local queue.
@@ -273,6 +375,12 @@ pub async fn get_job(
             Some(true),
             "off",
             "Dispatch is not switched on for this account yet.",
+            json!({ "job": null }),
+        ),
+        DispatchOutcome::NotFound => dispatch_state_json(
+            Some(true),
+            "not_found",
+            "No job with that id on CoreSwift.",
             json!({ "job": null }),
         ),
         DispatchOutcome::Error(e) => {
@@ -355,6 +463,11 @@ pub async fn create_job(
             "idempotent": false,
             "switched_on": false,
             "message": "Dispatch is not switched on for this account yet.",
+        }))),
+        DispatchOutcome::NotFound => Ok(Json(json!({
+            "idempotent": false,
+            "switched_on": false,
+            "message": "Not found on CoreSwift.",
         }))),
         DispatchOutcome::Error(e) => Ok(Json(json!({
             "idempotent": false,
