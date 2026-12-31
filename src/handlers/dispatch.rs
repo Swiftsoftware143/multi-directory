@@ -24,6 +24,7 @@
 //! the platform operator, the directory's owner tenant, or the owning network's
 //! tenant — otherwise a 404, never a 403.
 
+use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::Json;
@@ -370,12 +371,30 @@ pub async fn create_job(
 /// /webhooks/stripe), so it carries no console caller and sits on the public allowlist.
 pub async fn webhook_job_status(
     State(state): State<AppState>,
-    Json(body): Json<Value>,
+    headers: HeaderMap,
+    body: Bytes,
 ) -> ApiResult<Json<Value>> {
-    // CoreSwift's webhook envelope is { event, delivered_at, data: { ...the job... } }.
-    // Unwrap the `data` payload (a flat/nested delivery without the envelope is unchanged),
-    // so every lookup below reads the job object the sender actually delivers.
-    let body = body.get("data").cloned().unwrap_or(body);
+    // 1. Verify the HMAC signature (X-CoreSwift-Signature: t=…,v1=…, keyed over
+    // `<t>.<raw body>`). The secret is optional: absent, the receiver stays public
+    // (machine-only route); present, a missing/bad/stale signature is rejected before
+    // any parse — the timestamp tolerance inside verify_* stops replay.
+    if let Some(secret) = crate::coreswift::webhook_secret_opt() {
+        let ok = headers
+            .get("x-coreswift-signature")
+            .and_then(|v| v.to_str().ok())
+            .map(|sig| {
+                crate::handlers::checkout_handler::verify_stripe_signature(&body, sig, &secret)
+            })
+            .unwrap_or(false);
+        if !ok {
+            return Err(AppError::Unauthorized);
+        }
+    }
+
+    // 2. Parse the JSON (the signature was over these exact bytes) + unwrap the envelope.
+    let value: Value = serde_json::from_slice(&body)
+        .map_err(|e| AppError::BadRequest(format!("invalid webhook body: {e}")))?;
+    let body = value.get("data").cloned().unwrap_or(value);
     let from_status = str_of(&body, "from_status");
     let to_status = str_of(&body, "to_status");
     // The job id may arrive flat (`job_id` / `id`) or nested under `job`.

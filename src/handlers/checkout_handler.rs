@@ -1734,7 +1734,7 @@ fn clip_for_log(value: &str, max_chars: usize) -> String {
 ///   refused, per Stripe's guidance, so a captured signed body cannot be replayed later.
 /// - the payload is built from raw bytes, not from a lossy UTF-8 conversion, so a body containing
 ///   invalid UTF-8 can never be mangled into something that verifies.
-fn verify_stripe_signature(body: &[u8], signature: &str, secret: &str) -> bool {
+pub(crate) fn verify_stripe_signature(body: &[u8], signature: &str, secret: &str) -> bool {
     use ring::hmac;
 
     /// Stripe's documented default tolerance for the signed timestamp.

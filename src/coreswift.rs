@@ -40,6 +40,16 @@ pub fn internal_key_opt() -> Option<String> {
     }
 }
 
+/// The shared HMAC secret CoreSwift signs its outbound webhook deliveries with
+/// (`X-CoreSwift-Signature: t=…,v1=…`). `None` means "not configured" — the inbound
+/// `job.status_changed` receiver then stays public (no signature check).
+pub fn webhook_secret_opt() -> Option<String> {
+    match std::env::var("CORESWIFT_WEBHOOK_SECRET") {
+        Ok(k) if !k.trim().is_empty() => Some(k),
+        _ => None,
+    }
+}
+
 lazy_static::lazy_static! {
     static ref HTTP: reqwest::Client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(10))
