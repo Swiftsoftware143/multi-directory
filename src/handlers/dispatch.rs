@@ -372,6 +372,10 @@ pub async fn webhook_job_status(
     State(state): State<AppState>,
     Json(body): Json<Value>,
 ) -> ApiResult<Json<Value>> {
+    // CoreSwift's webhook envelope is { event, delivered_at, data: { ...the job... } }.
+    // Unwrap the `data` payload (a flat/nested delivery without the envelope is unchanged),
+    // so every lookup below reads the job object the sender actually delivers.
+    let body = body.get("data").cloned().unwrap_or(body);
     let from_status = str_of(&body, "from_status");
     let to_status = str_of(&body, "to_status");
     // The job id may arrive flat (`job_id` / `id`) or nested under `job`.
