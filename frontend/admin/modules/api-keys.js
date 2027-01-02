@@ -445,6 +445,7 @@ function loadDirectoryKeys() {
             + '<td>' + (k.is_active === false ? '<span style="color:#ef4444">revoked</span>' : '<span style="color:#22c55e">active</span>') + '</td>'
             + '<td>' + akFmt(k.last_used_at) + '</td>'
             + '<td style="text-align:right;white-space:nowrap">'
+              + '<button class="btn btn-ghost btn-sm" data-dkid="' + akEsc(k.id) + '" onclick="window.__dkUsage(this)">Usage</button> '
               + (k.is_active === false ? '' : '<button class="btn btn-ghost btn-sm" data-dkid="' + akEsc(k.id) + '" onclick="window.__dkReveal(this)">View</button> '
                 + '<button class="btn btn-ghost btn-sm" data-dkid="' + akEsc(k.id) + '" onclick="window.__dkCopyKey(this)">Copy</button> '
                 + '<button class="btn btn-ghost btn-sm" data-dkid="' + akEsc(k.id) + '" onclick="window.__dkRotate(this)">Rotate</button> '
@@ -457,6 +458,22 @@ function loadDirectoryKeys() {
 
 MDAdmin.queue(function () {
 window.__dkLoad = loadDirectoryKeys;
+});
+
+MDAdmin.queue(function () {
+window.__dkUsage = function (el) {
+  var id = el.getAttribute('data-dkid'); if (!id) return;
+  var out = document.getElementById('dk-new');
+  apiGet('/api-keys/' + encodeURIComponent(id) + '/usage').then(function (d) {
+    var rows = (d.recent_calls || []).map(function (r) {
+      return '<tr style="border-top:1px solid var(--border)"><td><code>' + akEsc(r.endpoint) + '</code></td><td>' + akEsc(r.method) + '</td><td>' + (r.status_code == null ? '—' : r.status_code) + '</td><td>' + akFmt(r.created_at) + '</td></tr>';
+    }).join('');
+    out.style.display = 'block';
+    out.innerHTML = '<div style="font-size:.82rem;line-height:1.6"><b>Usage</b> &mdash; last minute <b>' + (d.minute_usage || 0) + '</b> &middot; last hour <b>' + (d.hour_usage || 0) + '</b> &middot; total <b>' + (d.total_usage || 0) + '</b>' +
+      '<table style="width:100%;border-collapse:collapse;font-size:.78rem;margin-top:8px"><thead><tr style="text-align:left;color:var(--text-secondary)"><th>Endpoint</th><th>Method</th><th>Status</th><th>At</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="4" style="color:var(--text-secondary)">No recent calls.</td></tr>') + '</tbody></table></div>';
+  }).catch(function (e) { dkStatus(e.message, false); });
+};
 });
 
 MDAdmin.queue(function () {

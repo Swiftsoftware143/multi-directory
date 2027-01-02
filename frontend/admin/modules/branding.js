@@ -1134,10 +1134,59 @@ async function deleteQuestionAdmin(id){
   }catch(e){showToast('Could not delete the question',true);console.error(e);}
 }
 
+// 🎨 Brand color extraction (previously-unwired /branding/:directory_id/extract route).
+function initBrandExtract() {
+  var host = document.getElementById('tab-branding');
+  if (!host || document.getElementById('bext-panel')) return;
+  var panel = document.createElement('div');
+  panel.className = 'panel';
+  panel.id = 'bext-panel';
+  panel.innerHTML = '<h2>🎨 Extract brand colors</h2>' +
+    '<p style="font-size:13px;color:var(--text-muted);margin-bottom:16px">Enter a website URL to auto-detect a directory&rsquo;s brand colors from its live site.</p>' +
+    '<div class="form-row">' +
+    '<div class="form-group"><label>Directory</label><select id="bext-directory" style="width:100%"><option value="">Loading directories&hellip;</option></select></div>' +
+    '<div class="form-group"><label>Website URL</label><input id="bext-url" placeholder="https://example.com" style="width:100%"></div>' +
+    '</div>' +
+    '<div class="actions"><button type="button" class="btn primary" onclick="MDMod.branding.extractBrandColors()">Extract colors</button></div>' +
+    '<div id="bext-status" style="font-size:13px;color:var(--text-muted);margin-top:10px"></div>' +
+    '<div id="bext-result" style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"></div>';
+  host.appendChild(panel);
+  fetch('/api/v1/directories').then(function (r) { return r.json(); }).then(function (d) {
+    var list = Array.isArray(d) ? d : (d.directories || d.items || d.data || []);
+    var sel = document.getElementById('bext-directory');
+    sel.innerHTML = list.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name || x.slug) + '</option>'; }).join('');
+  }).catch(function () {});
+}
+
+function extractBrandColors() {
+  var dir = document.getElementById('bext-directory').value;
+  var url = document.getElementById('bext-url').value.trim();
+  var status = document.getElementById('bext-status');
+  var result = document.getElementById('bext-result');
+  if (!dir || !url) { showToast('Pick a directory and enter a URL', true); return; }
+  status.textContent = 'extracting…';
+  result.innerHTML = '';
+  fetch('/api/v1/branding/' + encodeURIComponent(dir) + '/extract', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: url })
+  }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (o) {
+      if (!o.ok) { status.textContent = 'failed: ' + ((o.d && o.d.message) || 'check the URL'); return; }
+      status.textContent = 'colors extracted from ' + url;
+      var colors = ['primary_color', 'secondary_color', 'accent_color', 'background_color', 'text_color', 'heading_color'];
+      result.innerHTML = colors.map(function (c) {
+        var v = o.d[c] || '#000000';
+        return '<div style="text-align:center"><div style="width:64px;height:64px;border-radius:8px;background:' + v + ';border:1px solid var(--border)"></div><small style="font-size:11px;color:var(--text-muted)">' + c.replace('_', ' ') + '<br>' + v + '</small></div>';
+      }).join('');
+    })
+    .catch(function (e) { status.textContent = 'failed: ' + e.message; });
+}
+
 function showToast(msg,err){const t=document.getElementById('branding-toast');t.textContent=msg;t.className='toast'+(err?' error':'')+' show';setTimeout(()=>t.classList.remove('show'),2500)}
 function esc(s){if(!s)return'';const d=document.createElement('div');d.textContent=s;return d.innerHTML}
 init();
+initBrandExtract();
 
-window.MDMod = window.MDMod || {}; window.MDMod["branding"] = {init:init,loadGPlacesKey:loadGPlacesKey,saveGPlacesKey:saveGPlacesKey,testGPlacesKey:testGPlacesKey,loadLegalPages:loadLegalPages,loadSiteConfig:loadSiteConfig,setupBrandingForm:setupBrandingForm,openEditor:openEditor,loadMergeFields:loadMergeFields,insertMergeField:insertMergeField,previewMergeContent:previewMergeContent,closeEditor:closeEditor,deletePage:deletePage,switchTab:switchTab,loadCitiesDropdown:loadCitiesDropdown,loadEditorsPicks:loadEditorsPicks,togglePick:togglePick,loadPopCities:loadPopCities,loadPopCategories:loadPopCategories,renderIndustryOptions:renderIndustryOptions,onPopDirectoryChange:onPopDirectoryChange,onPopCityChange:onPopCityChange,onPopCategoryChange:onPopCategoryChange,radiusMeters:radiusMeters,selectedCitySlug:selectedCitySlug,refreshCityCentre:refreshCityCentre,saveCityCentre:saveCityCentre,clearCityCentre:clearCityCentre,loadPopDirectories:loadPopDirectories,reloadQueue:reloadQueue,catOptions:catOptions,renderQueue:renderQueue,queueToggle:queueToggle,queueSelectAll:queueSelectAll,queueSetCategory:queueSetCategory,clearQueue:clearQueue,runPopSearch:runPopSearch,addSelectedToDirectory:addSelectedToDirectory,loadRefreshStatus:loadRefreshStatus,runGoogleRefresh:runGoogleRefresh,saveRefreshSchedule:saveRefreshSchedule,saveRefreshRadius:saveRefreshRadius,saveRefreshIndustry:saveRefreshIndustry,cqDefaultWhen:cqDefaultWhen,cqLocalInput:cqLocalInput,cqWhenHuman:cqWhenHuman,cqTypeLabel:cqTypeLabel,cqStatusLabel:cqStatusLabel,cqDirName:cqDirName,loadQueueDirectories:loadQueueDirectories,loadContentQueue:loadContentQueue,renderContentQueue:renderContentQueue,addQueueItem:addQueueItem,saveQueueEdit:saveQueueEdit,cancelQueueItem:cancelQueueItem,reportReasonLabel:reportReasonLabel,loadReports:loadReports,resolveReport:resolveReport,loadQuestionsAdmin:loadQuestionsAdmin,answerQuestionAdmin:answerQuestionAdmin,deleteQuestionAdmin:deleteQuestionAdmin,showToast:showToast,esc:esc};
+window.MDMod = window.MDMod || {}; window.MDMod["branding"] = {init:init,loadGPlacesKey:loadGPlacesKey,saveGPlacesKey:saveGPlacesKey,testGPlacesKey:testGPlacesKey,loadLegalPages:loadLegalPages,loadSiteConfig:loadSiteConfig,setupBrandingForm:setupBrandingForm,openEditor:openEditor,loadMergeFields:loadMergeFields,insertMergeField:insertMergeField,previewMergeContent:previewMergeContent,closeEditor:closeEditor,deletePage:deletePage,switchTab:switchTab,loadCitiesDropdown:loadCitiesDropdown,loadEditorsPicks:loadEditorsPicks,togglePick:togglePick,loadPopCities:loadPopCities,loadPopCategories:loadPopCategories,renderIndustryOptions:renderIndustryOptions,onPopDirectoryChange:onPopDirectoryChange,onPopCityChange:onPopCityChange,onPopCategoryChange:onPopCategoryChange,radiusMeters:radiusMeters,selectedCitySlug:selectedCitySlug,refreshCityCentre:refreshCityCentre,saveCityCentre:saveCityCentre,clearCityCentre:clearCityCentre,loadPopDirectories:loadPopDirectories,reloadQueue:reloadQueue,catOptions:catOptions,renderQueue:renderQueue,queueToggle:queueToggle,queueSelectAll:queueSelectAll,queueSetCategory:queueSetCategory,clearQueue:clearQueue,runPopSearch:runPopSearch,addSelectedToDirectory:addSelectedToDirectory,loadRefreshStatus:loadRefreshStatus,runGoogleRefresh:runGoogleRefresh,saveRefreshSchedule:saveRefreshSchedule,saveRefreshRadius:saveRefreshRadius,saveRefreshIndustry:saveRefreshIndustry,cqDefaultWhen:cqDefaultWhen,cqLocalInput:cqLocalInput,cqWhenHuman:cqWhenHuman,cqTypeLabel:cqTypeLabel,cqStatusLabel:cqStatusLabel,cqDirName:cqDirName,loadQueueDirectories:loadQueueDirectories,loadContentQueue:loadContentQueue,renderContentQueue:renderContentQueue,addQueueItem:addQueueItem,saveQueueEdit:saveQueueEdit,cancelQueueItem:cancelQueueItem,reportReasonLabel:reportReasonLabel,loadReports:loadReports,resolveReport:resolveReport,loadQuestionsAdmin:loadQuestionsAdmin,answerQuestionAdmin:answerQuestionAdmin,deleteQuestionAdmin:deleteQuestionAdmin,showToast:showToast,esc:esc,initBrandExtract:initBrandExtract,extractBrandColors:extractBrandColors};
 
 })();

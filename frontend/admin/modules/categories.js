@@ -202,6 +202,8 @@ function chUsd(v) {
 
 function loadClearinghouse() {
       chFillDirectories();
+      chEnsureCapsCard();
+      chLoadCaps();
       var slug = chSlug();
       var badge = document.getElementById('ch-badge');
       if (!slug) {
@@ -499,6 +501,36 @@ function chLoadSchedule() {
         });
     }
 
+function chEnsureCapsCard() {
+      var section = document.getElementById('clearinghouse-section');
+      if (!section || document.getElementById('ch-caps-card')) return;
+      var card = document.createElement('div');
+      card.id = 'ch-caps-card';
+      card.innerHTML = '<h3 style="margin:0 0 8px">Category redeem caps</h3>' +
+        '<p style="font-size:.8rem;color:var(--text-secondary);margin:0 0 8px">Per-category max redeem percentage for this network.</p>' +
+        '<button type="button" onclick="window.__chCaps()">Load caps</button>' +
+        '<div id="ch-caps-list" style="margin-top:8px"></div>';
+      section.appendChild(card);
+    }
+
+function chLoadCaps() {
+      var slug = chSlug();
+      var host = document.getElementById('ch-caps-list');
+      if (!slug) { if (host) host.innerHTML = '<div class="feature-status">pick a network first</div>'; return; }
+      if (host) host.innerHTML = '<div class="feature-status">loading caps…</div>';
+      return apiGet('/networks/' + encodeURIComponent(slug) + '/clear/caps')
+        .then(function (res) {
+          var caps = (res && res.caps) || [];
+          if (!host) return;
+          if (!caps.length) { host.innerHTML = '<div class="feature-status">no category caps set</div>'; return; }
+          host.innerHTML = '<table style="width:100%;font-size:.8rem;border-collapse:collapse"><thead><tr style="text-align:left;color:var(--text-secondary)"><th>Category</th><th>Max redeem %</th><th>Description</th></tr></thead><tbody>' +
+            caps.map(function (c) {
+              return '<tr style="border-top:1px solid var(--border)"><td style="padding:4px 6px">' + daEsc(c.category) + '</td><td style="padding:4px 6px">' + (c.max_redeem_percent == null ? '—' : c.max_redeem_percent) + '</td><td style="padding:4px 6px">' + daEsc(c.description || '') + '</td></tr>';
+            }).join('') + '</tbody></table>';
+        })
+        .catch(function (e) { if (host) host.innerHTML = '<div class="feature-status">error: ' + daEsc(e.message) + '</div>'; });
+    }
+
 function chSendStatements() {
       var slug = chSlug();
       var status = document.getElementById('ch-status');
@@ -563,4 +595,8 @@ window.__chRun = chRun;
 
 MDAdmin.queue(function () {
 window.__chExpire = chExpire;
+});
+
+MDAdmin.queue(function () {
+window.__chCaps = chLoadCaps;
 });

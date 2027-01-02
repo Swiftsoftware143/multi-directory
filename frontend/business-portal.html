@@ -209,6 +209,7 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
     <div style="display:flex;align-items:center;gap:10px">
       <a href="/guides/index.html" target="_blank" style="color:var(--primary);font-size:1.3rem;cursor:pointer;text-decoration:none;" title="Help &amp; Guides">❓</a>
       <button class="logout-btn" id="theme-toggle" onclick="toggleTheme()">🌙 Night mode</button>
+      <button class="logout-btn" onclick="toggleChangePassword()">🔑 Change password</button>
       <button class="logout-btn" onclick="doLogout()">🚪 Sign Out</button>
     </div>
   </div>
@@ -221,6 +222,14 @@ a{color:var(--primary);text-decoration:none}a:hover{text-decoration:underline}
 
   <!-- Content (shown after load) -->
   <div id="dashboardContent" style="display:none">
+    <div id="changePasswordCard" style="display:none;max-width:520px;margin:0 auto 24px;padding:20px;border:1px solid var(--border);border-radius:12px">
+      <div class="section-title">🔑 Change password</div>
+      <div class="form-group"><label>Current password</label><input type="password" id="cpCurrent" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:.85rem"></div>
+      <div class="form-group"><label>New password (min 6 characters)</label><input type="password" id="cpNew" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:.85rem"></div>
+      <div class="form-group"><label>Confirm new password</label><input type="password" id="cpConfirm" style="width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:.85rem"></div>
+      <div id="cpResult" style="font-size:.8rem;margin-bottom:8px"></div>
+      <button class="btn btn-primary" onclick="submitChangePassword()">Save new password</button>
+    </div>
 
     <!-- 🔌 App shell nav. "Integrations" opens the Integration Center (view id
          "integrations"); the card list below it is rendered from the LIVE
@@ -1102,6 +1111,28 @@ async function doRegister() {
     showSuccess(r.message || 'Check your email for a sign-in link.');
   } catch(e) {
     showError(e.message);
+  }
+}
+
+function toggleChangePassword() {
+  var c = $('changePasswordCard');
+  c.style.display = (c.style.display === 'none') ? 'block' : 'none';
+}
+
+async function submitChangePassword() {
+  var cur = $('cpCurrent').value;
+  var next = $('cpNew').value;
+  var confirm = $('cpConfirm').value;
+  var out = $('cpResult');
+  if (!cur || !next) { out.innerHTML = '<span style="color:var(--danger)">Enter your current and new password.</span>'; return; }
+  if (next !== confirm) { out.innerHTML = '<span style="color:var(--danger)">New passwords do not match.</span>'; return; }
+  out.textContent = 'Saving…';
+  try {
+    await pu('/auth/password', { current_password: cur, new_password: next });
+    out.innerHTML = '<span style="color:var(--success)">✅ Password updated. Use the new password next time you sign in.</span>';
+    $('cpCurrent').value = ''; $('cpNew').value = ''; $('cpConfirm').value = '';
+  } catch (e) {
+    out.innerHTML = '<span style="color:var(--danger)">' + esc(e.message) + '</span>';
   }
 }
 

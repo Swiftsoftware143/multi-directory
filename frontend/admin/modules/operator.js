@@ -506,6 +506,25 @@ MDAdmin.inject("operator", "<style>\n.sib-operator{--bg:#0f1720;--panel:#16202b;
      path: true → substituted into the URL template {name}, never sent in the body
   */
   var GROUPS = [
+    { g: 'Admin controls (previously unwired)', items: [
+      { t: 'Toggle customer survey (on/off)', m: 'POST', p: '/admin/directories/{dir}/survey/toggle', f: [
+        { k: 'dir', l: 'Directory', ty: 'dir', path: true } ] },
+      { t: 'List CRM pipelines', m: 'GET', p: '/crm/pipelines' },
+      { t: 'Create CRM pipeline', m: 'POST', p: '/crm/pipelines', f: [
+        { k: 'name', l: 'Name' },
+        { k: 'directory_id', l: 'Directory', ty: 'dir' },
+        { k: 'stages', l: 'Stages (JSON array)', ty: 'json', d: '["Lead","Contacted","Qualified","Closed"]' } ] },
+      { t: 'Get CRM pipeline', m: 'GET', p: '/crm/pipelines/{id}', f: [
+        { k: 'id', l: 'Pipeline id', ty: 'uuid', path: true } ] },
+      { t: 'List trap-door pages', m: 'GET', p: '/directories/{dir}/trap-doors/pages', f: [
+        { k: 'dir', l: 'Directory', ty: 'dir', path: true } ] },
+      { t: 'Edit event', m: 'POST', p: '/events/{id}/edit', f: [
+        { k: 'id', l: 'Event id', ty: 'uuid', path: true },
+        { k: 'title', l: 'Title' },
+        { k: 'description', l: 'Description' },
+        { k: 'location', l: 'Location' },
+        { k: 'category', l: 'Category' } ] },
+    ]},
     { g: 'Content Queue', items: [
       { t: 'List queue', m: 'GET', p: '/admin/content-queue', f: [
         { k: 'page', l: 'Page', ty: 'num', q: true }, { k: 'per_page', l: 'Per page', ty: 'num', q: true } ] },

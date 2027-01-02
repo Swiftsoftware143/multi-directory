@@ -52,6 +52,8 @@ function switchTab(name) {
     loadSearchStatus();
   } else if (name === 'community') {
     loadCommunity();
+  } else if (name === 'posts') {
+    loadPosts(); loadScheduled(); loadPostsDirs();
   }
 }
 
@@ -509,6 +511,35 @@ function initExtraCards() {
       '<div id="community-list"></div></div>';
     container.appendChild(div);
   }
+  // Posts tab — list / scheduled / edit / AI draft (previously-unwired blog routes).
+  if (tabs && container && !document.getElementById('tab-posts')) {
+    const btn = document.createElement('button');
+    btn.className = 'tab-btn';
+    btn.textContent = '📝 Posts';
+    btn.setAttribute('onclick', "MDMod.blog.switchTab('posts')");
+    tabs.appendChild(btn);
+    const div = document.createElement('div');
+    div.className = 'tab-content';
+    div.id = 'tab-posts';
+    div.innerHTML =
+      '<div class="card"><h2>All posts</h2><p class="sub">Every blog post (extended fields).</p>' +
+      '<button class="btn-primary" onclick="MDMod.blog.loadPosts()">Reload</button>' +
+      '<div id="posts-list"></div></div>' +
+      '<div class="card"><h2>Scheduled</h2><div id="posts-scheduled"></div></div>' +
+      '<div class="card"><h2>Edit post</h2>' +
+      '<input id="post-id" placeholder="post id" style="width:100%;margin-bottom:6px">' +
+      '<input id="post-title" placeholder="title" style="width:100%;margin-bottom:6px">' +
+      '<textarea id="post-content" placeholder="content" style="width:100%;min-height:140px;margin-bottom:6px"></textarea>' +
+      '<input id="post-category" placeholder="category" style="width:100%;margin-bottom:6px">' +
+      '<button class="btn-primary" onclick="MDMod.blog.savePost()">Save post</button></div>' +
+      '<div class="card"><h2>AI draft</h2><p class="sub">Generate a draft prompt for a post in one directory.</p>' +
+      '<select id="posts-dir" style="width:100%;margin-bottom:6px"></select>' +
+      '<input id="draft-title" placeholder="title" style="width:100%;margin-bottom:6px">' +
+      '<input id="draft-keyword" placeholder="target keyword (optional)" style="width:100%;margin-bottom:6px">' +
+      '<button class="btn-primary" onclick="MDMod.blog.aiDraft()">Generate draft</button>' +
+      '<div id="draft-out" style="margin-top:8px"></div></div>';
+    container.appendChild(div);
+  }
 }
 
 async function doRemoveLink() {
@@ -523,6 +554,76 @@ async function doRemoveLink() {
 }
 
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function renderPostRows(posts, scheduled) {
+  if (!posts || !posts.length) return '<p style="color:var(--text-secondary)">none</p>';
+  return '<table style="width:100%;font-size:.8rem;border-collapse:collapse"><thead><tr style="text-align:left;color:var(--text-secondary)"><th>Title</th><th>Slug</th><th>Status</th><th>Category</th><th>At</th><th></th></tr></thead><tbody>' +
+    posts.map(function (p) {
+      return '<tr style="border-top:1px solid var(--border)"><td>' + esc(p.title) + '</td><td>' + esc(p.slug) + '</td><td>' + (p.published ? 'published' : 'draft') + '</td><td>' + esc(p.blog_category) + '</td><td>' + esc(scheduled ? (p.scheduled_at || '') : (p.created_at || '')) + '</td>' +
+        '<td><button class="btn-primary" onclick="MDMod.blog.fillPost(\'' + p.id + '\')">Edit</button></td></tr>';
+    }).join('') + '</tbody></table>';
+}
+
+async function loadPosts() {
+  try {
+    const posts = await apiFetch('GET', '/blog-posts/ext');
+    const list = Array.isArray(posts) ? posts : [];
+    document.getElementById('posts-list').innerHTML = renderPostRows(list, false);
+  } catch (e) { document.getElementById('posts-list').innerHTML = '<p style="color:var(--danger)">' + esc(e.message) + '</p>'; }
+}
+
+async function loadScheduled() {
+  try {
+    const posts = await apiFetch('GET', '/blog-posts/scheduled');
+    const list = Array.isArray(posts) ? posts : [];
+    document.getElementById('posts-scheduled').innerHTML = renderPostRows(list, true);
+  } catch (e) { document.getElementById('posts-scheduled').innerHTML = '<p style="color:var(--danger)">' + esc(e.message) + '</p>'; }
+}
+
+function fillPost(id) {
+  document.getElementById('post-id').value = id;
+}
+
+async function savePost() {
+  const id = (document.getElementById('post-id').value || '').trim();
+  if (!id) { toast('Pick a post to edit first (or paste its id)', 'error'); return; }
+  const body = {};
+  const title = (document.getElementById('post-title').value || '').trim();
+  if (title) body.title = title;
+  const content = document.getElementById('post-content').value;
+  if (content) body.content = content;
+  const category = (document.getElementById('post-category').value || '').trim();
+  if (category) body.blog_category = category;
+  try {
+    await apiFetch('PUT', '/blog-posts/' + encodeURIComponent(id) + '/ext', body);
+    toast('Post saved', 'success');
+    loadPosts(); loadScheduled();
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+async function loadPostsDirs() {
+  const sel = document.getElementById('posts-dir');
+  if (!sel || sel.options.length) return;
+  try {
+    const data = await apiFetch('GET', '/directories');
+    const list = Array.isArray(data) ? data : (data.directories || data.items || data.data || []);
+    sel.innerHTML = list.map(function (d) { return '<option value="' + d.id + '">' + esc(d.name || d.slug) + '</option>'; }).join('');
+  } catch (e) {}
+}
+
+async function aiDraft() {
+  await loadPostsDirs();
+  const dir = document.getElementById('posts-dir').value || '';
+  const title = (document.getElementById('draft-title').value || '').trim();
+  if (!dir || !title) { toast('Pick a directory and enter a title', 'error'); return; }
+  const body = { title: title };
+  const kw = (document.getElementById('draft-keyword').value || '').trim();
+  if (kw) body.target_keyword = kw;
+  try {
+    const d = await apiFetch('POST', '/directories/' + encodeURIComponent(dir) + '/ai-draft', body);
+    document.getElementById('draft-out').innerHTML = '<pre style="white-space:pre-wrap;font-size:.8rem">' + esc(d.prompt || JSON.stringify(d)) + '</pre>';
+  } catch (e) { document.getElementById('draft-out').innerHTML = '<p style="color:var(--danger)">' + esc(e.message) + '</p>'; }
+}
 
 // Auto-load on tab switch
 loadAeoReport();
@@ -540,6 +641,6 @@ window.openCommunityPost = openCommunityPost;
 window.doRemoveLink = doRemoveLink;
 window.loadCommunity = loadCommunity;
 
-window.MDMod = window.MDMod || {}; window.MDMod["blog"] = {api:apiFetch,toast:toast,switchTab:switchTab,loadSearchDirs:loadSearchDirs,loadSearchStatus:loadSearchStatus,connectSearch:connectSearch,syncSearch:syncSearch,loadSearchSummary:loadSearchSummary,loadFactDirs:loadFactDirs,loadFacts:loadFacts,addFact:addFact,editFact:editFact,deleteFact:deleteFact,loadDirs:loadDirs,loadGuardrails:loadGuardrails,saveGuardrails:saveGuardrails,loadQueue:loadQueue,reviewPost:reviewPost,scanDecay:scanDecay,renderDecay:renderDecay,refreshPost:refreshPost,getLinkSuggestions:getLinkSuggestions,renderLinks:renderLinks,addLink:addLink,removeLink:removeLink,loadCommunity:loadCommunity,openCommunityPost:openCommunityPost,loadAeoReport:loadAeoReport,scanAllAeo:scanAllAeo,renderAeo:renderAeo,scorePost:scorePost,generateAllSchema:generateAllSchema,esc:esc};
+window.MDMod = window.MDMod || {}; window.MDMod["blog"] = {api:apiFetch,toast:toast,switchTab:switchTab,loadSearchDirs:loadSearchDirs,loadSearchStatus:loadSearchStatus,connectSearch:connectSearch,syncSearch:syncSearch,loadSearchSummary:loadSearchSummary,loadFactDirs:loadFactDirs,loadFacts:loadFacts,addFact:addFact,editFact:editFact,deleteFact:deleteFact,loadDirs:loadDirs,loadGuardrails:loadGuardrails,saveGuardrails:saveGuardrails,loadQueue:loadQueue,reviewPost:reviewPost,scanDecay:scanDecay,renderDecay:renderDecay,refreshPost:refreshPost,getLinkSuggestions:getLinkSuggestions,renderLinks:renderLinks,addLink:addLink,removeLink:removeLink,loadCommunity:loadCommunity,openCommunityPost:openCommunityPost,loadAeoReport:loadAeoReport,scanAllAeo:scanAllAeo,renderAeo:renderAeo,scorePost:scorePost,generateAllSchema:generateAllSchema,esc:esc,loadPosts:loadPosts,loadScheduled:loadScheduled,fillPost:fillPost,savePost:savePost,aiDraft:aiDraft};
 
 })();
