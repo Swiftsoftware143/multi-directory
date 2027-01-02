@@ -1032,14 +1032,6 @@ pub fn create_router(s: AppState) -> Router {
             "/admin/articles/suggest-competitors",
             post(answer_first::suggest_competitors),
         )
-        .route(
-            "/admin/core-swift/setup-tenant",
-            post(answer_first::setup_core_swift_tenant),
-        )
-        .route(
-            "/admin/core-swift/test-connection",
-            post(answer_first::test_core_swift_connection),
-        )
         // RFQ Marketplace (BL24)
         .route("/b2b/rfqs/stats", get(rfq::rfq_stats))
         .route("/b2b/rfqs/my", get(rfq::my_rfqs))
@@ -2547,10 +2539,6 @@ pub fn create_router(s: AppState) -> Router {
         )
         .route("/zaarhub/deals", get(zaarhub::list_featured_deals))
         .route("/zaarhub/events", get(zaarhub::list_featured_events))
-        .route(
-            "/spotlight/:id/feature",
-            post(zaarhub::toggle_spotlight_featured),
-        )
         // ??? ZaarHub City Pages API (Phase 4 — city_pages + business_listings CRUD)
         .route("/zaarhub/cities", get(zaarhub_cities::list_cities))
         .route("/zaarhub/cities/:slug", get(zaarhub::get_city_page))

@@ -20,12 +20,9 @@
 //! was classified by transcribing the old predicate clause for clause, and the result was
 //! cross-checked against a live anonymous GET sweep of the running binary
 //! (`/opt/swift/audits/t_8bfbbf7f/anon-before.json`: 374 GET legs, 86 answering an anonymous
-//! caller 200). 163 of the 865 method legs were public; 13 of them are **not** public here:
+//! caller 200). 163 of the 865 method legs were public; 12 of them are **not** public here:
 //!
 //! ```text
-//! POST /spotlight/:id/feature                     anonymous write of a commercial placement flag
-//!                                                 (`zaarhub::toggle_spotlight_featured` reads no
-//!                                                 credential at all; no caller in the front-end)
 //! POST /pipeline/ingest                           anonymous bulk INSERT/UPDATE of businesses
 //!                                                 into any directory (`pipeline::pipeline_ingest`
 //!                                                 reads no credential; `admin-ops.html` sends a
@@ -50,7 +47,7 @@
 //!
 //! The last nine change nothing observable for an anonymous caller (the handlers refuse them
 //! today, measured: they answer 401); they become middleware-private so a handler refactor can
-//! never quietly expose them. The first four were answering anonymous callers 200 or 4xx-only-on-
+//! The first three were answering anonymous callers 200 or 4xx-only-on-
 //! bad-input and are the actual behaviour change this card ships.
 //!
 //! Dead clauses dropped: the old predicate's `/api/v1/public/`, `/api/v1/places/*` and
@@ -629,7 +626,6 @@ mod tests {
     fn private_by_default() {
         // Not on the list -> private, including the routes this card narrowed.
         for (m, p) in [
-            ("POST", "/spotlight/123/feature"),
             ("POST", "/pipeline/ingest"),
             ("POST", "/businesses/123/images"),
             ("POST", "/directories/x/subscribers/import"),
